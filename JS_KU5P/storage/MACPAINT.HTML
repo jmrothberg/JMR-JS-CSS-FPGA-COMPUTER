@@ -1,0 +1,1304 @@
+<!-- jmr-clean-ui: session-v3-explicit -->
+<!-- jmr-toolbox: resident-v2 -->
+<!doctype html>
+<html><head><meta charset="utf-8"><title>MacPaint</title></head>
+<body><canvas id="c" width="800" height="600"></canvas><script>
+// MacPaint for this machine. A windowed program (role 6) that owns the
+// 1984 menu bar: File, Edit, Goodies, Font, FontSize, Style.
+//
+// The KU5P page holds 720 x 432 four-bit pixels, 360 bytes per row.
+// PB is always the drawing surface. Undo and the clipboard share a second
+// arena surface; when one displaces the other, its contents are parked in
+// private HyperRAM words. Ordinary pencil strokes use a native arena copy.
+// Bytes 0..4095 hold headers, descriptors, lasso points and palette tables.
+// Bytes 315144..373503 hold transient fill, transform and drawing scratch.
+// PAINT.RSC begins at 373504; session scratch begins at 380320.
+// PNT3 records its dimensions. Old 576 x 320 PNT1/2/3 files open on
+// the larger white page with their original pixels at the top left.
+//
+// Mouse draws. Arrows or the stick move a pen; Space or fire draws with
+// the current tool. Keys 1-8, 9, 0, U I O P J K pick tools, G grid,
+// F FatBits, [ ] pattern, Z undo, Backspace clears the selection.
+// Double-click: pencil FatBits, eraser erases the window, hand Show Page,
+// selection rectangle selects the window, brush the brush shapes.
+// The text tool stamps the 5 x 7 face in PAINT.RSC. FontSize scales it and
+// Style changes it; there is one face, so a Font choice only moves the check.
+var ctx=document.getElementById("c").getContext("2d");
+var pageW=720,pageH=432,rowBytes=360,pageBytes=155520;
+var PC={ld:0,sa:0,glyph:-1,bits:0,ready:0,named:0,typed:0,nameLen:7,lastPatTick:0,lastTool:-1,lastTick:0,ox0:pageW,oy0:pageH,ox1:-1,oy1:-1,ov:0,fs:0,spn:0,over:0,mk:15,t4:0,las:0,pc:1,moved:0,txt:0,es:16};
+
+ctx.imageSmoothingEnabled=false;
+tbSessionProperty(ctx,0,6);
+tbSessionProperty(ctx,2,"MacPaint|Draw, type, fill and save a picture.|Tools on the left, patterns along the bottom.|File, then Save As names it NAME.PNT.|Edit, then Undo takes back the last step.");
+tbSessionProperty(ctx,4,"untitled");
+ctx.windowBars=0;
+tbSessionMenus(ctx,["File|New=192|Open...=193|Close=194|Save=195|Save As...=196|Revert=197|Print=198|Print Catalog=199|Quit=200", "Edit|Undo=201|-|Cut=202|Copy=203|Paste=204|Clear=205|-|Invert=206|Trace Edges=207|Flip Horizontal=208|Flip Vertical=209|Rotate=210", "Goodies|Grid=160|FatBits=161|Show Page=211|Edit Pattern=163|Brush Shape=212|Brush Mirrors=162|Introduction=213|Short Cuts=214", "Font|Chicago=164|Geneva=165|New York=166|Monaco=167|Venice=168|London=169|Athens=170|Toronto=171|San Francisco=172", "FontSize|9 point=173|12=174|14=175|18=176|24=177|36=178|48=179|72=180", "Style|Plain=181|Bold=182|Italic=183|Underline=184|Outline=185|Shadow=186|-|Align Left=187|Align Middle=188|Align Right=189"]);
+ctx.font="16px";
+ctx.fillStyle="#000000";
+var VX=80,VY=37,VW=714,VH=427,paletteY=464,slotH=53;
+var PB=4096,UB=159616,CB=159616,TB=315144,FS=315144,SPL=347912,TS=315144,SW=315144;
+var DV=2048,DP=2112,DS=2176,DC=2240,DA=2304,DB=2368;
+
+var tick=0,booted=0,need=1,tool=7,pat=0,penW=1,grid=0,fat=0,brush=5,mirror=0;
+var fontN=0,sizeN=1,alignN=0,stBold=0,stItal=0,stUnder=0,stOut=0,stShad=0;
+var inkCol=1,edCol=1,sh=0,spaceDown=0,joyFire=0,penShow=0;
+var docX=0,docY=0,down=0,bad=0,undoOk=0,mode=0;
+var ax=0,ay=0,bx=0,by=0,lastX=0,lastY=0,lastSX=0,lastSY=0;
+var selOn=0,selFloat=0,selDrag=0,moving=0,selX=0,selY=0,selW=0,selH=0,hasClip=0;
+// Where the pointer grabbed the selection, x and y.
+var dragOff=[0,0],nPts=0;
+var penX=16,penY=16,tx=8,ty=8,textX0=8;
+var sp=0,x0=0,y0=0,x1=0,y1=0,SL=0,SR=0;
+var rx=0,ry=0,rw=-1,rh=-1,segW=1,segD=2176;
+var ux0=pageW,uy0=pageH,ux1=-1,uy1=-1;
+var job=0,fillT=0;
+var MASK=[128,64,32,16,8,4,2,1];
+var NAME=[80,73,67,84,85,82,69,0];
+var PW0=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+var PW1=[0,0,0];
+var WK=[0,0,0,0,0,0,0,0];
+var XS=Array(120),XN=0;
+// Invert maps black and white and each colour to its opposite.
+var INV=[1,0,6,7,5,4,2,3,15,13,12,14,10,9,11,8];
+var LW=[1,1,2,4,6];
+var COLS=["#FFF","#000","#F00","#0F0","#00F","#FF0","#0FF","#F0F","#222","#444","#666","#888","#AAA","#CCC","#EEE","#DDD"];
+
+function viewW(){ if(fat) return Math.floor(VW/8); return VW; }
+function viewH(){ if(fat) return Math.floor(VH/8); return VH; }
+// Swap the session's document port for the whole content area (on) and back.
+function ownPort(on){
+ tbPortPop();
+ if(on){
+  VW=Math.min(pageW,_tbW-58); VH=Math.min(pageH,_tbH-113);
+  paletteY=VY+_tbH-113; slotH=Math.floor((paletteY-VY)/8);
+  clampScroll();
+  tbPortPush(_tbX+1,_tbY+24,_tbW-2,_tbH-25,_tbX-23,_tbY-13);
+ }
+ else tbPortPush(_tbX+16,_tbY+54,_tbW-36,_tbH-76,_tbX-8,_tbY-34);
+}
+function r16(a){ return stgRead(a)+stgRead(a+1)*256; }
+function w16at(a,v){ return tbU16(a,Math.max(0,Math.floor(v))); }
+function useColor(c){ ctx.fillStyle=COLS[c]; }
+function nget(a,x){ var b; b=stgRead(a+Math.floor(x/2)); if(x&1) return b&15; return Math.floor(b/16); }
+function nset(a,x,v){ var b; a=a+Math.floor(x/2); b=stgRead(a); if(x&1) b=(b&240)+v; else b=(b&15)+v*16; stgWrite(a,b); }
+// Nibbles xa..xb of the row at a become v: whole bytes in one fill.
+function nrun(a,xa,xb,v){
+ if(xa>xb) return;
+ if(xa&1){ nset(a,xa,v); xa=xa+1; }
+ if(xb>=xa&&(xb&1)==0){ nset(a,xb,v); xb=xb-1; }
+ if(xb>xa) tbFill(a+xa/2,v*17,(xb-xa+1)/2);
+}
+function nibAt(x,y){ if(x<0||y<0||x>=pageW||y>=pageH) return 0; return nget(PB+y*rowBytes,x); }
+function touch(xa,ya,xb,yb){ if(xa<ux0) ux0=xa; if(ya<uy0) uy0=ya; if(xb>ux1) ux1=xb; if(yb>uy1) uy1=yb; }
+function touchAll(){ touch(0,0,(pageW-1),(pageH-1)); }
+// Operation 4 on the page through descriptor d, clipped to the page.
+function pfill(d,x,y,w,h){
+ if(x<0){ w=w+x; x=0; } if(y<0){ h=h+y; y=0; }
+ if(x+w>pageW) w=pageW-x; if(y+h>pageH) h=pageH-y;
+ if(w<1||h<1) return;
+ toolbox(10,d+14,x+y*65536,w+h*65536); toolbox(4,d,0,0);
+ touch(x,y,x+w-1,y+h-1);
+}
+function ink(c){ stgWrite(DS+34,c); }
+function lineW(){ return LW[penW]; }
+function setPat(){
+ var n; n=pat; if(n>=38) n=n-38;
+ if(tbMove(374795+n*8,DP+40,8)<0) bad=1;
+ if(pat>=38) stgWrite(DP+34,stgRead(375099+pat-38)); else stgWrite(DP+34,inkCol);
+ stgWrite(DP+35,0);
+}
+function patByte(p,row){ var i; i=p*8+row; if(i<0||i>=304) return 0; return stgRead(374795+i); }
+function setPatByte(p,row,v){ var i; i=p*8+row; if(i>=0&&i<304) stgWrite(374795+i,v); }
+function gbit(ch,row,col){
+ var i,v,p,s;
+ i=ch-32; if(i<0||i>94) return 0;
+ if(PC.glyph!=i){
+  p=373536+i*5;
+  PC.bits=stgRead(p)+stgRead(p+1)*256+stgRead(p+2)*65536+stgRead(p+3)*16777216+stgRead(p+4)*4294967296;
+  PC.glyph=i;
+ }
+ v=PC.bits; s=34-(row*5+col);
+ if(s>=32) p=PW1[s-32]; else p=PW0[s];
+ if(p<1) return 0;
+ return Math.floor(v/p)%2;
+}
+
+// ---- screen ----
+// Page rectangle xa..xb, ya..yb to the window, through the palette lookup.
+function blit(xa,ya,xb,yb){
+ var z,ox,oy;
+ z=1; if(fat) z=8;
+ if(xa<docX) xa=docX; if(ya<docY) ya=docY;
+ if(xb>=docX+viewW()) xb=docX+viewW()-1; if(yb>=docY+viewH()) yb=docY+viewH()-1;
+ if(xa>xb||ya>yb) return;
+ ox=_tbPortRect[4]; oy=_tbPortRect[5];
+ toolbox(10,DV+14,xa+ya*65536,(xb-xa+1)+(yb-ya+1)*65536);
+ toolbox(9,DV+22,VX+ox+(xa-docX)*z+(VY+oy+(ya-docY)*z)*65536,0);
+ stgWrite(DV+3,z);
+ toolbox(10,DV+26,VX+ox+(VY+oy)*65536,VW+VH*65536);
+ if(toolbox(3,DV,0,0)<0) bad=1;
+ if(fat) fatLines(xa,ya,xb,yb);
+ drawn();
+}
+// A frame whose only drawing is Toolbox copies is not presented by the
+// Python model, so redraw one pixel of the tool box border too.
+function drawn(){ ctx.fillStyle="#000000"; ctx.fillRect(79,VY,1,1); }
+function fatLines(xa,ya,xb,yb){
+ var i,sx,sy,w,h;
+ sx=VX+(xa-docX)*8; sy=VY+(ya-docY)*8; w=(xb-xa+1)*8; h=(yb-ya+1)*8;
+ ctx.fillStyle="#FFFFFF";
+ i=7; while(i<w){ ctx.fillRect(sx+i,sy,1,h); i=i+8; }
+ i=7; while(i<h){ ctx.fillRect(sx,sy+i,w,1); i=i+8; }
+}
+function flush(){ if(ux1<ux0||uy1<uy0) return; blit(ux0,uy0,ux1,uy1); ux0=pageW; uy0=pageH; ux1=-1; uy1=-1; }
+function sxOf(x){ if(fat) return VX+(x-docX)*8; return VX+x-docX; }
+function syOf(y){ if(fat) return VY+(y-docY)*8; return VY+y-docY; }
+function ovAdd(xa,ya,xb,yb){ if(xa<PC.ox0) PC.ox0=xa; if(ya<PC.oy0) PC.oy0=ya; if(xb>PC.ox1) PC.ox1=xb; if(yb>PC.oy1) PC.oy1=yb; }
+function ovErase(){ if(PC.ox1>=PC.ox0) touch(PC.ox0,PC.oy0,PC.ox1,PC.oy1); PC.ox0=pageW; PC.oy0=pageH; PC.ox1=-1; PC.oy1=-1; }
+// One edge of the marching ants, in window coordinates, clipped to the view.
+function strip(x,y,w,h){
+ if(x<VX){ w=w-(VX-x); x=VX; } if(y<VY){ h=h-(VY-y); y=VY; }
+ if(x+w>VX+VW) w=VX+VW-x; if(y+h>VY+VH) h=VY+VH-y;
+ if(w<1||h<1) return;
+ toolbox(10,DA+14,0,w+h*65536); toolbox(10,DB+14,0,w+h*65536);
+ toolbox(9,DB+22,x+_tbPortRect[4]+(y+_tbPortRect[5])*65536,0);
+ stgWrite(DA+36,0); toolbox(7,DA,DB,0); drawn();
+}
+function ants(){
+ var i,ph,z,sx,sy,w,h;
+ if(selOn==0) return;
+ ph=Math.floor(tick/6)%8; i=0;
+ // Marching ants: 11110000 turned right by (i+8-ph)%8 bits.
+ while(i<8){ z=240; sx=(i+8-ph)%8; while(sx>0){ z=(z%2)*128+Math.floor(z/2); sx=sx-1; } stgWrite(DA+40+i,z); i=i+1; }
+ z=1; if(fat) z=8;
+ sx=sxOf(selX); sy=syOf(selY); w=selW*z; h=selH*z;
+ strip(sx,sy,w,1); strip(sx,sy+h-1,w,1); strip(sx,sy,1,h); strip(sx+w-1,sy,1,h);
+}
+function showFloat(){
+ var w,h,par,z;
+ w=r16(CB); h=r16(CB+2); par=stgRead(CB+7); z=1; if(fat) z=8;
+ tbSurface(DC,CB+8,w+par,h,r16(CB+4),4);
+ if(tbMove(2432,DC+48,16)<0) bad=1;
+ stgWrite(DC+2,stgRead(CB+6));
+ toolbox(10,DC+14,par,w+h*65536);
+ toolbox(9,DC+22,sxOf(selX)+_tbPortRect[4]+(syOf(selY)+_tbPortRect[5])*65536,0);
+ stgWrite(DC+3,z);
+ toolbox(10,DC+26,VX+_tbPortRect[4]+(VY+_tbPortRect[5])*65536,VW+VH*65536);
+ toolbox(3,DC,0,0); drawn();
+ if(fat) fatLines(Math.max(selX,docX),Math.max(selY,docY),Math.min(selX+w,docX+viewW())-1,Math.min(selY+h,docY+viewH())-1);
+}
+function viewDot(x,y,c){
+ var z; z=1; if(fat) z=8;
+ if(x<docX||y<docY||x>=docX+viewW()||y>=docY+viewH()) return;
+ useColor(c); ctx.fillRect(sxOf(x),syOf(y),z,z); ovAdd(x,y,x,y);
+}
+// Things drawn over the page: selection, caret, keyboard pen.
+function overlays(){
+ var i;
+ if(mode!=0) return;
+ if(selOn){ if(selFloat) showFloat(); ants(); ovAdd(selX,selY,selX+selW-1,selY+selH-1); }
+ if(tool==3&&PC.txt&&Math.floor(tick/16)%2==0){ i=0; while(i<7*textK()){ viewDot(tx,ty+i,1); i=i+1; } }
+ if(penShow){ i=nibAt(penX,penY)==1?0:1; viewDot(penX,penY,i); viewDot(penX-1,penY,i); viewDot(penX+1,penY,i); viewDot(penX,penY-1,i); viewDot(penX,penY+1,i); }
+}
+
+// ---- page edits ----
+// Legacy MacPaint owns these two 80K-word ranges while it runs.
+var clipBank=0,clipLength=0;
+function parkPicture(words,n,restore){
+ var i,v;
+ for(i=0;i<n;i=i+4){
+  if(restore){
+   v=toolbox(13,words,0,0)+toolbox(13,words+1,0,0)*65536;
+   toolbox(9,UB+i,v,0);
+  }else{
+   v=toolbox(8,UB+i,0,0);
+   toolbox(14,words,v&65535,3); toolbox(14,words+1,Math.floor(v/65536),3);
+  }
+  words=words+2;
+ }
+}
+function useUndo(restore){
+ if(clipBank){
+  if(hasClip){clipLength=8+r16(CB+4)*r16(CB+2); parkPicture(80000,clipLength,0);}
+  if(restore&&undoOk) parkPicture(0,pageBytes,1);
+  clipBank=0;
+ }
+}
+function useClip(restore){
+ if(!clipBank){
+  if(undoOk) parkPicture(0,pageBytes,0);
+  if(restore&&hasClip) parkPicture(80000,clipLength,1);
+  clipBank=1;
+ }
+}
+function snap(){ useUndo(0); if(tbMove(PB,UB,pageBytes)<0) bad=1; undoOk=1; }
+function clearPage(){ if(tbFill(PB,0,pageBytes)<0) bad=1; undoOk=0; touchAll(); }
+// Undo exchanges the page and its copy, 4 KB at a time.
+function doUndo(){
+ var i,n;
+ if(undoOk==0) return;
+ useUndo(1);
+ selOn=0; selFloat=0; moving=0; job=0; i=0;
+ while(i<pageBytes){ n=pageBytes-i; if(n>4096) n=4096; tbMove(PB+i,SW,n); tbMove(UB+i,PB+i,n); tbMove(SW,UB+i,n); i=i+n; }
+ touchAll(); PC.ov=1;
+}
+function restoreBox(xa,ya,xb,yb){
+ var y,a;
+ if(xa<0) xa=0; if(ya<0) ya=0; if(xb>(pageW-1)) xb=(pageW-1); if(yb>(pageH-1)) yb=(pageH-1);
+ if(xa>xb||ya>yb) return;
+ a=Math.floor(xa/2); y=ya;
+ while(y<=yb){ tbMove(UB+y*rowBytes+a,PB+y*rowBytes+a,Math.floor(xb/2)-a+1); y=y+1; }
+ touch(xa,ya,xb,yb);
+}
+// A w x w pen moved along a line. Runs on one row or column are one rectangle.
+// The pen is segW square and paints through descriptor segD.
+function seg(xa,ya,xb,yb){
+ var dx,dy,sx,sy,err,e2,qx,qy,px,py,n;
+ dx=Math.abs(xb-xa); dy=Math.abs(yb-ya); sx=1; if(xb<xa) sx=-1; sy=1; if(yb<ya) sy=-1;
+ err=dx-dy; qx=xa; qy=ya; px=xa; py=ya; n=0;
+ while(n<2000){
+  px=xa; py=ya;
+  if(xa==xb&&ya==yb) break;
+  e2=err+err;
+  if(e2>0-dy){ err=err-dy; xa=xa+sx; }
+  if(e2<dx){ err=err+dx; ya=ya+sy; }
+  if((dx>=dy&&ya!=py)||(dx<dy&&xa!=px)){ box(qx,qy,px,py); qx=xa; qy=ya; }
+  n=n+1;
+ }
+ box(qx,qy,px,py);
+}
+function box(xa,ya,xb,yb){ var t; if(xb<xa){ t=xa; xa=xb; xb=t; } if(yb<ya){ t=ya; ya=yb; yb=t; } pfill(segD,xa,ya,xb-xa+segW,yb-ya+segW); }
+function pen(w,d,c){ segW=w; segD=d; stgWrite(d+34,c); }
+function normBox(){
+ if(ax<bx){ x0=ax; x1=bx; } else { x0=bx; x1=ax; }
+ if(ay<by){ y0=ay; y1=by; } else { y0=by; y1=ay; }
+ if(x0<0) x0=0; if(y0<0) y0=0; if(x1>(pageW-1)) x1=(pageW-1); if(y1>(pageH-1)) y1=(pageH-1);
+}
+function constrainLine(){
+ var dx,dy,adx,ady,s;
+ dx=bx-ax; dy=by-ay; adx=Math.abs(dx); ady=Math.abs(dy); s=Math.max(adx,ady);
+ if(adx>ady*2){ by=ay; return; }
+ if(ady>adx*2){ bx=ax; return; }
+ if(dx<0) bx=ax-s; else bx=ax+s;
+ if(dy<0) by=ay-s; else by=ay+s;
+}
+function constrainBox(){
+ var s; s=Math.max(Math.abs(bx-ax),Math.abs(by-ay));
+ if(bx<ax) bx=ax-s; else bx=ax+s;
+ if(by<ay) by=ay-s; else by=ay+s;
+}
+// Row y of a rounded rectangle (k 1) or oval (k 2) in x0..x1, y0..y1: SL..SR.
+function spanOf(k,y){
+ var r,t,d,a,b,ins;
+ ins=0;
+ if(k==1){
+  r=8; a=Math.floor((x1-x0+1)/2); b=Math.floor((y1-y0+1)/2); if(a<r) r=a; if(b<r) r=b;
+  t=0; if(y<y0+r) t=y0+r-y-0.5; else if(y>y1-r) t=y-(y1-r)-0.5;
+  if(t>0){ d=r*r-t*t; if(d<0) d=0; ins=Math.round(r-Math.sqrt(d)); }
+ } else {
+  a=(x1-x0+1)/2; b=(y1-y0+1)/2; t=(y+0.5-y0-b)/b; d=1-t*t; if(d<0) d=0;
+  ins=Math.round(a-a*Math.sqrt(d));
+ }
+ if(ins*2>x1-x0) ins=Math.floor((x1-x0)/2);
+ SL=x0+ins; SR=x1-ins;
+}
+// The border is the shape minus the shape shrunk by the line width in every
+// direction, so it is closed at every width and the bucket cannot leak.
+function shape(k,f){
+ var y,s,L,R,v,i,a,b,il,ir;
+ s=lineW(); if(f&&penW==0) s=0;
+ ink(inkCol);
+ if(k==0){
+  if(f) pfill(DP,x0,y0,x1-x0+1,y1-y0+1);
+  if(s>0){ pfill(DS,x0,y0,x1-x0+1,s); pfill(DS,x0,y1-s+1,x1-x0+1,s); pfill(DS,x0,y0,s,y1-y0+1); pfill(DS,x1-s+1,y0,s,y1-y0+1); }
+  return;
+ }
+ y=y0; while(y<=y1){ spanOf(k,y); toolbox(9,TS+(y-y0)*4,SL+SR*65536,0); y=y+1; }
+ y=y0;
+ while(y<=y1){
+  v=toolbox(8,TS+(y-y0)*4,0,0); R=Math.floor(v/65536); L=v-R*65536;
+  if(f) pfill(DP,L,y,R-L+1,1);
+  if(s>0){
+   il=-1; ir=-2;
+   if(y-s>=y0&&y+s<=y1){
+    il=0; ir=9999; i=y-s;
+    while(i<=y+s){ v=toolbox(8,TS+(i-y0)*4,0,0); b=Math.floor(v/65536); a=v-b*65536; if(a>il) il=a; if(b<ir) ir=b; i=i+1; }
+    il=il+s; ir=ir-s;
+   }
+   if(il>ir) pfill(DS,L,y,R-L+1,1);
+   else { pfill(DS,L,y,il-L,1); pfill(DS,ir+1,y,R-ir,1); }
+  }
+  y=y+1;
+ }
+}
+function drawShape(){
+ var w;
+ if(tool==8){
+  w=lineW(); pen(w,DS,inkCol); seg(ax,ay,bx,by);
+  rx=Math.min(ax,bx); ry=Math.min(ay,by); rw=Math.max(ax,bx)+w-1; rh=Math.max(ay,by)+w-1; return;
+ }
+ normBox(); rx=x0; ry=y0; rw=x1; rh=y1;
+ shape(Math.floor((tool-10)/2),tool==11||tool==13||tool==15);
+}
+function dragShape(x,y){
+ if(x==bx&&y==by&&PC.moved) return;
+ if(rw>=rx) restoreBox(rx,ry,rw,rh);
+ bx=x; by=y;
+ if(sh&&tool==8) constrainLine(); else if(sh) constrainBox();
+ PC.moved=1; drawShape();
+}
+// Brush shapes 0-3 squares 1,3,5,7; 4-7 rounds 3,5,7,9; 8 and 9 lines
+// across and down; 10 and 11 the two diagonals.
+function bshape(id,x,y,pv){
+ var i,r,c,h;
+ if(id<4){ r=id*2+1; bout(x-id,y-id,r,r,pv); return; }
+ if(id<8){ r=id*2-5; h=r/2; i=0; while(i<r){ c=i-(r-1)/2; c=Math.floor(Math.sqrt(h*h-c*c)+0.25); bout(x-c,y+i-(r-1)/2,c*2+1,1,pv); i=i+1; } return; }
+ if(id==8){ bout(x-4,y,9,1,pv); return; }
+ if(id==9){ bout(x,y-4,1,9,pv); return; }
+ i=-3; while(i<=3){ if(id==10) bout(x+i,y-i,1,1,pv); else bout(x+i,y+i,1,1,pv); i=i+1; }
+}
+function bout(x,y,w,h,pv){ if(pv){ ctx.fillRect(x,y,w,h); return; } pfill(DP,x,y,w,h); }
+function brushAt(x,y){
+ bshape(brush,x,y,0);
+ if(mirror&1) bshape(brush,(pageW-1)-x,y,0);
+ if(mirror&2) bshape(brush,x,(pageH-1)-y,0);
+ if(mirror==3) bshape(brush,(pageW-1)-x,(pageH-1)-y,0);
+}
+function brushLine(xa,ya,xb,yb){
+ var dx,dy,sx,sy,err,e2,n;
+ dx=Math.abs(xb-xa); dy=Math.abs(yb-ya); sx=1; if(xb<xa) sx=-1; sy=1; if(yb<ya) sy=-1;
+ err=dx-dy; n=0;
+ while(n<2000){
+  if(xa==xb&&ya==yb) return;
+  e2=err+err;
+  if(e2>0-dy){ err=err-dy; xa=xa+sx; }
+  if(e2<dx){ err=err+dx; ya=ya+sy; }
+  brushAt(xa,ya); n=n+1;
+ }
+}
+function spray(x,y){
+ var i,a,b; i=0;
+ while(i<12){ a=Math.floor(Math.random()*17)-8; b=Math.floor(Math.random()*17)-8; if(a*a+b*b<=64) pfill(DP,x+a,y+b,1,1); i=i+1; }
+}
+
+// ---- bucket ----
+// Seed fill on the exact colour under the click, 4-connected, after
+// Heckbert's span algorithm: a stack entry is a filled span and the row
+// direction still to look at; spans that reach past their parent push
+// the other direction too. Rows are read 8 pixels per u32 where they match.
+// When the pattern can paint the colour being replaced, spans are first
+// marked with another colour and listed, then painted after the search.
+function push(y,xa,xb,dy){
+ if(y+dy<0||y+dy>(pageH-1)) return;
+ if(sp>=4096){ PC.over=1; return; }
+ toolbox(10,FS+sp*8,xa+y*65536,xb+(dy+1)*65536); sp=sp+1;
+}
+function scanR(x,y){
+ var a,b;
+ a=PB+y*rowBytes+Math.floor(x/2);
+ if((x&1)==0){ if(x>=(pageW-1)) return x; if((stgRead(a)&15)!=fillT) return x; }
+ a=a+1; x=x+(2-(x&1));
+ while(x<pageW){
+  if(x<=(pageW-8)&&toolbox(8,a,0,0)==PC.t4){ x=x+8; a=a+4; }
+  else { b=stgRead(a); if(b!=fillT*17){ if(Math.floor(b/16)==fillT) return x; return x-1; } x=x+2; a=a+1; }
+ }
+ return (pageW-1);
+}
+function scanL(x,y){
+ var a,b;
+ a=PB+y*rowBytes+Math.floor(x/2);
+ if(x&1){ if(Math.floor(stgRead(a)/16)!=fillT) return x; }
+ a=a-1; x=x-1-(x&1);
+ while(x>=0){
+  if(x>=7&&toolbox(8,a-3,0,0)==PC.t4){ x=x-8; a=a-4; }
+  else { b=stgRead(a); if(b!=fillT*17){ if((b&15)==fillT) return x; return x+1; } x=x-2; a=a-1; }
+ }
+ return 0;
+}
+// First pixel of the colour in x..xb of row y, or xb+1.
+function nextOpen(x,y,xb){
+ var a,b;
+ a=PB+y*rowBytes+Math.floor(x/2);
+ if(x&1){ if((stgRead(a)&15)==fillT) return x; x=x+1; a=a+1; }
+ while(x<=xb){
+  b=stgRead(a);
+  if(Math.floor(b/16)==fillT) return x;
+  if((b&15)==fillT) return Math.min(x+1,xb+1);
+  x=x+2; a=a+1;
+ }
+ return xb+1;
+}
+function markSpan(L,R,y){
+ if(PC.fs==0){ pfill(DP,L,y,R-L+1,1); return; }
+ nrun(PB+y*rowBytes,L,R,PC.mk); touch(L,y,R,y);
+ if(PC.spn<3100){ toolbox(10,SPL+PC.spn*8,L+y*65536,R); PC.spn=PC.spn+1; } else PC.over=2;
+}
+function bucket(x,y){
+ var f,pz,po,i,b,L,R;
+ if(x<0||y<0||x>=pageW||y>=pageH) return;
+ fillT=nibAt(x,y); f=stgRead(DP+34); pz=0; po=0; i=0;
+ while(i<8){ b=stgRead(DP+40+i); if(b!=255) pz=1; if(b!=0) po=1; i=i+1; }
+ if(pz==0&&f==fillT) return;
+ if(po==0&&fillT==0) return;
+ snap();
+ PC.fs=0; if((po&&f==fillT)||(pz&&fillT==0)) PC.fs=1;
+ PC.mk=15; if(fillT==15) PC.mk=14;
+ PC.t4=fillT*286331153; PC.spn=0; PC.over=0; sp=0;
+ L=scanL(x,y); R=scanR(x,y); markSpan(L,R,y);
+ push(y,L,R,1); push(y,L,R,-1); job=2;
+}
+function fillWork(){
+ var n,v,w,y,xa,xb,dy,x,L,R;
+ n=0;
+ while(sp>0&&n<400){
+  sp=sp-1; v=toolbox(8,FS+sp*8,0,0); w=toolbox(8,FS+sp*8+4,0,0);
+  y=Math.floor(v/65536); xa=v-y*65536; dy=Math.floor(w/65536)-1; xb=w-(dy+1)*65536; y=y+dy;
+  x=nextOpen(xa,y,xb);
+  while(x<=xb){
+   L=x; if(x==xa) L=scanL(x,y);
+   R=scanR(x,y); markSpan(L,R,y);
+   push(y,L,R,dy);
+   if(L<xa-1) push(y,L,xa-2,0-dy);
+   if(R>xb+1) push(y,xb+2,R,0-dy);
+   x=nextOpen(R+2,y,xb);
+  }
+  n=n+1;
+ }
+ if(sp==0){ finishFill(); job=0; }
+}
+function finishFill(){
+ var i,v,y,L,R,x,a,u;
+ if(PC.fs==0) return;
+ if(PC.over!=2){
+  i=0;
+  while(i<PC.spn){ v=toolbox(8,SPL+i*8,0,0); y=Math.floor(v/65536); L=v-y*65536; R=toolbox(8,SPL+i*8+4,0,0); pfill(DP,L,y,R-L+1,1); i=i+1; }
+  return;
+ }
+ // Too many spans to list: paint every pixel now marked that was the
+ // filled colour in the undo copy.
+ y=uy0;
+ while(y<=uy1){
+  a=PB+y*rowBytes; u=UB+y*rowBytes; x=ux0; L=-1;
+  while(x<=ux1+1){
+   if(x<=ux1&&nget(a,x)==PC.mk&&nget(u,x)==fillT){ if(L<0) L=x; }
+   else if(L>=0){ pfill(DP,L,y,x-L,1); L=-1; }
+   x=x+1;
+  }
+  y=y+1;
+ }
+}
+
+// ---- selection ----
+function addPt(x,y){ var a; if(nPts>=120) return; if(nPts>0&&x==lastX&&y==lastY) return; a=3072+nPts*4; w16at(a,x); w16at(a+2,y); nPts=nPts+1; lastX=x; lastY=y; }
+// Sorted crossings of the lasso polygon with the middle of row y, into XS.
+function polyRow(y){
+ var i,j,n,xa,ya,xb,yb,c,k,yc;
+ XN=0; n=nPts; yc=y+0.5; i=0;
+ while(i<n){
+  j=i+1; if(j>=n) j=0;
+  xa=r16(3072+i*4); ya=r16(3074+i*4); xb=r16(3072+j*4); yb=r16(3074+j*4);
+  if((ya>yc)!=(yb>yc)){
+   c=xa+(yc-ya)*(xb-xa)/(yb-ya); k=XN; XN=XN+1;
+   while(k>0&&XS[k-1]>c){ XS[k]=XS[k-1]; k=k-1; }
+   XS[k]=c;
+  }
+  i=i+1;
+ }
+}
+// Within row a (nibble par is page x selX), pixels outside the lasso
+// (in 0) or inside it (in 1) become v.
+function polyFill(a,par,y,inside,v){
+ var k,s,e,prev;
+ polyRow(y); prev=0; k=0;
+ while(k+1<XN){
+  s=Math.ceil(XS[k]-0.5)-selX; e=Math.floor(XS[k+1]-0.5)-selX;
+  if(s<0) s=0; if(e>selW-1) e=selW-1;
+  if(inside) nrun(a,par+s,par+e,v); else if(s>prev) nrun(a,par+prev,par+s-1,v);
+  if(e+1>prev) prev=e+1;
+  k=k+2;
+ }
+ if(inside==0) nrun(a,par+prev,par+selW-1,v);
+}
+function copySel(){
+ var par,stride,y;
+ par=selX&1; stride=Math.floor((selW+par+1)/2);
+ if(selW<1||selH<1||stride*selH>pageBytes) return 0;
+ useClip(0);
+ w16at(CB,selW); w16at(CB+2,selH); w16at(CB+4,stride); stgWrite(CB+6,PC.las); stgWrite(CB+7,par);
+ y=0;
+ while(y<selH){
+  tbMove(PB+(selY+y)*rowBytes+Math.floor(selX/2),CB+8+y*stride,stride);
+  if(PC.las) polyFill(CB+8+y*stride,par,selY+y,0,0);
+  y=y+1;
+ }
+ hasClip=1; return 1;
+}
+function clearSel(){
+ var y;
+ if(PC.las==0){ ink(0); pfill(DS,selX,selY,selW,selH); return; }
+ y=0; while(y<selH){ polyFill(PB+(selY+y)*rowBytes,selX,selY+y,1,0); y=y+1; }
+ touch(selX,selY,selX+selW-1,selY+selH-1);
+}
+function lift(){ if(selFloat) return 1; snap(); if(copySel()==0) return 0; clearSel(); selFloat=1; PC.ov=1; return 1; }
+function stamp(){
+ var w,h,st,par,las,j,i,c,a,ca,xa,xb,ba;
+ w=r16(CB); h=r16(CB+2); st=r16(CB+4); las=stgRead(CB+6); par=stgRead(CB+7); j=0;
+ while(j<h){
+  a=PB+(selY+j)*rowBytes; ca=CB+8+j*st;
+  if(las==0&&(selX&1)==par){
+   xa=selX; xb=selX+w-1; ba=par;
+   if(xa&1){ nset(a,xa,nget(ca,ba)); xa=xa+1; ba=ba+1; }
+   if(xb>=xa&&(xb&1)==0){ nset(a,xb,nget(ca,ba+xb-xa)); xb=xb-1; }
+   if(xb>xa) tbMove(ca+ba/2,a+xa/2,(xb-xa+1)/2);
+  } else {
+   i=0; while(i<w){ c=nget(ca,par+i); if(las==0||c!=0) nset(a,selX+i,c); i=i+1; }
+  }
+  j=j+1;
+ }
+ touch(selX,selY,selX+w-1,selY+h-1);
+}
+function dropFloat(){ if(selFloat) stamp(); selFloat=0; selOn=0; moving=0; PC.ov=1; }
+function inSel(x,y){ return selOn&&x>=selX&&y>=selY&&x<selX+selW&&y<selY+selH; }
+function moveSel(x,y){
+ selX=x-dragOff[0]; selY=y-dragOff[1];
+ if(selX+selW>pageW) selX=pageW-selW; if(selY+selH>pageH) selY=pageH-selH;
+ if(selX<0) selX=0; if(selY<0) selY=0;
+ PC.ov=1;
+}
+function beginSel(x,y){
+ if(inSel(x,y)&&selDrag==0){ if(lift()){ moving=1; dragOff[0]=x-selX; dragOff[1]=y-selY; } return; }
+ dropFloat();
+ if(tool==0){ PC.las=1; nPts=0; addPt(x,y); viewDot(x,y,1); return; }
+ PC.las=0; ax=x; ay=y; bx=x; by=y; selDrag=1;
+}
+function dragSel(x,y){
+ if(moving){ moveSel(x,y); return; }
+ if(tool==0){ addPt(x,y); viewDot(x,y,1); return; }
+ bx=x; by=y; if(sh) constrainBox(); normBox();
+ selX=x0; selY=y0; selW=x1-x0+1; selH=y1-y0+1; selOn=1; PC.ov=1;
+}
+function endSel(){
+ var i,x,y;
+ if(moving){ moving=0; return; }
+ PC.ov=1;
+ if(tool==0){
+  if(nPts<3){ nPts=0; return; }
+  x0=pageW; y0=pageH; x1=0; y1=0; i=0;
+  while(i<nPts){ x=r16(3072+i*4); y=r16(3074+i*4); if(x<x0) x0=x; if(y<y0) y0=y; if(x>x1) x1=x; if(y>y1) y1=y; i=i+1; }
+  selX=x0; selY=y0; selW=x1-x0+1; selH=y1-y0+1; selOn=selW>1&&selH>1; return;
+ }
+ selDrag=0; if(selW<2&&selH<2) selOn=0;
+}
+function selectView(){ dropFloat(); PC.las=0; selX=docX; selY=docY; selW=viewW(); selH=viewH(); selOn=1; PC.ov=1; }
+
+// ---- Edit menu ----
+function doCut(){ if(selOn==0) return; if(selFloat==0){ snap(); if(copySel()==0) return; clearSel(); } selOn=0; selFloat=0; PC.ov=1; }
+function doCopy(){ if(selOn==0) return; if(selFloat){ hasClip=1; return; } copySel(); }
+function doPaste(){
+ if(hasClip==0) return;
+ dropFloat(); snap(); useClip(1);
+ selW=r16(CB); selH=r16(CB+2); PC.las=stgRead(CB+6);
+ selX=docX; selY=docY; dragOff[0]=0; dragOff[1]=0; moveSel(selX,selY);
+ selOn=1; selFloat=1;
+}
+function doClear(){ if(selOn==0) return; if(selFloat==0){ snap(); clearSel(); } selOn=0; selFloat=0; PC.ov=1; }
+// The transforms float the selection, then rework the clipboard rows.
+function hdr(){ return selOn&&lift(); }
+// Byte tables at 256 (invert), 512 (invert, white kept: lasso) and 768
+// (nibbles swapped), so the transforms work on two pixels per lookup.
+function initTables(){
+ var b,h,l;
+ b=0;
+ while(b<256){
+  h=Math.floor(b/16); l=b&15;
+  stgWrite(256+b,INV[h]*16+INV[l]);
+  stgWrite(512+b,(h?INV[h]:0)*16+(l?INV[l]:0));
+  stgWrite(768+b,l*16+h);
+  b=b+1;
+ }
+}
+function doInvert(){
+ var n,i,t,a;
+ if(!hdr()) return;
+ n=r16(CB+4)*r16(CB+2); t=256; if(stgRead(CB+6)) t=512; i=0; a=CB+8;
+ while(i<n){ stgWrite(a+i,stgRead(t+stgRead(a+i))); i=i+1; }
+ PC.ov=1;
+}
+function flipV(){
+ var st,h,j,a,b;
+ if(!hdr()) return;
+ st=r16(CB+4); h=r16(CB+2); j=0;
+ while(j<Math.floor(h/2)){ a=CB+8+j*st; b=CB+8+(h-1-j)*st; tbMove(a,SW,st); tbMove(b,a,st); tbMove(SW,b,st); j=j+1; }
+ PC.ov=1;
+}
+// Mirror each row by bytes: byte k goes to byte K-k with its nibbles
+// swapped. The first-pixel parity becomes (par+w)&1, which can change the
+// row length by one byte, so rows are rewritten in the safe order.
+function flipH(){
+ var st,w,h,par,np,ns,K,j,k,a,n,q;
+ if(!hdr()) return;
+ w=r16(CB); h=r16(CB+2); st=r16(CB+4); par=stgRead(CB+7);
+ np=(par+w)&1; ns=Math.floor((w+np+1)/2); K=(np+par+w-2)/2;
+ j=0; if(ns>st) j=h-1;
+ n=0;
+ while(n<h){
+  tbMove(CB+8+j*st,SW,st); a=CB+8+j*ns; k=0;
+  while(k<st){ q=K-k; if(q>=0&&q<ns) stgWrite(a+q,stgRead(768+stgRead(SW+k))); k=k+1; }
+  n=n+1; if(ns>st) j=j-1; else j=j+1;
+ }
+ w16at(CB+4,ns); stgWrite(CB+7,np);
+ PC.ov=1;
+}
+// Rotate a quarter turn to the left: new (i,j) is old (w-1-j, i).
+function doRotate(){
+ var w,h,st,par,ns,np,i,j,a,c,s,hi,v;
+ if(!hdr()) return;
+ w=r16(CB); h=r16(CB+2); st=r16(CB+4); par=stgRead(CB+7);
+ if(st*h>69632||w>pageH||h>pageW) return;
+ PC.ov=1; ovAdd(selX,selY,selX+selW-1,selY+selH-1);
+ tbMove(CB+8,300000,st*h);
+ selW=h; selH=w;
+ if(selX+selW>pageW) selX=pageW-selW; if(selY+selH>pageH) selY=pageH-selH;
+ np=selX&1; ns=Math.floor((selW+np+1)/2);
+ w16at(CB,selW); w16at(CB+2,selH); w16at(CB+4,ns); stgWrite(CB+7,np);
+ j=0;
+ while(j<selH){
+  c=par+w-1-j; s=300000+Math.floor(c/2); hi=(c&1)==0; a=CB+8+j*ns; i=0-np; v=0;
+  while(i<selW){
+   if(i>=0){ if(hi) v=v+Math.floor(stgRead(s+i*st)/16); else v=v+(stgRead(s+i*st)&15); }
+   if(((i+np)&1)==0) v=v*16; else { stgWrite(a,v); a=a+1; v=0; }
+   i=i+1;
+  }
+  if(((i+np)&1)==1) stgWrite(a,v);
+  j=j+1;
+ }
+}
+// Trace Edges: a white pixel beside a coloured one takes its colour; the
+// coloured pixels become white. TB holds the previous original row and
+// TB+512 the current one. All-white neighbourhoods are skipped a byte at a time.
+function doTrace(){
+ var w,h,st,par,j,k,a,b,u,d,x,v,i,e;
+ if(!hdr()) return;
+ w=r16(CB); h=r16(CB+2); st=r16(CB+4); par=stgRead(CB+7);
+ tbFill(TB,0,st); tbFill(TB+st,0,1); j=0;
+ while(j<h){
+  a=CB+8+j*st; tbMove(a,TB+512,st); stgWrite(TB+512+st,0); k=0;
+  while(k<st){
+   b=stgRead(TB+512+k); u=stgRead(TB+k); d=0; if(j<h-1) d=stgRead(a+st+k);
+   x=0; if(k>0) x=stgRead(TB+511+k)&15;
+   e=Math.floor(stgRead(TB+513+k)/16);
+   if(b+u+d+x+e>0){
+    i=2*k;
+    while(i<=2*k+1){
+     v=0;
+     if(i>=par&&i<par+w&&nget(TB+512,i)==0){
+      if(i>par) v=nget(TB+512,i-1);
+      if(v==0&&i<par+w-1) v=nget(TB+512,i+1);
+      if(v==0) v=nget(TB,i);
+      if(v==0&&j<h-1) v=nget(a+st,i);
+     }
+     nset(a,i,v); i=i+1;
+    }
+   }
+   k=k+1;
+  }
+  tbMove(TB+512,TB,st); j=j+1;
+ }
+ PC.ov=1;
+}
+
+// ---- tools ----
+function beginDoc(x,y){
+ PC.moved=0;
+ if(tool<=1){ beginSel(x,y); return; }
+ dropFloat();
+ if(tool==3){ tx=x; if(alignN==1) tx=x-24; if(alignN==2) tx=x-48; if(tx<0) tx=0; ty=y; textX0=tx; PC.typed=0; PC.txt=1; PC.ov=1; return; }
+ if(tool==4){ bucket(x,y); down=0; return; }
+ snap(); lastX=x; lastY=y;
+ if(tool==5){ spray(x,y); return; }
+ if(tool==6){ brushAt(x,y); return; }
+ if(tool==7){ PC.pc=inkCol; if(nibAt(x,y)==inkCol) PC.pc=0; ink(PC.pc); pfill(DS,x,y,1,1); return; }
+ if(tool==9){ ink(0); PC.es=16; if(fat) PC.es=2; pfill(DS,x-PC.es/2,y-PC.es/2,PC.es,PC.es); return; }
+ ax=x; ay=y; bx=x; by=y; rw=-1; rh=-1; rx=0; ry=0;
+}
+function dragDoc(x,y){
+ if(tool<=1){ dragSel(x,y); return; }
+ if(tool==5){ spray(x,y); lastX=x; lastY=y; return; }
+ if(tool==6){ brushLine(lastX,lastY,x,y); lastX=x; lastY=y; return; }
+ if(tool==7){ pen(1,DS,PC.pc); seg(lastX,lastY,x,y); lastX=x; lastY=y; return; }
+ if(tool==9){ pen(PC.es,DS,0); seg(lastX-PC.es/2,lastY-PC.es/2,x-PC.es/2,y-PC.es/2); lastX=x; lastY=y; return; }
+ if(tool==8||tool>=10) dragShape(x,y);
+}
+function endStroke(x,y){
+ down=0;
+ if(tool<=1){ endSel(); return; }
+ if((tool==8||tool>=10)&&PC.moved==0) drawShape();
+}
+function toDocX(sx){ var z,d; z=1; if(fat) z=8; d=docX+Math.floor((sx-VX)/z); if(grid) d=Math.floor(d/8)*8; if(d<0) d=0; if(d>(pageW-1)) d=(pageW-1); return d; }
+function toDocY(sy){ var z,d; z=1; if(fat) z=8; d=docY+Math.floor((sy-VY)/z); if(grid) d=Math.floor(d/8)*8; if(d<0) d=0; if(d>(pageH-1)) d=(pageH-1); return d; }
+function setFat(v){ if(v&&!fat){ docX=docX+Math.floor(VW*7/16); docY=docY+Math.floor(VH*7/16); } if(!v&&fat){ docX=docX-Math.floor(VW*7/16); docY=docY-Math.floor(VH*7/16); } fat=v; clampScroll(); need=1; }
+function viewMoved(){ clampScroll(); touch(docX,docY,docX+viewW()-1,docY+viewH()-1); PC.ov=1; }
+function clampScroll(){
+ var mw,mh; mw=pageW-viewW(); mh=pageH-viewH();
+ if(docX>mw) docX=mw; if(docY>mh) docY=mh; if(docX<0) docX=0; if(docY<0) docY=0;
+}
+function handBy(sx,sy){
+ var z,dx,dy; z=1; if(fat) z=8;
+ dx=Math.floor((sx-lastSX)/z); dy=Math.floor((sy-lastSY)/z);
+ if(dx==0&&dy==0) return;
+ docX=docX-dx; docY=docY-dy; lastSX=lastSX+dx*z; lastSY=lastSY+dy*z; viewMoved();
+}
+function hitTool(sx,sy){ var col,row; if(sx<24||sx>=80||sy<VY||sy>=paletteY) return -1; col=Math.floor((sx-24)/28); row=Math.floor((sy-VY)/slotH); if(col<0||col>1||row<0||row>7) return -1; return row*2+col; }
+function hitWidth(sx,sy){ var i; if(sx<24||sx>=80||sy<paletteY||sy>=(paletteY+88)) return 0; i=Math.floor((sy-(paletteY+2))/16); if(i<0) i=0; if(i>4) i=4; penW=i; drawWidths(); return 1; }
+function hitColor(sx,sy){
+ var i;
+ if(sx<84||sx>=156||sy<(paletteY+4)||sy>=(paletteY+76)) return 0;
+ i=Math.floor((sx-84)/18)+Math.floor((sy-(paletteY+4))/18)*4;
+ if(i<0||i>15) return 0;
+ inkCol=i; setPat(); drawPats(); return 1;
+}
+function hitPat(sx,sy){
+ var col,row,idx;
+ if(sy<paletteY||sy>=(paletteY+88)||sx<80) return 0;
+ if(sx>=164&&sx<212&&sy>=(paletteY+8)&&sy<(paletteY+56)){ if(tick-PC.lastPatTick<24) beginEdit(); PC.lastPatTick=tick; return 1; }
+ if(sx<236) return 0;
+ col=Math.floor((sx-236)/18); row=Math.floor((sy-(paletteY+4))/22);
+ if(col<0) return 0;
+ if(row==2){ if(col>15) return 0; idx=38+col; }
+ else { if(row<0||row>1||col>18) return 0; idx=row*19+col; }
+ if(idx==pat&&tick-PC.lastPatTick<24) beginEdit();
+ pat=idx; PC.lastPatTick=tick; setPat(); drawPats(); return 1;
+}
+function pickTool(t){
+ var old,dbl;
+ dbl=t==PC.lastTool&&tick-PC.lastTick<24; PC.lastTool=t; PC.lastTick=tick;
+ dropFloat();
+ old=tool; tool=t; mode=0; moving=0; selDrag=0; down=0; PC.txt=0;
+ if(old!=t){ paintToolSlot(old); paintToolSlot(t); }
+ PC.ov=1;
+ if(!dbl) return;
+ if(t==7){ setFat(1-fat); checks(); }
+ else if(t==9){ snap(); ink(0); pfill(DS,docX,docY,viewW(),viewH()); }
+ else if(t==2) mode=8;
+ else if(t==1) selectView();
+ else if(t==6) mode=7;
+ need=1;
+}
+function downAt(sx,sy){
+ var t;
+ t=hitTool(sx,sy);
+ if(t>=0){ pickTool(t); return; }
+ if(hitWidth(sx,sy)) return;
+ if(hitColor(sx,sy)) return;
+ if(hitPat(sx,sy)) return;
+ if(sx<VX||sy<VY||sx>=VX+VW||sy>=VY+VH) return;
+ lastSX=sx; lastSY=sy; down=1;
+ if(tool==2) return;
+ beginDoc(toDocX(sx),toDocY(sy));
+}
+function moveAt(sx,sy){
+ if(down==0) return;
+ if(tool==2){ handBy(sx,sy); return; }
+ dragDoc(toDocX(sx),toDocY(sy));
+}
+function upAt(sx,sy){ if(down==0) return; endStroke(toDocX(sx),toDocY(sy)); }
+function pointer(x,y,kind){
+ var t;
+ if(booted==0||job) return;
+ x=Math.floor(x); y=Math.floor(y);
+ if(mode==0){ if(kind==1) downAt(x,y); else if(kind==2) moveAt(x,y); else upAt(x,y); return; }
+ if(kind!=1) return;
+ if(mode==8){ pageClick(x,y); return; }
+ t=hitTool(x,y);
+ if(mode==3&&t<0){ editorClick(x,y); return; }
+ if(mode==7&&t<0){ brushClick(x,y); return; }
+ if(t>=0) tool=t;
+ mode=0; need=1;
+}
+
+// ---- dialogs drawn in the window ----
+function wkPut(col,row){ var b,h; b=WK[row]; h=MASK[col]; if(edCol==0){ if(b&h) WK[row]=b-h; } else if((b&h)==0) WK[row]=b+h; }
+function beginEdit(){
+ var i,p; p=pat; if(p>=38) p=p-38; i=0;
+ while(i<8){ WK[i]=patByte(p,i); i=i+1; }
+ if(pat>=38) edCol=stgRead(375099+pat-38); else edCol=inkCol;
+ if(edCol<1) edCol=1; mode=3; need=1;
+}
+function commitEdit(){
+ var i,p; p=pat; if(p>=38) p=p-38; i=0;
+ while(i<8){ setPatByte(p,i,WK[i]); i=i+1; }
+ if(pat>=38) stgWrite(375099+pat-38,edCol);
+ setPat(); mode=0; need=1;
+}
+function editorClick(sx,sy){
+ if(sy>=286&&sy<310){ if(sx>=126&&sx<196) commitEdit(); else if(sx>=210&&sx<300){ mode=0; need=1; } return; }
+ if(sy>=256&&sy<274&&sx>=126&&sx<382){ edCol=Math.floor((sx-126)/16); need=1; return; }
+ if(sx<126||sy<120||sx>=254||sy>=248) return;
+ wkPut(Math.floor((sx-126)/16),Math.floor((sy-120)/16)); need=1;
+}
+function drawEditor(){
+ var row,col,k;
+ ctx.fillStyle="#000000"; ctx.fillRect(110,108,300,220);
+ ctx.fillStyle="#FFFFFF"; ctx.fillRect(112,110,296,216);
+ row=0;
+ while(row<8){ col=0; while(col<8){
+  k=0; if(WK[row]&MASK[col]) k=edCol;
+  useColor(k); ctx.fillRect(126+col*16,120+row*16,15,15);
+  ctx.fillRect(270+col*4,132+row*4,4,4); ctx.fillRect(302+col*4,132+row*4,4,4);
+  col=col+1; } row=row+1; }
+ k=0; while(k<16){ useColor(k); ctx.fillRect(126+k*16,258,14,14); if(k==edCol){ ctx.fillStyle="#000"; ctx.fillRect(126+k*16,274,14,2); } k=k+1; }
+ ctx.fillStyle="#000000";
+ ctx.fillRect(124,284,76,1); ctx.fillRect(124,306,76,1); ctx.fillRect(124,284,1,23); ctx.fillRect(199,284,1,23);
+ ctx.fillRect(208,284,124,1); ctx.fillRect(208,306,124,1); ctx.fillRect(208,284,1,23); ctx.fillRect(331,284,1,23);
+ ctx.font="16px"; ctx.fillText("OK",146,302); ctx.fillText("Cancel",222,302);
+}
+function brushClick(sx,sy){
+ var i; i=Math.floor((sx-150)/52)+Math.floor((sy-130)/52)*4;
+ if(sx>=150&&sy>=130&&sx<358&&sy<286&&i>=0&&i<12) brush=i;
+ mode=0; need=1;
+}
+function drawBrushes(){
+ var i,x,y;
+ ctx.fillStyle="#000000"; ctx.fillRect(140,120,228,176);
+ ctx.fillStyle="#FFFFFF"; ctx.fillRect(142,122,224,172);
+ i=0;
+ while(i<12){
+  x=150+(i%4)*52; y=130+Math.floor(i/4)*52;
+  ctx.fillStyle="#000000";
+  if(i==brush){ ctx.fillRect(x,y,48,48); ctx.fillStyle="#FFFFFF"; ctx.fillRect(x+2,y+2,44,44); ctx.fillStyle="#000000"; }
+  bshape(i,x+24,y+24,1);
+  i=i+1;
+ }
+}
+function pageClick(sx,sy){
+ docX=sx-24-Math.floor(viewW()/2); docY=sy-VY-Math.floor(viewH()/2);
+ clampScroll(); mode=0; need=1;
+}
+function drawPage(){
+ var ox,oy;
+ ox=_tbPortRect[4]; oy=_tbPortRect[5];
+ toolbox(10,DV+14,0,pageW+pageH*65536); toolbox(9,DV+22,24+ox+(VY+oy)*65536,0); stgWrite(DV+3,1);
+ toolbox(10,DV+26,24+ox+(VY+oy)*65536,(_tbW-2)+(_tbH-25)*65536); toolbox(3,DV,0,0);
+ ctx.fillStyle="#808080";
+ ctx.fillRect(24+docX,VY+docY,viewW(),1); ctx.fillRect(24+docX,VY-1+docY+viewH(),viewW(),1);
+ ctx.fillRect(24+docX,VY+docY,1,viewH()); ctx.fillRect(23+docX+viewW(),VY+docY,1,viewH());
+ ctx.fillStyle="#FFFFFF"; ctx.fillRect(24,paletteY+64,pageW,24);
+ ctx.fillStyle="#000000"; ctx.font="16px"; ctx.fillText("Click where the window should show.",32,paletteY+82);
+}
+// Notes are Toolbox alerts over the window; the session restores what an
+// alert covered through the invalidate callback, so the page is never drawn
+// over. 4 Introduction, 5 Short Cuts, 6 Print, 9 could not open, 10 could not save.
+function drawNote(m){
+ var r; r=[];
+ if(m==4){ r.push(tbSessionCodes("Pick a tool on the left, a pattern")); r.push(tbSessionCodes("along the bottom, and draw.")); tbDialogOpen(1,tbSessionCodes("MacPaint by Bill Atkinson"),r,[]); }
+ else if(m==5){
+  r.push(tbSessionCodes("1-8 tools, 9 line, 0 eraser")); r.push(tbSessionCodes("U I O P J K shapes, G grid"));
+  r.push(tbSessionCodes("F FatBits, Z undo, Shift: straight"));
+  r.push(tbSessionCodes("Double-click pencil, eraser,")); r.push(tbSessionCodes("hand, selection or brush"));
+  tbDialogOpen(1,tbSessionCodes("Short Cuts"),r,[]);
+ }
+ else if(m==9) tbDialogOpen(1,tbSessionCodes("The picture could not be opened."),r,[]);
+ else if(m==10) tbDialogOpen(1,tbSessionCodes("The picture could not be saved."),r,[]);
+ else tbDialogOpen(1,tbSessionCodes("There is no printer."),r,[]);
+}
+
+// ---- files ----
+function putName(at){
+ var i; i=0; while(i<PC.nameLen){ stgWrite(at+i,NAME[i]); i=i+1; }
+ stgWrite(at+i,46); stgWrite(at+i+1,80); stgWrite(at+i+2,78); stgWrite(at+i+3,84); stgWrite(at+i+4,0);
+}
+function sharedStem(){
+ var i,b; PC.nameLen=0; i=0;
+ while(i<8){ b=stgRead(96+i); if(b<33||b==46) break; NAME[i]=b; i=i+1; PC.nameLen=PC.nameLen+1; }
+ while(i<8){ NAME[i]=0; i=i+1; }
+ if(PC.nameLen<1){ bad=1; return 0; }
+ PC.named=1; return 1;
+}
+// The window title is the picture's name once it has one on the disk.
+function nameTitle(){
+ var i,t; t=[]; i=0; while(i<PC.nameLen){ t.push(NAME[i]); i=i+1; } tbWindow(_tbX,_tbY,_tbW,_tbH,t);
+}
+function savePic(){
+ if(PC.nameLen<1){ bad=1; return; }
+ dropFloat(); putName(1900);
+ stgWrite(1920,80); stgWrite(1921,78); stgWrite(1922,84); stgWrite(1923,51);
+ w16at(1924,pageW); w16at(1926,pageH);
+ if(fsWrite(1900,1920,8,0)<8){ bad=1; return; }
+ if(fsWrite(1900,PB,pageBytes,1)<pageBytes){ bad=1; return; }
+ bad=0; PC.named=1;
+}
+// An old file's bit plane goes to TB; a set bit over a white nibble is black.
+function mergeBits(){
+ var i,b,k,x,y;
+ i=0;
+ while(i<23040){
+  b=stgRead(TB+i);
+  if(b){ y=Math.floor(i/72); x=(i-y*72)*8; k=0; while(k<8){ if((b&MASK[k])&&nget(PB+y*rowBytes,x+k)==0) nset(PB+y*rowBytes,x+k,1); k=k+1; } }
+  i=i+1;
+ }
+}
+function loadPic(){
+ var v,w,h,y,old,off;
+ putName(1900);
+ if(fsRead(1900,0,1920,8)!=8){bad=1;return;}
+ v=stgRead(1923); w=r16(1924); h=r16(1926); old=w==576&&h==320;
+ if(stgRead(1920)!=80||stgRead(1921)!=78||stgRead(1922)!=84||
+    !(old&&v>=49&&v<=51||w==pageW&&h==pageH&&v==51)){bad=1;return;}
+ if(v<51&&fsRead(1900,8,TB,23040)!=23040){bad=1;return;}
+ off=v==50?23048:8;
+ useUndo(0); undoOk=0;
+ if(v>=50&&fsRead(1900,off,UB,w*h/2)!=w*h/2){
+  if(v==50) v=49; // Old PNT2 writers could leave just the complete bit plane.
+  else{bad=1;return;}
+ }
+ if(old){
+  tbFill(PB,0,pageBytes);
+  if(v>=50){for(y=0;y<h;y=y+1) tbMove(UB+y*288,PB+y*rowBytes,288);}
+  if(v<51) mergeBits();
+ }else tbMove(UB,PB,pageBytes);
+ selOn=0; selFloat=0; bad=0; docX=0; docY=0; touchAll(); need=1;
+}
+function doNew(){
+ clearPage(); docX=0; docY=0; selOn=0; selFloat=0; undoOk=0; bad=0; mode=0; PC.named=0;
+ PC.nameLen=7; NAME[0]=80; NAME[1]=73; NAME[2]=67; NAME[3]=84; NAME[4]=85; NAME[5]=82; NAME[6]=69; NAME[7]=0;
+ tbSessionProperty(ctx,4,"untitled"); clampScroll();
+}
+function checks(){
+ var m; m=0;
+ if(grid) m=m+PW0[0]; if(fat) m=m+PW0[1]; if(mirror) m=m+PW0[2]; if(mode==3) m=m+PW0[3];
+ m=m+PW0[4+fontN]; m=m+PW0[13+sizeN];
+ if(stBold==0&&stItal==0&&stUnder==0&&stOut==0&&stShad==0) m=m+PW0[21];
+ if(stBold) m=m+PW0[22]; if(stItal) m=m+PW0[23]; if(stUnder) m=m+PW0[24];
+ if(stOut) m=m+PW0[25]; if(stShad) m=m+PW0[26];
+ m=m+PW0[27+alignN];
+ tbSessionProperty(ctx,6,m);
+}
+function command(c){
+ var i,t,w,n;
+ if(c<201||c>210) dropFloat();
+ if(c==160) grid=1-grid;
+ else if(c==161) setFat(1-fat);
+ else if(c==162){ mirror=mirror+1; if(mirror>3) mirror=0; }
+ else if(c==163){ if(mode==3) mode=0; else beginEdit(); }
+ else if(c>=164&&c<=172) fontN=c-164;
+ else if(c>=173&&c<=180) sizeN=c-173;
+ else if(c==181){ stBold=0; stItal=0; stUnder=0; stOut=0; stShad=0; }
+ else if(c==182) stBold=1-stBold;
+ else if(c==183) stItal=1-stItal;
+ else if(c==184) stUnder=1-stUnder;
+ else if(c==185) stOut=1-stOut;
+ else if(c==186) stShad=1-stShad;
+ else if(c>=187&&c<=189) alignN=c-187;
+ else if(c==192) doNew();
+ else if(c==193||c==196){
+  // A failed Open or Save As keeps the old name, as on the Mac.
+  w=PC.named; n=PC.nameLen; t=[]; i=0; while(i<8){ t.push(NAME[i]); i=i+1; }
+  bad=0; if(sharedStem()){ if(c==193) loadPic(); else savePic(); }
+  if(bad){ PC.named=w; PC.nameLen=n; i=0; while(i<8){ NAME[i]=t[i]; i=i+1; } drawNote(c==193?9:10); } else nameTitle();
+ }
+ else if(c==195){ if(PC.named==0){ PC.sa=1; tbDocumentSaveAs(0); return; } bad=0; savePic(); if(bad) drawNote(10); else nameTitle(); }
+ else if(c==197){ bad=0; if(PC.named) loadPic(); else doNew(); if(bad) drawNote(9); }
+ else if(c==198||c==199) drawNote(6);
+ else if(c==201) doUndo();
+ else if(c==202) doCut();
+ else if(c==203) doCopy();
+ else if(c==204) doPaste();
+ else if(c==205) doClear();
+ else if(c==206) doInvert();
+ else if(c==207) doTrace();
+ else if(c==208) flipH();
+ else if(c==209) flipV();
+ else if(c==210) doRotate();
+ else if(c==211) mode=8;
+ else if(c==212) mode=7;
+ else if(c==213) drawNote(4);
+ else if(c==214) drawNote(5);
+ checks(); PC.ov=1;
+ if(c==161||c==163||(c>=192&&c<=199)||c>=211) need=1;
+}
+
+// ---- text ----
+function textK(){ var k; k=1; if(sizeN>=3) k=2; if(sizeN>=5) k=3; if(sizeN>=6) k=4; if(sizeN>=7) k=6; return k; }
+function stampChar(ch,x,y){
+ var r,c,k,dx;
+ k=textK(); r=0; ink(inkCol);
+ while(r<7){
+  c=0;
+  while(c<5){
+   if(gbit(ch,r,c)){
+    dx=0; if(stItal) dx=6-r;
+    pfill(DS,x+c*k+dx,y+r*k,k,k);
+    if(stBold) pfill(DS,x+c*k+dx+1,y+r*k,k,k);
+    if(stShad) pfill(DS,x+c*k+dx+1,y+r*k+1,k,k);
+   }
+   c=c+1;
+  }
+  r=r+1;
+ }
+ if(stUnder) pfill(DS,x,y+8*k,6*k,1);
+ if(stOut){ pfill(DS,x,y,5*k,1); pfill(DS,x,y+7*k,5*k,1); }
+}
+function typeChar(ch){ var k; if(PC.typed==0){ snap(); PC.typed=1; } k=textK(); stampChar(ch,tx,ty); tx=tx+6*k; if(tx>pageW-6*k){ tx=textX0; ty=ty+9*k; } PC.ov=1; }
+function textNav(c){
+ var k; k=textK();
+ if(c==8){ if(PC.typed==0){ snap(); PC.typed=1; } if(tx>=textX0+6*k) tx=tx-6*k; ink(0); pfill(DS,tx,ty,6*k,9*k); PC.ov=1; return; }
+ if(c==13){ ty=ty+9*k; tx=textX0; }
+ if(c==37) tx=tx-6*k; if(c==39) tx=tx+6*k; if(c==38) ty=ty-9*k; if(c==40) ty=ty+9*k;
+ if(tx<0) tx=0; if(ty<0) ty=0; PC.ov=1;
+}
+
+// ---- keys and the stick ----
+function scrollKey(c){
+ if(c==128) docY=docY-8; else if(c==129) docY=docY+8;
+ else if(c==130) docY=docY-viewH(); else if(c==131) docY=docY+viewH();
+ else if(c==132) docX=docX-16; else if(c==133) docX=docX+16;
+ viewMoved();
+}
+function penTo(nx,ny){
+ if(nx<0) nx=0; if(ny<0) ny=0; if(nx>(pageW-1)) nx=(pageW-1); if(ny>(pageH-1)) ny=(pageH-1);
+ penX=nx; penY=ny; penShow=1; PC.ov=1;
+ if(penX<docX||penY<docY||penX>=docX+viewW()||penY>=docY+viewH()){
+  if(penX<docX) docX=penX; if(penY<docY) docY=penY;
+  if(penX>=docX+viewW()) docX=penX-viewW()+1; if(penY>=docY+viewH()) docY=penY-viewH()+1;
+  viewMoved();
+ }
+ if(down&&(spaceDown||joyFire)) dragDoc(penX,penY);
+}
+function toolKey(c){
+ var t,s; t=-1; s=1; if(sh) s=8;
+ if(c>=49&&c<=56) t=c-49; else if(c==57) t=8; else if(c==48) t=9;
+ else if(c==85) t=10; else if(c==73) t=11; else if(c==79) t=12; else if(c==80) t=13;
+ else if(c==74) t=14; else if(c==75) t=15;
+ else if(c==71){ command(160); return; }
+ else if(c==70){ command(161); return; }
+ else if(c==90){ command(201); return; }
+ else if(c==8){ command(205); return; }
+ else if(c==219){ pat=pat-1; if(pat<0) pat=53; setPat(); drawPats(); return; }
+ else if(c==221){ pat=pat+1; if(pat>53) pat=0; setPat(); drawPats(); return; }
+ else if(c==37){ penTo(penX-s,penY); return; }
+ else if(c==39){ penTo(penX+s,penY); return; }
+ else if(c==38){ penTo(penX,penY-s); return; }
+ else if(c==40){ penTo(penX,penY+s); return; }
+ if(t>=0){ if(mode!=0){ tool=t; mode=0; need=1; return; } pickTool(t); }
+}
+function onKey(e){
+ var c,ch; c=e.keyCode; ch=e.charCode; if(booted==0||job) return;
+ // Save on an untitled picture asked for a name; the session sends key 0.
+ if(c==0&&ch==0){ if(PC.sa){ PC.sa=0; command(196); } return; }
+ PC.sa=0;
+ if(c==16){ sh=1; return; }
+ if(tool==3&&mode==0&&ch>=32&&ch<127){ typeChar(ch); return; }
+ if(tool==3&&mode==0&&(c==8||c==13||c==37||c==38||c==39||c==40)){ textNav(c); return; }
+ if(c>=160&&c<=214){ command(c); return; }
+ if(c>=128&&c<=133){ scrollKey(c); return; }
+ if(c==32){ if(spaceDown==0&&mode==0){ spaceDown=1; penShow=1; down=1; beginDoc(penX,penY); } return; }
+ toolKey(c);
+}
+function onUp(e){ var c; c=e.keyCode; if(c==16) sh=0; if(c==32&&spaceDown){ spaceDown=0; if(down) endStroke(penX,penY); } }
+function pollJoy(){
+ var nx,ny,f;
+ if(mode!=0||job) return;
+ nx=penX; ny=penY; f=0;
+ if(keyUp()) ny=ny-1; if(keyDown()) ny=ny+1;
+ if(keyLeft()) nx=nx-1; if(keyRight()) nx=nx+1;
+ if(keyFire()) f=1;
+ if(nx!=penX||ny!=penY) penTo(nx,ny);
+ if(f&&joyFire==0){ joyFire=1; if(spaceDown==0){ penShow=1; down=1; beginDoc(penX,penY); } }
+ else if(f==0&&joyFire){ joyFire=0; if(down&&spaceDown==0) endStroke(penX,penY); }
+}
+
+// ---- palettes ----
+function glyph(id,x,y,inv){
+ var d,w; d=375168; w=stgRead(374779+id);
+ tbSurface(d,374011+id*48,w,16,3,1); stgWrite(d+2,1); tbInk(d,inv?1:0,inv?0:1); tbPlaceScreen(d,x,y,1);
+ if(tbBlit(d)<0) bad=1;
+}
+function paintToolSlot(i){
+ var x,y,col;
+ col=i%2; x=24+col*28; y=VY+Math.floor(i/2)*slotH;
+ ctx.fillStyle="#FFFFFF"; ctx.fillRect(x+1,y,26,slotH-1);
+ ctx.fillStyle="#000000"; ctx.fillRect(x,y+slotH-1,28,1);
+ if(i==tool) ctx.fillRect(x+1,y+1,26,slotH-2);
+ glyph(i,x+Math.floor((28-stgRead(374779+i))/2),y+Math.floor((slotH-16)/2),i==tool);
+}
+function drawTools(){
+ var i;
+ ctx.fillStyle="#FFFFFF"; ctx.fillRect(24,VY,56,(paletteY-VY));
+ ctx.fillStyle="#000000";
+ ctx.fillRect(79,VY,1,(paletteY-VY)); ctx.fillRect(51,VY,1,(slotH*8));
+ i=0; while(i<16){ paintToolSlot(i); i=i+1; }
+}
+function drawCheck(x,y){
+ ctx.fillStyle="#000000";
+ ctx.fillRect(x,y+3,1,2); ctx.fillRect(x+1,y+4,1,2); ctx.fillRect(x+2,y+5,1,2);
+ ctx.fillRect(x+3,y+4,1,2); ctx.fillRect(x+4,y+3,1,2); ctx.fillRect(x+5,y+2,1,2); ctx.fillRect(x+6,y+1,1,2);
+}
+function drawWidths(){
+ var i,y,t,s;
+ ctx.fillStyle="#FFFFFF"; ctx.fillRect(24,paletteY,56,88);
+ ctx.fillStyle="#000000"; ctx.fillRect(24,paletteY,56,1);
+ ctx.fillRect(79,paletteY,1,88);
+ i=0;
+ while(i<5){
+  y=(paletteY+4)+i*16;
+  if(i==penW) drawCheck(28,y);
+  ctx.fillStyle="#000000";
+  if(i==0){ t=0; while(t<5){ ctx.fillRect(46+t*4,y+4,2,1); t=t+1; } }
+  else { s=LW[i]; ctx.fillRect(42,y+4-Math.floor(s/2),28,s); }
+  i=i+1;
+ }
+}
+// The whole colour block is cleared first, so the old frame goes.
+function drawColors(){
+ var i,x,y;
+ ctx.fillStyle="#FFFFFF"; ctx.fillRect(83,(paletteY+3),74,74);
+ i=0;
+ while(i<16){
+  x=86+(i%4)*18; y=(paletteY+6)+Math.floor(i/4)*18;
+  useColor(i); ctx.fillRect(x,y,14,14);
+  ctx.fillStyle="#000000";
+  if(i==inkCol){ ctx.fillRect(x-2,y-2,18,1); ctx.fillRect(x-2,y+15,18,1); ctx.fillRect(x-2,y-1,1,16); ctx.fillRect(x+15,y-1,1,16); }
+  else if(i==0){ ctx.fillRect(x,y,14,1); ctx.fillRect(x,y+13,14,1); ctx.fillRect(x,y,1,14); ctx.fillRect(x+13,y,1,14); }
+  i=i+1;
+ }
+}
+// A pattern is an 8 x 8 one-bit surface in PAINT.RSC: operation 3 draws
+// it in the ink colour and white. The large swatch tiles it 12 x 12 at 4x.
+function drawPatCell(p,x,y,z){
+ var n,c,w;
+ n=p; if(n>=38) n=n-38;
+ c=inkCol; if(p>=38) c=stgRead(375099+p-38);
+ w=8*z;
+ if(z==4){ w=48; tbSurface(DC,2448,12,12,2,1); }
+ else tbSurface(DC,374795+n*8,8,8,1,1);
+ tbInk(DC,stgRead(2432+c),stgRead(2432)); tbPlaceScreen(DC,x,y,z);
+ toolbox(3,DC,0,0);
+ ctx.fillStyle="#000000";
+ ctx.fillRect(x-1,y-1,w+2,1); ctx.fillRect(x-1,y+w,w+2,1);
+ ctx.fillRect(x-1,y-1,1,w+2); ctx.fillRect(x+w,y-1,1,w+2);
+}
+function drawPatBig(){
+ var i,b,n;
+ n=pat; if(n>=38) n=n-38; i=0;
+ while(i<12){ b=stgRead(374795+n*8+i%8); stgWrite(2448+i*2,b); stgWrite(2449+i*2,b); i=i+1; }
+ drawPatCell(pat,164,(paletteY+8),4);
+}
+function drawPats(){
+ var i;
+ ctx.fillStyle="#FFFFFF"; ctx.fillRect(80,paletteY,(_tbW-58),88);
+ ctx.fillStyle="#000000"; ctx.fillRect(80,paletteY,(_tbW-58),1);
+ drawColors(); drawPatBig();
+ i=0; while(i<38){ drawPatCell(i,236+(i%19)*18,(paletteY+4)+Math.floor(i/19)*22,2); i=i+1; }
+ i=0; while(i<16){ drawPatCell(38+i,236+i*18,(paletteY+48),2); i=i+1; }
+}
+function paintAll(){
+ ctx.fillStyle="#FFFFFF"; ctx.fillRect(24,VY,_tbW-2,_tbH-25);
+ drawTools(); drawWidths(); drawPats();
+ PC.ox0=pageW; PC.oy0=pageH; PC.ox1=-1; PC.oy1=-1;
+ if(mode==8){ drawPage(); checks(); return; }
+ ux0=pageW; uy0=pageH; ux1=-1; uy1=-1;
+ blit(docX,docY,docX+viewW()-1,docY+viewH()-1);
+ if(mode==0) overlays(); else if(mode==3) drawEditor(); else if(mode==7) drawBrushes();
+ checks();
+}
+// Read back the palette index the compiler gave each colour, for the
+// operation 3 lookup.
+function readIndices(){
+ var i;
+ i=0; while(i<16){ useColor(i); ctx.fillRect(VX+i,VY,1,1); i=i+1; }
+ tbScreen(DA); toolbox(10,DA+14,VX+_tbPortRect[4]+(VY+_tbPortRect[5])*65536,16+65536);
+ tbSurface(DB,2432,16,1,16,8);
+ if(tbCopyBits(DA,DB)<0) bad=1;
+ tbSurface(DV,PB,pageW,pageH,rowBytes,4); tbMove(2432,DV+48,16);
+ tbSurface(DP,PB,pageW,pageH,rowBytes,4); setPat();
+ tbSurface(DS,PB,pageW,pageH,rowBytes,4); tbFill(DS+40,255,8);
+ tbScreen(DA); stgWrite(DA+37,2); stgWrite(DA+34,stgRead(2433)); stgWrite(DA+35,stgRead(2432));
+ tbScreen(DB);
+}
+function paintResources(){
+ var i,sum,n;
+ stgWrite(1900,80); stgWrite(1901,65); stgWrite(1902,73); stgWrite(1903,78); stgWrite(1904,84);
+ stgWrite(1905,46); stgWrite(1906,82); stgWrite(1907,83); stgWrite(1908,67); stgWrite(1909,0);
+ n=fsRead(1900,0,373504,1611); if(n!=1611) return 0;
+ if(stgRead(373504)!=74||stgRead(373505)!=77||stgRead(373506)!=82||stgRead(373507)!=80) return 0;
+ if(stgRead(373508)!=1||stgRead(373509)!=32||r16(373510)!=95) return 0;
+ if(r16(373512)!=1579||r16(373514)!=0) return 0;
+ if(r16(373520)!=0||r16(373522)!=475||r16(373524)!=1243||r16(373526)!=1259||r16(373528)!=1563) return 0;
+ i=0; sum=0; while(i<1579){ sum=sum+stgRead(373536+i); i=i+1; }
+ if(sum!=stgRead(373516)+stgRead(373517)*256+stgRead(373518)*65536+stgRead(373519)*16777216) return 0;
+ i=0; while(i<16){ n=stgRead(374779+i); if(n<1||n>24||stgRead(375099+i)>15) return 0; i=i+1; }
+ return 1;
+}
+function frame(){ ownPort(1); frameBody(); ownPort(0); }
+function frameBody(){
+ tick=tick+1;
+ if(!PC.ready){ ctx.fillStyle="#FFF"; ctx.fillRect(24,VY,_tbW-2,_tbH-25); ctx.fillStyle="#000"; ctx.fillText("PAINT.RSC missing or invalid",80,120); tbSessionFrame(frame); return; }
+ if(booted==0){
+  readIndices(); clearPage(); booted=1; need=1;
+  if(PC.ld){ PC.ld=0; bad=0; loadPic(); if(bad){ PC.named=0; drawNote(9); } else nameTitle(); }
+ }
+ if(job) fillWork();
+ pollJoy();
+ if(tool==5&&down&&mode==0) spray(lastX,lastY);
+ if(need){ paintAll(); need=0; PC.ov=0; }
+ else if(mode==0){
+  if(ux1>=ux0&&PC.ox1>=PC.ox0) PC.ov=1;
+  if(tool==3&&tick%16==0) PC.ov=1;
+  if(PC.ov) ovErase();
+  flush();
+  if(PC.ov){ overlays(); PC.ov=0; } else if(selOn&&tick%6==0) ants();
+ }
+ tbSessionFrame(frame);
+}
+function initPow(){ var i; PW0[0]=1; i=1; while(i<32){ PW0[i]=PW0[i-1]*2; i=i+1; } PW1[0]=PW0[31]*2; PW1[1]=PW1[0]*2; PW1[2]=PW1[1]*2; }
+initPow(); initTables(); checks(); PC.ready=paintResources();
+// Finder opens a .PNT here: "PNT" 1 at 30090 and the name at 30000. Read
+// it before the first frame clears the page, which covers that memory.
+// (No new globals: MacPaint is at the machine's global-variable limit.)
+if(stgRead(30090)==80&&stgRead(30091)==78&&stgRead(30092)==84&&stgRead(30093)==1){ stgWrite(30090,0); tbMove(30000,96,16); PC.ld=sharedStem(); }
+tbSessionListen("keydown",function(e){ ownPort(1); onKey(e); ownPort(0); });
+tbSessionListen("keyup",function(e){ ownPort(1); onUp(e); ownPort(0); });
+// Convert the session document coordinates to the paint content port.
+function mouse(e,kind){ ownPort(1); pointer(e.clientX+15,e.clientY-21,kind); ownPort(0); }
+tbSessionListen("mousedown",function(e){ mouse(e,1); });
+tbSessionListen("mousemove",function(e){ mouse(e,2); });
+tbSessionListen("mouseup",function(e){ mouse(e,0); });
+// Keep all 19 pattern columns and eight tool rows accessible at minimum size.
+tbSessionChrome(function(kind){
+ if(kind==2&&(_tbW<560||_tbH<273))
+  tbWindow(_tbX,_tbY,Math.max(560,_tbW),Math.max(273,_tbH),_tbTitle);
+ return 0;
+});
+tbSessionFrame(frame);
+
+tbSessionProgram('MACPAINT.HTM');
+tbSessionInvalidate(function(){ need=1; if(PC.ready&&booted){ ownPort(1); paintAll(); ownPort(0); need=0; } });
+tbSessionSuffix("PNT");
+
+// BEGIN shared filename_client.js
+// Shared file-name policy, embedded into clients that own Save As.
+function tbClientFilename(a,ext,kind){
+ var i=0,c,stem=0,n=0,dot=0,j,legal,on;
+ if(kind){
+  if(ext=="")return 1;while(i<a.length){if(a[i]==46)dot=i+1;i=i+1;}
+  if(dot==0)return 0;i=dot;while(i<a.length){if(a[i]!=strByte(ext,i-dot))return 0;i=i+1;}return strByte(ext,i-dot)<0;
+ }
+ while(i<a.length){
+  c=a[i];if(c>=97&&c<=122)c=c-32;a[i]=c;
+  if(c==46){if(dot||stem==0)return 0;dot=1;}
+  else{
+   on=(c>=65&&c<=90)||(c>=48&&c<=57);j=0;
+   while(j<17&&!on){legal=strByte("$%'-_@~`!(){}^#&",j);if(c==legal)on=1;j=j+1;}
+   if(!on)return 0;if(dot)n=n+1;else stem=stem+1;
+  }i=i+1;
+ }
+ if(stem<1||stem>8||n>3||(dot&&n==0))return 0;
+ if(!dot){
+  a.push(46);i=0;
+  while(i<3){c=strByte(ext,i);if(c<0)break;a.push(c);i=i+1;}
+ }
+ if(a.length>12)return 0;return 1;
+}
+tbSessionNames(tbClientFilename);
+// END shared filename_client.js
+</script></body></html>

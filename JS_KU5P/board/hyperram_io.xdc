@@ -1,0 +1,21 @@
+# Electrical envelope for the Rev C module and its single-module motherboard.
+# Reference: Eliza/Firmware/Transformer4/board.xdc, Rev C CK series resistor.
+set_property SLEW FAST [get_ports {HRAM_CK HRAM_CS_N HRAM_RESET_N HRAM_DQ[*] HRAM_RWDS}]
+set_property DRIVE 8 [get_ports {HRAM_CS_N HRAM_RESET_N HRAM_DQ[*] HRAM_RWDS}]
+set_property DRIVE 12 [get_ports HRAM_CK]
+# Describe the pin-level CK and sampling edges with their actual MMCM phases.
+set_property PHASESHIFT_MODE WAVEFORM [get_cells clocks]
+create_generated_clock -name hram_forward -source [get_pins clocks/CLKOUT3] -divide_by 1 [get_ports HRAM_CK]
+set_input_delay -clock hram_forward -max 7.000 [get_ports {HRAM_DQ[*] HRAM_RWDS}]
+set_input_delay -clock hram_forward -min -0.200 [get_ports {HRAM_DQ[*] HRAM_RWDS}]
+set_input_delay -clock hram_forward -clock_fall -add_delay -max 7.000 [get_ports {HRAM_DQ[*] HRAM_RWDS}]
+set_input_delay -clock hram_forward -clock_fall -add_delay -min -0.200 [get_ports {HRAM_DQ[*] HRAM_RWDS}]
+set_output_delay -clock hram_forward -max 1.200 [get_ports {HRAM_DQ[*] HRAM_RWDS}]
+set_output_delay -clock hram_forward -min -1.200 [get_ports {HRAM_DQ[*] HRAM_RWDS}]
+set_output_delay -clock hram_forward -clock_fall -add_delay -max 1.200 [get_ports {HRAM_DQ[*] HRAM_RWDS}]
+set_output_delay -clock hram_forward -clock_fall -add_delay -min -1.200 [get_ports {HRAM_DQ[*] HRAM_RWDS}]
+set_output_delay -clock hram_forward -max 4.700 [get_ports HRAM_CS_N]
+set_output_delay -clock hram_forward -clock_fall -min -0.700 [get_ports HRAM_CS_N]
+set_max_delay -datapath_only 20 -from [get_cells {clock_release_reg[2]}] -to [get_ports HRAM_RESET_N]
+set_clock_uncertainty -setup 0.400 [get_clocks hram_forward]
+set_clock_uncertainty -hold 0.400 [get_clocks hram_forward]

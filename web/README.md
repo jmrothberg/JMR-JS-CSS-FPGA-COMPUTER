@@ -11,7 +11,7 @@ bytecode the board runs.
 | Page | `web/native.html` | `web/index.html`, built into `build/browser-preview/` |
 | Runs | Finder, Toolbox and program **JavaScript source**, directly in Chrome | The compiled **`.JSH` bytecode**, in the Python hardware model (WebAssembly) |
 | Speed | Starts in about a second, programs at 60 fps | Starts in about 20 seconds, heavy programs run slower |
-| Board limits and faults | Not enforced | Same as the boards |
+| Board limits and faults | Not enforced | A200T/Vision build 99 limits |
 | Saves | Kept until the page reloads | Saved in the browser; download the disk |
 | On-screen arrows and keyboard (iPad, iPhone) | Available; shown by default on touch screens | Available |
 | Compile | Not available | Available |
@@ -32,8 +32,7 @@ python3 web/serve.py --build    # rebuild the machine emulator first
 - Native JavaScript: <http://127.0.0.1:8790/web/native.html>
 - Machine emulator: <http://127.0.0.1:8790/build/browser-preview/>
 
-The server sends every file uncached, so a reload picks up edits to
-`storage/*.HTML`, `card.img` or `web/native.js`. Ctrl+C stops it.
+The server sends every file uncached. Native Chrome reads an application’s HTML from root `card.img` first. After editing a title present on that disk, rebuild the root image and reload. Missing source, including Finder and Editor, comes directly from root `storage/`. Ctrl+C stops the server.
 
 ### Online
 
@@ -55,10 +54,24 @@ reference code it follows is listed at the top of `native.js`. In DevTools,
 `(await import('/web/native.js')).M.request = {name: 'GAUNT.HTM', how: 0}`
 starts a program by name.
 
+## Native Chrome program catalog
+
+Both browser launchers use the **640 × 480 A200T/Vision software** by default. The native launcher uses the HTML source and the root Toolbox. The emulator runs compiled bytecode. The KU5P’s 800 × 600 applications and its extended JS runtime are available in its [own simulator](../JS_KU5P/README.md).
+
+The following launch checks used Google Chrome against the local root disk on December 3, 2026. Each title was opened through the native launcher and observed at startup. The names below are the short filenames Finder uses on the card, with the `.HTM` extension omitted. Gameplay and editing were outside this startup check.
+
+| Category | Observed in native Chrome |
+|---|---|
+| Desktop and applications | `FINDER`, `MACWRITE`, `MACPAINT`, `EDITOR`, `READ`, `UTILITY`, `ICONEDIT`, `TRSBASIC` started. `NOTE` opened an untitled document in Editor. |
+| Games | `2DFANTA2` (Fantasy Chess), `ASTEROID`, `BOMBFAST`, `CBCENTIP` (Centipede), `CBDNKF` (Donkey Kong), `CBFLDF`, `CBMKBA`, `CBMKCA`, `CBMRDOF`, `CBPACFAS` (Pac-Man), `DOOM3DFI`, `GAUNT`, `MINDCRFT`, `MISSILE`, `PRINCEB`, `TANK` started. |
+| Examples and demos | `AURORA`, `BOXES`, `BOXES2`, `COPYDEMO`, `GRAPHICS`, `GUIDEX`, `JOYDEMO`, `MENUEX`, `SNDDEMO`, `TBDEMO`, `UISESS` started. |
+| Compile tools | `COMPTEST` ran directly from source. `COMPILE` opened its window. To compile on the machine, use the emulator or a board. The native launcher omits the `ARTSCAN`, `COMPILER` and `COMPIL2` stages. |
+| Known launch failure | `INVF` (Space Invaders) returned to Finder at startup. Chrome reported a missing `tbSessionListen` method on a page element. |
+
 ## Machine emulator
 
 The browser boots the project `card.img` into the same `FINDER.JSH`, Toolbox,
-menus, Editor, Compiler, and programs used on the boards. The packaged Python
+menus, Editor, Compiler, and programs used on A200T and Vision. The packaged Python
 hardware model runs the guest `.JSH` instructions in a WebAssembly worker.
 The page draws its indexed framebuffer and forwards browser input. Disk
 access uses the shared FAT32 implementation over in-memory sectors.

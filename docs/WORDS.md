@@ -1,6 +1,6 @@
 # Words
 
-Commands and the folder list are on the [README](../README.md#commands). The specification is
+Commands and the folder list are on the [main README](../README.md). The specification is
 [CONSTITUTION.md](../CONSTITUTION.md).
 
 ## Words used in this project

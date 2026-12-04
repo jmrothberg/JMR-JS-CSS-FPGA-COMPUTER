@@ -129,7 +129,7 @@ Limits of the library:
 Before 2026-11-12 the FPGA got `indexOf`, `includes`, `slice`, `substr`,
 `trim`, `replace` and `join(sep)` wrong, and `parseInt` and the rest were
 `undefined`. Old programs that work around this (property tables,
-`strByte` loops, `Vigil_prince_like/VIGIL.HTML`'s tile legend) still work.
+`strByte` loops, `game_projects/vigil/VIGIL.HTML`'s tile legend) still work.
 
 ### Library code the compiler adds
 

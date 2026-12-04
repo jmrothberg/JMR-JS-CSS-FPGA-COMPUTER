@@ -20,7 +20,7 @@ compiler or a native, and do not raise a limit for one program.
 Copy `storage/BOXES.HTML` (no input) or `storage/MENUEX.HTML` (a menu
 command). `storage/TBDEMO.HTML`, the Toolbox Tour, uses every Toolbox call a
 windowed program needs. The limits and the JavaScript that does not work here
-are two charts in the [top-level README](../README.md#limits-build-99).
+are two charts in the [A200T and Vision guide](A200T_VISION_GUIDE.md#limits-build-99).
 
 ```html
 <!-- jmr-clean-ui: session-v3-explicit -->
@@ -117,7 +117,7 @@ numbers in a program, so they can be edited and regenerated together.
 `tools/make_vigil_art.py` is the worked example. It draws the tiles, the two
 figures (each pose twice: facing right, then mirrored, because a negative
 `setTransform` scale collapses to one pixel here) and the logo of VIGIL, a
-game in progress in `Vigil_prince_like/` (not on the card), and writes the
+game in progress in `game_projects/vigil/` (not on the card), and writes the
 four `VIGIL-N.png` sheets. Then `python3 tools/make_artx.py VIGIL` converts
 them.
 

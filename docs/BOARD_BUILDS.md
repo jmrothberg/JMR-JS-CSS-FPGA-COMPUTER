@@ -1,8 +1,6 @@
 # Current board builds and project layout
 
-**Build 99 is the shared JS software set.** Vision is the working board
-release. The custom A200T D2-A1 on the C3 motherboard is the next board
-target. Its bitstream passed timing and is ready for the first hardware test.
+**Build 99 is shared by Vision and the custom A200T D2-A1.** The owner confirmed that the A200T boots Finder over VGA on the C3 motherboard and accepts USB input. The single KU5P has its own [software and board guide](../JS_KU5P/README.md).
 Each target has its own `.bit`. Both use the root `card.img` and the same JS
 core, Toolbox, programs, and FAT32 microSD layout.
 
@@ -121,8 +119,8 @@ The A200T passed routed timing at **100 MHz fabric**, **33.333 MHz JS
 processor**, **50 MHz HyperRAM**, and **25 MHz video**. Worst setup slack
 was **+0.002 ns** on a framebuffer write path. Worst hold slack was
 **+0.051 ns** and pulse-width slack was **+0.264 ns**. The report shows
-zero failing endpoints, routing errors, or DRC errors. Physical testing
-is pending. [A200T utilization](../A200T_D2A1_BRINGUP/reports/utilization.rpt) ·
+zero failing endpoints, routing errors, or DRC errors. The owner subsequently
+confirmed Finder, VGA and USB input on the physical board. [A200T utilization](../A200T_D2A1_BRINGUP/reports/utilization.rpt) ·
 [A200T timing](../A200T_D2A1_BRINGUP/reports/timing.rpt)
 
 Vision build 99 reports **+0.089 ns** setup and **+0.041 ns** hold slack.

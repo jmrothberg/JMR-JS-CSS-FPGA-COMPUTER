@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+.vscode/
+*.swp
+*~
+/build/
+/card*.img
+/sim/sim_build*/
+/traces/
+*.log
+*.jou
+.Xil/
+# RTL and simulator staging copies come from vectors/.
+/rtl/engines/*.hex
+/rtl/video/*.hex
+/sim/*.hex

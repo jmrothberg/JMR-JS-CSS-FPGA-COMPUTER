@@ -1,0 +1,5 @@
+{
+  "source": ".",
+  "working_disk": "build/development.img",
+  "simulator_directory": "sim/sim_build_synth"
+}

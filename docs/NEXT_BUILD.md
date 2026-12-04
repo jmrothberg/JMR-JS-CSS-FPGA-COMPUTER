@@ -7,7 +7,7 @@ so a Toolbox change never needs a build.
 
 How to build and qualify a bit: [FPGA_FIT.md](FPGA_FIT.md). After
 qualifying, record it with `tools/update_current_set.py --set-id runNN-current-source --bit …`
-and make a new card ([README](../README.md#commands)).
+and make a new card ([A200T and Vision guide](A200T_VISION_GUIDE.md#commands)).
 
 ## Current: build 99
 

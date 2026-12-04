@@ -58,13 +58,8 @@ function noteChange(x,y,w,h){return pacCopyRect(SCREEN,SAVED,x,y,w,h,0);}
 // Level seeds are digit rows; live maze/beans remain independent numeric arrays.
 // Decode only on create/reset. This keeps every cell and frees seed-row arrays.
 function _copyMap(src){var out=[];for(var j=0;j<src.length;j++){var row=src[j],r=[],v;for(var i=0;i<row.length;i++){v=row[i];r.push(typeof row==='string'?(v==='0'?0:v==='1'?1:2):v);}out.push(r);}return out;}
-// Consumed cells are recorded once, in bounded x/y chunks (128 slots each).
-function _pacSpent(beans,x,y){
-    var xs=beans.eraseX[beans.eraseX.length-1],ys=beans.eraseY[beans.eraseY.length-1];
-    if(xs.length===128){xs=[];ys=[];beans.eraseX.push(xs);beans.eraseY.push(ys);}
-    xs.push(x);ys.push(y);
-}
-function _mapHasZero(src){for(var j=0;j<src.length;j++){var row=src[j];for(var i=0;i<row.length;i++){if(row[i]===0)return true;}}return false;}
+// The player consumes at most one cell between draws. Commit that cell
+// to the clean background before any actors are painted on the next frame.
 function _isPower(list,x,y){
     var n=0;
     while(n<list.length){
@@ -381,6 +376,8 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
     _.pacStageResetItems = function(){
         this.status = 1;
         this.items.forEach(function(item,index){
+            // A lost life teleports every actor before the frame's erase pass.
+            if(cbOn&&item._cb) restoreRect(item._cx,item._cy,item._cw,item._ch);
             item._cb=0;
             Object.assign(item,item._settings,item._params);
             if(item.location){
@@ -507,8 +504,7 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
                     _pacCacheW=Math.min(_.width,map.x+map.x_length*map.size+2);
                     _pacCacheH=Math.min(_.height,map.y+map.y_length*map.size+2);
                     prepareMaps();
-                    if(savePlayfield()>=0) cbOn=1;
-                    stage.maps[0].imageData = 1;
+                    if(savePlayfield()>=0){ cbOn=1; stage.maps[0].imageData=1; }
                 }
                 for(ii=0;ii<stage.items.length;ii++){
                     item=stage.items[ii];
@@ -1156,8 +1152,9 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
 								}
 							}
 						}
-						if(!_mapHasZero(beans.data)){	//当没有物品的时候，进入下一关
+						if(beans.remaining===0){	//当没有物品的时候，进入下一关
 							game.nextStage();
+                            return false;
 						}
 					}else if(stage.status==3){		//场景临时状态
 						if(!stage.timeout){
@@ -1252,17 +1249,17 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
 				data:config['map'],
 				frames:8,
 				draw:function(context){
-                    /* Initial regular pellets bake into the maze. Replays restore
-                       only the consumed cells and animate the existing power list. */
+                    /* Regular pellets live in the clean maze. Only a newly eaten
+                       cell and the live power pellets need work each frame. */
                     var j,i,v,baked,xs,ys;
                     baked=stage.maps[0].imageData;
                     if(!baked){
-                        this.eraseX=[[]];this.eraseY=[[]];
+                        this.pendingX=-1; this.remaining=0;
                         for(j=0;j<this.y_length;j++){
                             for(i=0;i<this.x_length;i++){
                                 v=this.data[j][i];
+                                if(v===0) this.remaining++;
                                 if(v===3){
-                                    _pacSpent(this,i,j);
                                     this.coord2position(i,j);
                                     context.fillStyle="#000000";
                                     context.fillRect(_c2p.x-2,_c2p.y-2,4,4);
@@ -1274,14 +1271,12 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
                             }
                         }
                     }else{
-                        for(j=0;j<this.eraseX.length;j++){
-                            xs=this.eraseX[j];ys=this.eraseY[j];
-                            for(i=0;i<xs.length;i++){
-                                this.coord2position(xs[i],ys[i]);
-                                context.fillStyle="#000000";
-                                context.fillRect(_c2p.x-2,_c2p.y-2,4,4);
-                                if(cbOn) noteChange(_c2p.x-2,_c2p.y-2,4,4);
-                            }
+                        if(this.pendingX>=0){
+                            this.coord2position(this.pendingX,this.pendingY);
+                            context.fillStyle="#000000";
+                            context.fillRect(_c2p.x-2,_c2p.y-2,4,4);
+                            noteChange(_c2p.x-2,_c2p.y-2,4,4);
+                            this.pendingX=-1;
                         }
                         for(i=0;i<config['goods'].length;i++){
                             xs=config['goods'][i];
@@ -1513,7 +1508,7 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
 						if(!beans.get(this.coord.x,this.coord.y)){	//吃豆
 							_SCORE++;
 							beans.data[this.coord.y][this.coord.x]=3;
-                            _pacSpent(beans,this.coord.x,this.coord.y);
+                            beans.pendingX=this.coord.x; beans.pendingY=this.coord.y; beans.remaining--;
 							if (sfxWakaI) playSfx(sfxWaka1); else playSfx(sfxWaka0);
 							sfxWakaI = 1 - sfxWakaI;
 							if(_isPower(config['goods'], this.coord.x, this.coord.y)){	//吃到能量豆
