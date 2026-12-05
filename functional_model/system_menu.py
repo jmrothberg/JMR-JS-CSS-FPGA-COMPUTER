@@ -6,7 +6,7 @@ keyboard/mouse events through the shared machine engines.
 """
 from .desktop import FONT,ROOT
 import json
-SHIP=json.loads((ROOT/"assets/desktop/enterprise-menu.json").read_text())
+SHIP=json.loads((ROOT/"desktop/enterprise-menu.json").read_text())
 # legend, browser keyCode, plain ASCII, shifted ASCII
 KEYS=[]
 def _key(legend,code,plain=0,shifted=None):
@@ -250,16 +250,16 @@ class SystemMenu:
             from .system_window import window_pixels
             # Role 9 draws its own windows. The toolbox keeps the menu bar.
             if self.window[0]==9:
-                full=bytearray(640*480*4)
-                full[:640*22*4]=bytes((255,255,255,255))*640*22
-                full[640*21*4:640*22*4]=bytes((0,0,0,255))*640
+                full=bytearray(800*600*4)
+                full[:800*22*4]=bytes((255,255,255,255))*800*22
+                full[800*21*4:800*22*4]=bytes((0,0,0,255))*800
             elif self.window[0]==8:
-                full=bytearray(640*480*4)
+                full=bytearray(800*600*4)
             else:
                 full=window_pixels(self.window,self._text,self.document_name,getattr(self,'source_lines',()),getattr(self,'resources',None),getattr(self,'document_title',''),getattr(self,'scroll_bars',True))
             if self.window[0]==8:
-                full[:640*22*4]=bytes((255,255,255,255))*640*22
-                full[640*21*4:640*22*4]=bytes((0,0,0,255))*640
+                full[:800*22*4]=bytes((255,255,255,255))*800*22
+                full[800*21*4:800*22*4]=bytes((0,0,0,255))*800
             self.classic.document=self.document_name
             self.classic.role=self.window[0]
             self.classic.decorate(full,self._text)
@@ -268,7 +268,7 @@ class SystemMenu:
                     for px in range(w):
                         src=(py*w+px)*4
                         if pixels[src+3]:
-                            dst=((oy+py)*640+ox+px)*4;full[dst:dst+4]=pixels[src:src+4]
-            out=[(0,0,640,480,bytes(full))]
+                            dst=((oy+py)*800+ox+px)*4;full[dst:dst+4]=pixels[src:src+4]
+            out=[(0,0,800,600,bytes(full))]
         self._overlay_signature=signature;self._overlay_cache=out
         return out

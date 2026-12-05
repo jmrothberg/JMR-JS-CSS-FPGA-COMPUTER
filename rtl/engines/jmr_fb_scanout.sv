@@ -1,15 +1,5 @@
-// DDR3 front-image line prefetcher + 2-line ping-pong buffer.
-//
-// Session-1: the scanout FB moved to DDR3 (front image at
-// FB_SRAM_BASE, 2 px per 16-bit word, little pixel first). This module
-// keeps the NEXT beam line resident in a dual-clock 2x640 BRAM while the
-// current line scans out, so the pixel side sees the same 1-beat
-// registered-read contract the old BRAM bank gave jmr_text_hdmi_scanout.
-//
-// CDC: the beam line number crosses core-ward as gray code through 2 FFs.
-// Budget: 320 words/line, held-until-ack sram reads; the arbiter gives
-// this channel TOP priority, so a line lands in ~2k core cycles against a
-// 32 us line period.
+// Read the next beam line from the private on-chip front image. The pixel
+// clock reads the other half of the dual-clock line buffer concurrently.
 module jmr_fb_scanout #(
     parameter logic [21:0] FB_SRAM_BASE = 22'd3577856
 ) (
@@ -40,7 +30,8 @@ module jmr_fb_scanout #(
         y_gray_p <= fb_y ^ (fb_y >> 1);
 
     // ---------------- core side: prefetch next line -------------------
-    logic [9:0] y_gray_m1, y_gray_m2, y_core;
+    (* ASYNC_REG="TRUE" *) logic [9:0] y_gray_m1, y_gray_m2;
+    logic [9:0] y_core;
     always_ff @(posedge clk) begin
         y_gray_m1 <= y_gray_p;
         y_gray_m2 <= y_gray_m1;
@@ -67,11 +58,11 @@ module jmr_fb_scanout #(
     logic [9:0] source_y_q;
     logic [21:0] line_base_q;
     always_ff @(posedge clk) begin
-        want_q      <= (y_core_q >= 10'd479) ? 10'd0 : (y_core_q + 10'd1);
+        want_q      <= (y_core_q >= 10'd599) ? 10'd0 : (y_core_q + 10'd1);
         want_qq     <= want_q;
         source_y_q <= game_viewport?{1'b0,jmr_classic_ui_pkg::classic_game_y(want_q)}:want_q;
         want_qqq<=want_qq;
-        line_base_q <= FB_SRAM_BASE + 22'(source_y_q) * 22'd320;
+        line_base_q <= FB_SRAM_BASE + 22'(source_y_q) * 22'd400;
     end
 
     logic [9:0]  fetched_line;   // last line fully fetched
@@ -113,7 +104,7 @@ module jmr_fb_scanout #(
             tgt <= 10'd0;
             wx <= 10'd0;
         end else if (!busy) begin
-            // want the line AFTER the beam (wraps 479 -> 0); both values
+            // want the line AFTER the beam (wraps 599 -> 0); both values
             // come pre-computed from the two-stage pipe above
             if (want_qqq != fetched_line) begin
                 busy <= 1'b1;
@@ -124,7 +115,7 @@ module jmr_fb_scanout #(
             end
         end else if (sram_ack) begin
             // byte writes handled by the single-port stanza above
-            if (wx == 10'd638) begin
+            if (wx == 10'd798) begin
                 sram_req <= 1'b0;
                 busy <= 1'b0;
                 fetched_line <= tgt;

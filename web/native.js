@@ -18,10 +18,14 @@
 //   tools/toolbox_linker.py  library order
 'use strict';
 
-const W = 640, H = 480;
+// An exported P800 game carries the matched program, system and resident sources.
+const bundleElement = document.getElementById('ku5p-bundle');
+const bundle = bundleElement ? JSON.parse(bundleElement.textContent) : null;
+const W = 800, H = 600;
+const managedWords = new Uint16Array(1 << 24);
 const CSTG = 380928;        // jsb_format.CSTG_WORDS: flat arena bytes
 const CSCR = 73728;         // jsb_format.CSCR_WORDS: the half a parked Finder keeps
-const TB_VERSION = 0x00010FFF;
+const TB_VERSION = 0x00017fff;
 const SOURCE_MAX = 65536;
 const MARKER = 'jmr-toolbox: resident-v2';
 const LIBRARY = ['toolbox.js', 'ui.js', 'session.js', 'documents.js'];
@@ -346,6 +350,19 @@ function toolbox(op, a, b, c) {
   const A = M.arena;
   const valid = (p, n) => p >= 0 && p <= CSTG && n >= 0 && n <= CSTG - p;
   if (op === 0) return TB_VERSION;
+  if (managedWords && op >= 13 && op <= 15) {
+    if (a < 0 || a >= managedWords.length || b < 0 || b > 65535) return -1;
+    if (op === 13) return b === 0 && c === 0 ? managedWords[a] : -1;
+    if (op === 14) {
+      if (c < 1 || c > 3) return -1;
+      const mask = (c & 1 ? 255 : 0) | (c & 2 ? 65280 : 0);
+      managedWords[a] = (managedWords[a] & ~mask) | (b & mask);
+      return 1;
+    }
+    if (c < 0 || c > managedWords.length - a) return -1;
+    managedWords.fill(b, a, a + c);
+    return c;
+  }
   if (op === 12) {
     a >>>= 0; b >>>= 0; c >>>= 0;
     if (c === 1 && a === 0 && b === 0) M.clip = [0, 0, W, H];
@@ -488,7 +505,7 @@ function flushSound() {
 }
 
 // ---------------------------------------------------------------- canvas
-// An indexed 640x480 surface with the machine's Canvas subset. Colors are
+// An indexed 800x600 surface with the machine's Canvas subset. Colors are
 // palette indexes; index 0 is transparent for drawImage.
 class Ctx {
   constructor(buf, w, h, screen) {
@@ -572,17 +589,20 @@ class Ctx {
     if (a.length >= 8) [sx, sy, sw, sh, dx, dy, dw, dh] = a.map(Number);
     else if (a.length >= 4) [dx, dy, dw, dh] = a.map(Number);
     else [dx, dy] = a.map(Number);
-    const X0 = Math.floor(dx * this._sx + this._tx), Y0 = Math.floor(dy * this._sy + this._ty);
-    const X1 = Math.floor((dx + dw) * this._sx + this._tx), Y1 = Math.floor((dy + dh) * this._sy + this._ty);
+    let X0 = Math.floor(dx * this._sx + this._tx), Y0 = Math.floor(dy * this._sy + this._ty);
+    let X1 = Math.floor((dx + dw) * this._sx + this._tx), Y1 = Math.floor((dy + dh) * this._sy + this._ty);
+    const flipX = X1 < X0, flipY = Y1 < Y0;
+    if (flipX) [X0, X1] = [X1, X0];
+    if (flipY) [Y0, Y1] = [Y1, Y0];
     if (X1 <= X0 || Y1 <= Y0 || sw <= 0 || sh <= 0) return;
     const k = this._clip(), xa = Math.max(X0, k[0]), xb = Math.min(X1, k[2]), ya = Math.max(Y0, k[1]), yb = Math.min(Y1, k[3]);
     const fx = sw / (X1 - X0), fy = sh / (Y1 - Y0), pix = s.pix, b = this._b;
     for (let y = ya; y < yb; y++) {
-      const v = Math.floor(sy + (y - Y0) * fy);
+      const v = Math.floor(sy + (flipY ? Y1 - 1 - y : y - Y0) * fy);
       if (v < 0 || v >= s.h) continue;
       const row = v * s.w, out = y * this._w;
       for (let x = xa; x < xb; x++) {
-        const u = Math.floor(sx + (x - X0) * fx);
+        const u = Math.floor(sx + (flipX ? X1 - 1 - x : x - X0) * fx);
         if (u < 0 || u >= s.w) continue;
         const p = pix[row + u];
         if (p) b[out + x] = p;
@@ -759,6 +779,10 @@ class Program {
     const win = frame.contentWindow, doc = win.document, self = this;
     const canvas = makeCanvas(W, H, true);
     this.ctx = canvas._ctx;
+    this.frameNumber = 0;
+    const now = () => this.frameNumber * (1000 / 60);
+    win.Date.now = now;
+    win.Date.prototype.getTime = now;
     const natives = { stgRead, stgWrite, toolbox, strByte, srcLen, srcByte, srcWrite, srcSetLen, sysDocument,
       fsList, fsRead, fsWrite, fsRemove, fsRename, sound, stringFromBytes, runtimeFault,
       sysRun: (off, how) => sysRun(self, off, how),
@@ -795,7 +819,10 @@ class Program {
     doc.addEventListener = (t, f) => self.listen(t, f);
     doc.removeEventListener = (t, f) => self.unlisten(t, f);
     doc.dispatchEvent = win.dispatchEvent;
-    try { win.eval(`${this.code}\n//# sourceURL=jmr/${this.name}`); } catch (e) { fault(this, e); }
+    try {
+      win.eval(`${this.code}\n//# sourceURL=jmr/${this.name}`);
+      if (!win.game && typeof win.reset === 'function') win.game = {reset: win.reset};
+    } catch (e) { fault(this, e); }
   }
   stop() { this.halted = true; if (this.frame) this.frame.remove(); this.frame = null; }
 }
@@ -870,12 +897,13 @@ async function programText(name) {
   const f = disk.find(name);
   if (f) return utf8.decode(f.data);
   const stem = name.replace(/\.[^.]*$/, '');
+  if (bundle) return null;
   const r = await fetch(`../storage/${stem}.HTML`);
   return r.ok ? r.text() : null;
 }
 async function programArt(stem) {
   let data = disk.find(`${stem}.ART`)?.data;
-  if (!data) { const r = await fetch(`../storage/${stem}.ARTX`); if (r.ok) data = new Uint8Array(await r.arrayBuffer()); }
+  if (!data && !bundle) { const r = await fetch(`../storage/${stem}.ARTX`); if (r.ok) data = new Uint8Array(await r.arrayBuffer()); }
   if (!data || data.length < 12 || latin.decode(data.subarray(0, 4)) !== 'ARTX') return null;
   const dv = new DataView(data.buffer, data.byteOffset, data.byteLength), n = dv.getUint16(6, true);
   const descs = [];
@@ -959,6 +987,7 @@ function codeFor(e) {
   const punctuation = { Semicolon: 186, Equal: 187, Comma: 188, Minus: 189, Period: 190, Slash: 191, Backquote: 192,
     BracketLeft: 219, Backslash: 220, BracketRight: 221, Quote: 222, NumpadDecimal: 190 };
   if (codes[e.key]) return codes[e.key];
+  if (codes[e.code]) return codes[e.code];
   if (punctuation[e.code]) return punctuation[e.code];
   if (/^F(?:[1-9]|1[0-2])$/.test(e.key)) return 111 + Number(e.key.slice(1));
   if (/^Key[A-Z]$/.test(e.code)) return e.code.charCodeAt(3);
@@ -1080,7 +1109,7 @@ keysButton.addEventListener('click', () => {
   try { localStorage.setItem(KEYS_PREF, panel.hidden ? 'hidden' : 'shown'); } catch (_) {}
 });
 
-let mouseX = 320, mouseY = 240, mouseButtons = 0;
+let mouseX = W / 2, mouseY = H / 2, mouseButtons = 0;
 function mouseEvent(type, x, y, buttons, button, mx = 0, my = 0) {
   const p = M.prog;
   if (!p || p.halted) return;
@@ -1090,8 +1119,8 @@ function mouseEvent(type, x, y, buttons, button, mx = 0, my = 0) {
 // input_engine.py set_mouse: move first, then button edges, click after a left release.
 function pointer(e) {
   const r = screen.getBoundingClientRect();
-  const x = Math.max(0, Math.min(639, Math.floor((e.clientX - r.left) * W / r.width)));
-  const y = Math.max(0, Math.min(479, Math.floor((e.clientY - r.top) * H / r.height)));
+  const x = Math.max(0, Math.min(W - 1, Math.floor((e.clientX - r.left) * W / r.width)));
+  const y = Math.max(0, Math.min(H - 1, Math.floor((e.clientY - r.top) * H / r.height)));
   const buttons = e.buttons & 7, old = mouseButtons;
   if (systemPointer(x, y, buttons)) { mouseX = x; mouseY = y; mouseButtons = buttons; return; }
   if (x !== mouseX || y !== mouseY) mouseEvent('mousemove', x, y, old, 0, x - mouseX, y - mouseY);
@@ -1166,7 +1195,7 @@ const soundButton = document.getElementById('sound');
 soundButton.addEventListener('click', async () => {
   if (!audio) {
     audio = new AudioContext();
-    await audio.audioWorklet.addModule('./psg.js');
+    await audio.audioWorklet.addModule(bundle ? 'data:text/javascript,' + encodeURIComponent(bundle.psg) : './psg.js');
     psg = new AudioWorkletNode(audio, 'jmr-psg', { numberOfInputs: 0, outputChannelCount: [1] });
     psg.connect(audio.destination);
   } else if (audio.state === 'running') { await audio.suspend(); psg.port.postMessage({ clear: true }); }
@@ -1189,7 +1218,8 @@ function loop(t) {
   if (p && !p.halted) {
     const q = p.raf;
     p.raf = [];
-    for (const r of q) p.call(r.fn, [t]);
+    const stamp = ++p.frameNumber * (1000 / 60);
+    for (const r of q) p.call(r.fn, [stamp]);
   }
   flushSound();
   const lut = M.lut, fb = M.fb;
@@ -1204,8 +1234,21 @@ function loop(t) {
 }
 
 async function boot() {
+  if (bundle) {
+    const profile = document.getElementById('profile');
+    profile.textContent = 'P800 · 800 × 600 · KU5P Toolbox';
+    profile.title = 'Runs game JavaScript directly in Chrome with the KU5P resident Toolbox.';
+    const bytes = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0));
+    for (const [name, data] of Object.entries(bundle.files)) disk.write(name, bytes(data), false);
+    M.sys = disk.find('SYSTEM.SYS').data.subarray(16);
+    M.library = bundle.library;
+    await runProgram(bundle.game);
+    requestAnimationFrame(loop);
+    screen.focus();
+    return;
+  }
   const params = new URLSearchParams(location.search);
-  const cardUrl = params.get('card') || '../card.img';
+  const cardUrl = params.get('card') || '../build/development.img';
   status(`Loading ${cardUrl}…`);
   const [card, ...library] = await Promise.all([
     fetch(cardUrl).then(r => { if (!r.ok) throw new Error(`${cardUrl}: ${r.status}`); return r.arrayBuffer(); }),

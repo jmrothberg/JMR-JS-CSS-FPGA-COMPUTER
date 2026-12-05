@@ -262,6 +262,20 @@ def _stub_sound_calls(src: str) -> str:
     return re.sub(r"\bsound\s*\(", "_stub(", src)
 
 
+def lower_game_logic(html):
+    """Prepare an explicitly marked versioned module in a mixed Canvas game."""
+    from functional_model.modern_source import DIRECTIVE, lower_source
+
+    def lower(match):
+        body = match[1]
+        if not DIRECTIVE.match(body):
+            raise ValueError('Start data-ku5p-logic with "use ku5p 1";')
+        return '<script type="text/plain">\n' + lower_source(body) + '\n</script>'
+
+    return re.sub(r'<script\s+data-ku5p-logic\s*>(.*?)</script>', lower, html,
+                  flags=re.I | re.S)
+
+
 def compile_html_text(html: str, *, sound: bool = True, source_path=None, artx=None):
     """Compile-on-RUN: current HTML <script> → Chunk. CompileError.line is HTML line.
 
@@ -276,6 +290,7 @@ def compile_html_text(html: str, *, sound: bool = True, source_path=None, artx=N
     """
     from functional_model.compiler import CompileError, compile_source
 
+    html = lower_game_logic(html)
     marker="jmr-toolbox: resident-v2"
     if "jmr-toolbox: resident-v1" in html:
         raise CompileError("Relink this legacy resident-v1 client for the clean resident-v2 ROM",1)
@@ -320,8 +335,25 @@ def compile_html_text(html: str, *, sound: bool = True, source_path=None, artx=N
             from tools.toolbox_linker import library_source
             color_source=library_source()+"\n"+src
         harvested = _harvest_source_colors(color_source)
+        # Reserve intermediate colors for new gradient/alpha titles before image
+        # quantization. A supplied ARTX keeps the artist's complete palette.
+        if "data-ku5p-canvas" in html or "createLinearGradient" in src:
+            stops = _harvest_source_colors(src)
+            seen=set(harvested)
+            for left,right in zip(stops,stops[1:]):
+                for i in range(1,16):
+                    color=tuple(round((a*(16-i)+b*i)/16) for a,b in zip(left,right))
+                    if color not in seen and len(harvested)<180:
+                        harvested.append(color);seen.add(color)
+            for r in (0,85,170,255):
+                for g in (0,85,170,255):
+                    for b in (0,85,170,255):
+                        if (r,g,b) not in seen and len(harvested)<224:harvested.append((r,g,b))
         palette = _build_title_palette(images, harvested)
         sprites = _quantize_sprites(images, palette)
+    from functional_model.canvas_source import extended_canvas
+    src=extended_canvas(src, explicit=bool(re.search(r"<script\b[^>]*\bdata-ku5p-canvas\b",html,re.I)),
+                        linked="jmr-toolbox: resident-v2" in html, sprites=sprites)
     for js_line, var, prop in _lint_image_dom_props(src):
         raise CompileError(
             f"V1 WALL: {var}.{prop} is not readable on the V1.0 chip — an "
@@ -348,7 +380,7 @@ def compile_html_text(html: str, *, sound: bool = True, source_path=None, artx=N
                     if stem=='MACPAINT':src+='\ntbSessionSuffix("PNT");'
             chunk = compile_linked(src)
         else:
-            chunk = compile_source(src)
+            chunk = compile_source(src, canvas_prepared=True)
     except CompileError as e:
         e.line = _js_line_to_html(spans, e.line or 0)
         raise

@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT))
 from functional_model.jsb_format import ProgramImage, FLAG_TOOLBOX, TOOLBOX_WORDS
 from functional_model.toolbox_rom import unpack_rom, fingerprint
 from tools.make_sd_image import open_volume, card_name_83, squash_long_html_lines
+from tools.selfhost import stage_manifest
 from tools.toolbox_linker import prefix_bytes
 from tools.compile_js import compile_html_text, encode_html_chunk
 from tools.build_system_resources import unpack as unpack_sys
@@ -70,9 +71,11 @@ def audit(source_root, disk):
     from functional_model.toolbox import VERSION
     require(f"32'h{VERSION:08x}" in rtl and 'fb_req' in rtl, 'frozen hardware lacks bitmap capability/read service')
     core=(source_root/'rtl/jmr_js_core.sv').read_text()
-    require('.fb_req(tb_fb_req)' in core and '.fb_ack(tb_fb_ack)' in core, 'bitmap framebuffer read port is not wired')
+    require(all(wire in core for wire in ('.fb_req(base_fb_req)', '.fb_ack(tb_fb_ack)',
+                '.fb_read(media_fb_read)', 'tb_fb_req=media_fb_read || base_fb_req')),
+            'bitmap and media framebuffer reads must share the acknowledged framebuffer port')
     vm=(source_root/'rtl/engines/jmr_js_vm.sv').read_text()
-    require('CODE_WORDS = 29696' in vm, 'expected 29696-word application capacity missing')
+    require('CODE_WORDS = 49152' in vm, 'expected 49152-word application capacity missing')
     from tools.toolbox_manifest import build_manifest
     for resource in ('TOOLBOX.LNK','PAINT.RSC'):
         require(resource in names,f'required resource missing: {resource}')
@@ -81,6 +84,14 @@ def audit(source_root, disk):
                     f'disk {resource} differs from source')
     if 'TOOLBOX.LNK' in names:
         require(vol.read_file(names['TOOLBOX.LNK'])==build_manifest(),'link manifest differs from current ROM/library bindings')
+    stage_link = stage_manifest(vol.read_file("COMPILER.JSH"), vol.read_file("COMPIL2.JSH"))
+    require(stage_link == vol.read_file("COMPILE.LNK") == (source_root/"storage/COMPILE.LNK").read_bytes(),
+            "on-machine compiler stages and COMPILE.LNK differ")
+    for filename in ("JSONRT.JS","STRRT.JS","BOTHRT.JS","LSRT.JS","STROPS.JS"):
+        require(vol.read_file(filename) == (source_root/"storage"/filename).read_bytes(),
+                f"{filename}: on-machine library differs from storage")
+    require(vol.read_file("STROPS.JS") == (source_root/"functional_model/strops_runtime.js").read_bytes(),
+            "host and card standard operations libraries differ")
     sysdata=vol.read_file(names['SYSTEM.SYS'])
     unpack_sys(sysdata)
     require(sysdata==(source_root/'storage/SYSTEM.SYS').read_bytes(), 'disk SYS differs from frozen seed')
@@ -88,6 +99,9 @@ def audit(source_root, disk):
         if not name.endswith('.JSH'):
             continue
         raw=vol.read_file(names[name])
+        published = source_root/"storage"/name
+        if published.is_file():
+            require(raw == published.read_bytes(), f"{name}: published storage binary differs from disk")
         try:
             image=ProgramImage(raw)
         except ValueError as exc:
@@ -96,7 +110,7 @@ def audit(source_root, disk):
         resident=bool(image.flags & FLAG_TOOLBOX)
         require(not resident or prefix_bytes(image)==payload, f'{name}: resident instruction identity mismatch')
         physical_words=required_code_words(image)
-        require(physical_words<=29696, f'{name}: code/metadata requires {physical_words} physical words')
+        require(physical_words<=49152, f'{name}: code/metadata requires {physical_words} physical words')
         htmlname=name[:-4]+'.HTM'
         source=sources.get(name[:-4])
         require(htmlname in names or source is not None, f'{name}: source missing from disk and frozen package')

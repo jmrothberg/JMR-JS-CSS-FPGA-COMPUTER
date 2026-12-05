@@ -13,6 +13,7 @@ from typing import Any, List, Optional, Tuple
 
 from .bytecode import Chunk, Op
 from .jsb_format import NATIVE_ALIASES, NATIVE_IDS
+from .modern_source import GAME_MATH
 
 # Bare ID( PYTHON still implements as natives (not in the JSB NATIVE_IDS table).
 # Unknown ID( otherwise LOAD_VAR+CALL_VAL so RTL can call `var f = function`.
@@ -43,7 +44,7 @@ _TOKEN = re.compile(
     (?P<TMPL>`(?:\\.|\$\{[^}]*\}|[^`$\\])*`) |
     (?P<NUM>0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?) |
     (?P<ID>[A-Za-z_$][A-Za-z0-9_$]*) |
-    (?P<OP>\+\+|--|=>|\?\.|\?|===|!==|==|!=|<=|>=|&&|\|\||[+\-*/%]=|[+\-*/%<>=!();:{},.\[\]|&])
+    (?P<OP>>>>|>>|<<|\^|~|\+\+|--|=>|\?\.|\?|===|!==|==|!=|<=|>=|&&|\|\||[+\-*/%]=|[+\-*/%<>=!();:{},.\[\]|&])
     """,
     re.VERBOSE | re.DOTALL,
 )
@@ -224,7 +225,9 @@ SOP_METHODS = {
     "toLowerCase": 0, "split": 2, "localeCompare": 1,
 }
 SOP_CALLS = ("parseInt", "parseFloat", "Number")
-SOP_DOTTED = {"Math.trunc": "trunc", "Math.sign": "sign", "Number.isInteger": "isInteger"}
+SOP_DOTTED = {"Math.trunc": "trunc", "Math.sign": "sign", "Number.isInteger": "isInteger",
+              "Number.isFinite": "isFinite", "Number.isNaN": "isNaN",
+              "Number.isSafeInteger": "isSafeInteger", "Math.imul": "imul", "Math.clz32": "clz32"}
 _LIBRARY_PREFIXES = ("_jmr_json_", "_jmr_store_", "_jmr_sop_")
 
 
@@ -1556,7 +1559,7 @@ class Compiler:
                 false_sites += self._cond_or()
                 self._expect(")")
             else:
-                self._equality()
+                self._bit_or()
                 false_sites.append(self._emit(Op.JUMP_IF_FALSE, 0))
             if not self._match("&&"):
                 return false_sites
@@ -1983,42 +1986,46 @@ class Compiler:
 
     # A && b — keep a if falsy, else b (short-circuit)
     def _logic_and(self) -> None:
-        self._equality()
+        self._bit_or()
         while self._peek_text() == "&&":
             self._advance()
             self._emit(Op.DUP)
             jmp_end = self._emit(Op.JUMP_IF_FALSE, 0)
             self._emit(Op.POP)
-            self._equality()
+            self._bit_or()
             self._patch(jmp_end, Op.JUMP_IF_FALSE, len(self.code))
 
     def _equality(self) -> None:
-        self._bit_or()
+        self._comparison()
         while self._peek_text() in ("==", "!=", "===", "!=="):
             op = self._advance()[1]
-            self._bit_or()
+            self._comparison()
             self._emit(Op.EQ)
             if op in ("!=", "!=="):
                 self._emit(Op.NOT)
 
-    # Bitwise | &  (lower precedence than == in our subset; JS is different
-    # but good enough for `type | 0` patterns in INVADERS)
     def _bit_or(self) -> None:
-        self._bit_and()
+        self._bit_xor()
         while self._peek_text() == "|":
             self._advance()
-            self._bit_and()
+            self._bit_xor()
             self._emit(Op.BIT_OR)
 
+    def _bit_xor(self) -> None:
+        self._bit_and()
+        while self._match("^"):
+            self._bit_and()
+            self._emit(Op.BIT_XOR)
+
     def _bit_and(self) -> None:
-        self._comparison()
+        self._equality()
         while self._peek_text() == "&":
             self._advance()
-            self._comparison()
+            self._equality()
             self._emit(Op.BIT_AND)
 
     def _comparison(self) -> None:
-        self._term()
+        self._shift()
         # `k in o` → o[k] !== undefined (mk.js). Same-key-undefined
         # property is the only divergence from Chrome; mk.js never stores
         # undefined values in the maps it tests.
@@ -2026,7 +2033,7 @@ class Compiler:
             self._advance()
             tmp = self._name("__ink")
             self._emit(Op.STORE_VAR, tmp)
-            self._term()
+            self._shift()
             self._emit(Op.LOAD_VAR, tmp)
             self._emit(Op.ARRAY_GET)
             self._emit(Op.LOAD_CONST, self._const(None))
@@ -2034,7 +2041,7 @@ class Compiler:
             self._emit(Op.NOT)
         while self._peek_text() in ("<", ">", "<=", ">="):
             op = self._advance()[1]
-            self._term()
+            self._shift()
             if op == "<":
                 self._emit(Op.LT)
             elif op == ">":
@@ -2045,6 +2052,14 @@ class Compiler:
             else:
                 self._emit(Op.LT)
                 self._emit(Op.NOT)
+
+    def _shift(self) -> None:
+        operations = {"<<": Op.SHL, ">>": Op.SHR, ">>>": Op.USHR}
+        self._term()
+        while self._peek_text() in operations:
+            operation = operations[self._advance()[1]]
+            self._term()
+            self._emit(operation)
 
     def _factor_kind(self, start: int) -> str:
         # Only guaranteed terminal producers; no assumptions about variables,
@@ -2192,6 +2207,11 @@ class Compiler:
             self._emit(Op.POP)
 
     def _unary(self) -> None:
+        if self._match("~"):
+            self._unary()
+            self._emit(Op.LOAD_CONST, self._const(-1))
+            self._emit(Op.BIT_XOR)
+            return
         if self._match("-"):
             self._unary()
             self._emit(Op.NEG)
@@ -2433,6 +2453,9 @@ class Compiler:
             argc = self._arg_list()
             self._expect(")")
             # Built-in Date stub (leaderboard timestamps)
+            if cname == "Audio" and "_ku_audio" in self.functions:
+                self._emit(Op.CALL_USER, self.functions["_ku_audio"][0], argc)
+                return
             if cname == "Date":
                 self._emit(Op.CALL_NATIVE, self._name("Date"), argc)
                 return
@@ -2491,6 +2514,24 @@ class Compiler:
                 if kind2 != "ID":
                     raise CompileError("EXPECTED NAME", line2)
                 native = f"{text}.{meth}"
+                if text == "Math" and meth in GAME_MATH and self._peek_text() == "(":
+                    helper = GAME_MATH[meth]
+                    if helper not in self.functions:
+                        raise CompileError("Math runtime needs source preparation", line)
+                    self._expect("(")
+                    argc = self._arg_list()
+                    self._expect(")")
+                    if meth == "hypot":
+                        self._emit(Op.MAKE_ARRAY, argc)
+                        argc = 1
+                    self._emit(Op.CALL_USER, self.functions[helper][0], argc)
+                    return
+                if native == "performance.now" and self._peek_text() == "(" and not any(text in scope for scope in self._scope_sets):
+                    self._expect("(")
+                    argc = self._arg_list()
+                    self._expect(")")
+                    self._emit(Op.CALL_NATIVE, self._name("Date.now"), argc)
+                    return
                 if native in SOP_DOTTED and self._peek_text() == "(" and self._sop_helper(SOP_DOTTED[native]):
                     self._expect("(")
                     argc = self._arg_list()
@@ -2886,10 +2927,30 @@ def prepare_storage_source(src: str) -> str:
 
 def prepare_software_source(src: str, *, proof_compiler=None) -> str:
     """Select one shared String/JSON dependency graph before either host path."""
+    from .modern_source import lower_source
+    from .canvas_source import lower_stroke_rect
+    src = lower_stroke_rect(lower_source(src))
     tokens = _tokenize(src)
     if any(kind == "ID" and text.startswith(_LIBRARY_PREFIXES)
            for kind, text, *_ in tokens):
         raise CompileError("reserved software runtime identifier", 0)
+    if (any(tokens[i][1]=="new" and tokens[i+1][1]=="Audio" for i in range(len(tokens)-1))
+            and not any(tokens[i][1]=="function" and tokens[i+1][1]=="_ku_audio" for i in range(len(tokens)-1))):
+        from pathlib import Path
+        src = Path(__file__).with_name("clip_runtime.js").read_text() + "\n" + src
+        tokens = _tokenize(src)
+    math_calls = {GAME_MATH[tokens[i+2][1]] for i in range(len(tokens)-3)
+                  if tokens[i][1] == "Math" and tokens[i+1][1] == "." and
+                  tokens[i+2][1] in GAME_MATH and tokens[i+3][1] == "("}
+    if math_calls:
+        from pathlib import Path
+        from .modern_source import helper_declarations, reachable_helpers
+        _, helpers = helper_declarations(Path(__file__).with_name("game_math.js").read_text())
+        reached = reachable_helpers(" ".join(name + "()" for name in math_calls), helpers)
+        # A lowered logic block may already supply the same helpers.
+        declared = {tokens[i+1][1] for i in range(len(tokens)-1) if tokens[i][1] == "function"}
+        src = "".join(body for name, body in helpers.items() if name in reached - declared) + "\n" + src
+        tokens = _tokenize(src)
     needs_sop, needs_join = sop_needs(tokens)
     needs_json = any(tokens[i][1] == "JSON" and tokens[i+1][1] == "." and
                      tokens[i+2][1] in ("parse", "stringify")
@@ -2928,7 +2989,10 @@ def prepare_software_source(src: str, *, proof_compiler=None) -> str:
     return src
 
 
-def compile_source(src: str) -> Chunk:
+def compile_source(src: str, *, canvas_prepared=False) -> Chunk:
+    if not canvas_prepared:
+        from .canvas_source import extended_canvas
+        src = extended_canvas(src)
     compiler = Compiler(prepare_software_source(src))
     compiler._require_concat_helper = True
     return compiler.compile()

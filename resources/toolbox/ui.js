@@ -55,14 +55,14 @@ function tbBox(x,y,w,h,value){
  _tbC.fillRect(x,y,w,1);_tbC.fillRect(x,y+h-1,w,1);_tbC.fillRect(x,y,1,h);_tbC.fillRect(x+w-1,y,1,h);
 }
 // Window policy is software. Rectangles are caller-owned [x,y,width,height].
-var _tbDamage=[640,480,0,0],_tbPort=0,_tbPortRect=[0,0,640,480,0,0],_tbPortStack=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+var _tbDamage=[800,600,0,0],_tbPort=0,_tbPortRect=[0,0,800,600,0,0],_tbPortStack=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
 function tbDamage(x,y,w,h){
- var a=Math.max(0,x),b=Math.max(22,y);w=Math.min(640,x+w);h=Math.min(480,y+h);
+ var a=Math.max(0,x),b=Math.max(22,y);w=Math.min(800,x+w);h=Math.min(600,y+h);
  if(w<=a||h<=b)return;
  _tbDamage[0]=Math.min(_tbDamage[0],a);_tbDamage[1]=Math.min(_tbDamage[1],b);
  _tbDamage[2]=Math.max(_tbDamage[2],w);_tbDamage[3]=Math.max(_tbDamage[3],h);
 }
-function tbDamageClear(){var i;_tbDamage[0]=640;_tbDamage[1]=480;_tbDamage[2]=0;_tbDamage[3]=0;}
+function tbDamageClear(){var i;_tbDamage[0]=800;_tbDamage[1]=600;_tbDamage[2]=0;_tbDamage[3]=0;}
 function tbDamageClip(){return tbPortPush(_tbDamage[0],_tbDamage[1],Math.max(0,_tbDamage[2]-_tbDamage[0]),Math.max(0,_tbDamage[3]-_tbDamage[1]),0,0);}
 function tbWindowPart(x,y,a,b,w,h){
  if(x<a||y<b||x>=a+w||y>=b+h)return 0;
@@ -73,8 +73,8 @@ function tbWindowPart(x,y,a,b,w,h){
 function tbWindowAdjust(codes,x,y,kind){
  _tbErase=1;
  tbDamage(codes[0],codes[1],codes[2],codes[3]);
- if(kind){codes[2]=Math.max(180,Math.min(612,codes[2]+x));codes[3]=Math.max(120,Math.min(420,codes[3]+y));}
- else{codes[0]=Math.max(0,Math.min(460,codes[0]+x));codes[1]=Math.max(22,Math.min(360,codes[1]+y));}
+ if(kind){codes[2]=Math.max(180,Math.min(800-codes[0],codes[2]+x));codes[3]=Math.max(120,Math.min(600-codes[1],codes[3]+y));}
+ else{codes[0]=Math.max(0,Math.min(620,codes[0]+x));codes[1]=Math.max(22,Math.min(480,codes[1]+y));}
  tbDamage(codes[0],codes[1],codes[2],codes[3]);_tbChanged=1;
 }
 // Axis-independent scrollbar parts: arrows, thumb, page before/after.
@@ -87,7 +87,7 @@ function tbControlValue(value,n,w){return Math.max(0,Math.min(w,value+n));}
 // In tbWindow, tbMenus, tbDamageClear and tbDialogOpen the unused `var i`
 // stops the compiler copying the body into every caller: bank words.
 function tbWindow(x,y,w,h,title){var i;_tbX=x;_tbY=y;_tbW=w;_tbH=h;_tbTitle=title;_tbDragRect[0]=x;_tbDragRect[1]=y;_tbDragRect[2]=w;_tbDragRect[3]=h;_tbChanged=1;}
-function _tbMenuLeft(item){var i=0,x=34;while(i<item){x=x+tbTextWidth(_tbMenus[i][0])+20;i=i+1;}return Math.min(420,x);}
+function _tbMenuLeft(item){var i=0,x=34;while(i<item){x=x+tbTextWidth(_tbMenus[i][0])+20;i=i+1;}return Math.min(580,x);}
 function _tbButton(x,w,codes,on){if(on)tbBox(x-3,269,w+6,32,_tbWhite);tbBox(x,272,w,26,_tbWhite);tbText(codes,x+(w-tbTextWidth(codes))/2,277);}
 function tbMenus(menus){var i;_tbMenus=menus;_tbMenu=-1;_tbArmed=-1;_tbChanged=1;}
 function tbMenuEnabled(menu,item,on){_tbMenus[menu][1][item][2]=on;_tbChanged=1;}
@@ -211,11 +211,11 @@ function tbUIDraw(){
  tbPortReset();
  var i,left=34,w,items,row,caret,j,lit;
  if(!_tbReady){
-  _tbC.fillStyle=0;_tbC.fillRect(30,0,610,22);
+  _tbC.fillStyle=0;_tbC.fillRect(30,0,770,22);
   _tbC.fillStyle=_tbWhite;_tbC.fillText((_tbCaps&3968)!=3968?"Toolbox needs matching FPGA":"SYSTEM.SYS UI font unavailable",34,16);return;
  }
  // The ship/keyboard recovery area at x<30 stays owned by the system.
- _tbC.fillStyle=_tbWhite;_tbC.fillRect(30,0,610,22);_tbC.fillRect(30,21,610,1,0);
+ _tbC.fillStyle=_tbWhite;_tbC.fillRect(30,0,770,22);_tbC.fillRect(30,21,770,1,0);
  i=0;while(i<_tbMenus.length){w=tbTextWidth(_tbMenus[i][0])+20;
   if(i==_tbMenu){_tbC.fillRect(left,0,w,21,0);tbInk(_tbD,_tbWhite,1);}
   tbText(_tbMenus[i][0],left+8,3);tbInk(_tbD,0,1);left=left+w;i=i+1;}

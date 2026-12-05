@@ -1,4 +1,4 @@
-// JMR-JS stack VM — BRAM code (writable from FAT .JSB) + 640×480 game FB.
+// JMR-JS stack VM — BRAM code (writable from FAT .JSB) + 800×600 game FB.
 // ISA: functional_model/bytecode.py + jsb_format.py
 //
 // Section map (st_t groups — keep enum order; append new states at the end):
@@ -65,7 +65,7 @@ module jmr_js_vm #(
     output logic ui_text_toggle_o,ui_text_menu_o,ui_text_title_o,ui_text_first_o,ui_text_last_o,
     output logic [7:0] ui_text_byte_o,
     input  logic        mouse_evt_valid = 1'b0,
-    input  logic [47:0] mouse_evt_data = 48'd0,
+    input  logic [48:0] mouse_evt_data = 49'd0,
     output logic        mouse_evt_pop,
     // Console loads NAME.JSB into code BRAM before start
     input logic toolbox_code_we=0,
@@ -147,15 +147,15 @@ module jmr_js_vm #(
     // Code capacity in words. The largest card title (PACMAN) needs 16443;
     // the extended PACMAN test image needs 19527. The console clamps writes
     // and the tools refuse bigger images.
-    localparam int CODE_WORDS = 29696;
+    localparam int CODE_WORDS = 49152;
     localparam int MAX_CONSTS = 1024;
     localparam int MAX_VARS   = 1024;
     localparam int STACK_DEPTH = 1024; // RTL vspmax=71 (40-frame PACMAN attract); flat
                                        // array literals push per element, so a literal
                                        // near 1000 slots still fits; vsp>=1008 faults (8'd7).
-    // Native 640×480 FB (matches PYTHON glass; no scale4)
-    localparam int MW = 640;
-    localparam int MH = 480;
+    // Native 800×600 FB (matches PYTHON glass; no scale4)
+    localparam int MW = 800;
+    localparam int MH = 600;
     localparam int FB_PIXELS = MW * MH;
 
     localparam logic [7:0] OP_LOAD_CONST = 8'd1;
@@ -193,12 +193,12 @@ module jmr_js_vm #(
     localparam logic [7:0] OP_MAKE_FN    = 8'd33;
     localparam logic [7:0] OP_CALL_VAL   = 8'd34;
 
-    // Fit: pow2-chunked (16K+8K+4K+1K = 29696 exact) - see the heap
+    // Fit: pow2-chunked (16K+16K+8K+8K = 49152 exact) - see the heap
     // slot arrays for why. The boot hex (tiny stub) loads into chunk 0.
     (* ram_style = "block" *) logic [31:0] code_mem_c0 [0:16383] /*verilator public_flat_rw*/;
-    (* ram_style = "block" *) logic [31:0] code_mem_c1 [0:8191]  /*verilator public_flat_rw*/;
-    (* ram_style = "block" *) logic [31:0] code_mem_c2 [0:4095] /*verilator public_flat_rw*/;
-    (* ram_style = "block" *) logic [31:0] code_mem_c3 [0:1023] /*verilator public_flat_rw*/;
+    (* ram_style = "block" *) logic [31:0] code_mem_c1 [0:16383]  /*verilator public_flat_rw*/;
+    (* ram_style = "block" *) logic [31:0] code_mem_c2 [0:8191] /*verilator public_flat_rw*/;
+    (* ram_style = "block" *) logic [31:0] code_mem_c3 [0:8191] /*verilator public_flat_rw*/;
     initial $readmemh(CODE_HEX, code_mem_c0);
     logic [15:0] code_raddr_ff /*verilator public_flat_rd*/;
     logic [15:0] code_raddr /*verilator public_flat_rd*/;
@@ -207,8 +207,8 @@ module jmr_js_vm #(
     // pow2-chunked. Registered chunk select keeps the 1-beat fetch contract.
     // Out-of-range writes drop (too-big images refused loud at S_GOT_HDR2).
     // Shared software Toolbox: 8 BRAM tiles (4K+2K+1K+1K).
-    // The 8K virtual prefix leaves the 29K application bank intact, so code
-    // addresses are 16 bits (8192 + 29696 words).
+    // The 8K virtual prefix leaves the 48K application bank intact, so code
+    // addresses are 16 bits (8192 + 49152 words).
     // The bank starts empty: the console fills it from the card's
     // TOOLBOX.ROM at every cold start; the bit holds no Toolbox copy.
     (* ram_style="block" *) logic [31:0] toolbox_code0 [0:4095] /*verilator public_flat_rw*/;
@@ -241,16 +241,16 @@ module jmr_js_vm #(
     logic code_r_is_toolbox;
     always_ff @(posedge clk) begin
         code_r_c0<=code_mem_c0[code_physical[13:0]];
-        code_r_c1<=code_mem_c1[code_physical[12:0]];
-        code_r_c2<=code_mem_c2[code_physical[11:0]];
-        code_r_c3<=code_mem_c3[code_physical[9:0]];
+        code_r_c1<=code_mem_c1[code_physical[13:0]];
+        code_r_c2<=code_mem_c2[code_physical[12:0]];
+        code_r_c3<=code_mem_c3[code_physical[12:0]];
         code_r_toolbox0<=toolbox_code0[toolbox_raddr[11:0]];
         code_r_toolbox1<=toolbox_code1[toolbox_raddr[10:0]];
         code_r_toolbox2<=toolbox_code2[toolbox_raddr[9:0]];
         code_r_toolbox3<=toolbox_code3[toolbox_raddr[9:0]];
         toolbox_final_word<=toolbox_raddr==13'd8191;
         toolbox_rbank<=toolbox_raddr<4096?0:toolbox_raddr<6144?1:toolbox_raddr<7168?2:3;
-        code_rsel <= code_physical < 16'd16384 ? 2'd0 : code_physical < 16'd24576 ? 2'd1 : code_physical < 16'd28672 ? 2'd2 : 2'd3;
+        code_rsel <= code_physical < 16'd16384 ? 2'd0 : code_physical < 16'd32768 ? 2'd1 : code_physical < 16'd40960 ? 2'd2 : 2'd3;
         code_r_is_toolbox<=code_is_toolbox;
     end
     always_ff @(posedge clk_code_w)if(toolbox_code_we)begin
@@ -285,9 +285,9 @@ module jmr_js_vm #(
                 load_toolbox_hash<={load_toolbox_hash[30:0],load_toolbox_hash[31]}^code_wdata_q2;
             else begin
                 if(code_write_physical<16'd16384)code_mem_c0[code_write_physical[13:0]]<=code_wdata_q2;
-                else if(code_write_physical<16'd24576)code_mem_c1[code_write_physical[12:0]]<=code_wdata_q2;
-                else if(code_write_physical<16'd28672)code_mem_c2[code_write_physical[11:0]]<=code_wdata_q2;
-                else if(code_write_physical<16'(CODE_WORDS))code_mem_c3[code_write_physical[9:0]]<=code_wdata_q2;
+                else if(code_write_physical<16'd32768)code_mem_c1[code_write_physical[13:0]]<=code_wdata_q2;
+                else if(code_write_physical<16'd40960)code_mem_c2[code_write_physical[12:0]]<=code_wdata_q2;
+                else if(code_write_physical<16'(CODE_WORDS))code_mem_c3[code_write_physical[12:0]]<=code_wdata_q2;
             end
         end
     end
@@ -466,7 +466,7 @@ module jmr_js_vm #(
     logic [31:0] vmetrics_w;
     logic [63:0] vkev_event;
     logic vmouse_active;
-    logic [47:0] vmouse_packet;
+    logic [48:0] vmouse_packet;
     logic [3:0] vmouse_prop, vmouse_slot;
     logic [15:0] vmouse_type_id;
     logic [15:0] id_mousemove, id_mousedown, id_mouseup;
@@ -582,7 +582,7 @@ module jmr_js_vm #(
     logic rect_extent_positive_q;
     logic [7:0] vdraw_color_ff;
     logic [7:0] vdraw_color;
-    // Slot SRAM must fit leftover T200 BRAM after dual 640×480 FB (~0.6 MB)
+    // Slot SRAM must fit leftover T200 BRAM after dual 800×600 FB (~0.6 MB)
     // of ~1.64 MB total: leftover ~1 MB for code + heap + console. Overflow
     // loud. Same numbers in hardware_model/js_vm.py. Not title-sized.
     // PACMAN's attract-mode ghost tick (4x JSON.parse maze + BFS in one frame)
@@ -618,8 +618,8 @@ module jmr_js_vm #(
     localparam int MAX_ARR_SHORT = 1536;
     localparam int ARR_SHORT_CAP = 32;
     // Measured long-array (len>32) peak in play is 2; INVADERS bunkers use 4.
-    // 16 x ARR_CAP fills varr_slot_c2 (2048 words) exactly. LONG_PHYS stays 128.
-    localparam int MAX_ARR_LONG = 16;
+    // A dedicated UltraRAM bank backs all 128 promotion slots.
+    localparam int MAX_ARR_LONG = 128;
     localparam int MAX_ARR = MAX_ARR_SHORT + MAX_ARR_LONG;
     localparam int ARR_RING = MAX_ARR / 2;
     // Per-call lexical env (FM bytecode.py env dict). LIFO frames;
@@ -817,12 +817,12 @@ module jmr_js_vm #(
     // drawBitmap walks row[col] === "1"), while fillRect/drawImage art painted.
     // On-chip BRAM with a registered read: one-cycle random access on FPGA and
     // ASIC alike. The 4 MB external bank stays for art, never for code strings.
-    localparam int NAME_CAP = 32768; // Prince with the Apple II move tables: 19,585 bytes measured; loud refuse past cap
+    localparam int NAME_CAP = 61440; // Prince with the Apple II move tables: 19,585 bytes measured; loud refuse past cap
     // UG901 RAM_STYLE=block (not a heuristic). Read process below matches
     // simple_dual_one_clock.v — not the 40-array mux.
     (* ram_style = "block" *) logic [7:0]  name_mem [0:NAME_CAP-1] /*verilator public_flat_rd*/;
     logic        name_we;
-    logic [14:0] name_waddr;
+    logic [15:0] name_waddr;
     logic [7:0]  name_wdata;
     // Multi-port-by-replication: 4 read sites made BRAM
     // infeasible (Synth 8-6849) and the LUTRAM cost ~384 prims of SLICEM.
@@ -836,7 +836,7 @@ module jmr_js_vm #(
     (* ram_style = "block" *) logic [15:0] name_blen [0:1023] /*verilator public_flat_rd*/;
     (* ram_style = "block" *) logic [15:0] name_blen_r1 [0:1023];
     logic [15:0] name_rdaddr;
-    logic [14:0] name_mem_raddr;
+    logic [15:0] name_mem_raddr;
     logic [7:0]  name_rdata;          // registered read (BRAM, not a mux)
     // Sequential str[i] prefetch — next GET_IDX of i+1 hits name_rdata
     logic [15:0] str_pf_id;
@@ -957,7 +957,6 @@ module jmr_js_vm #(
     logic        kev_is_down;
     logic [15:0] kev_ret_ip; // after listener table: next op (dispatchEvent) or n_ops (KEYEVT)
     logic        boot_clr; // Clear both FB banks before first op
-    logic [1:0]  boot_clr_n;
     // One index/clock parent heap wipe (S_HEAP_CLR). Do not parallel-clear
     // MAX_OBJ/MAX_ARR/ENV in S_GOT_HDR2 — that is SRAM, not FFs.
     logic        heap_clr_busy;
@@ -1025,7 +1024,7 @@ module jmr_js_vm #(
     logic [15:0] id_beginpath, id_fill, id_stroke, id_moveto, id_lineto, id_closepath, id_strokestyle;
     logic [15:0] id_quadcurve; // Ctx.quadraticCurveTo (PACMAN maze/ghost skirts)
     // GetImageData/putImageData — must NOT hit the fillRect argc-4
-    // fallback (getImageData(0,0,640,480) painted a full-screen rect with the
+    // fallback (getImageData(0,0,800,600) painted a full-screen rect with the
     // stale wall strokeStyle: the PACMAN purple flood)
     logic [15:0] id_getimgdata, id_putimgdata;
     // Typeof result intern ids (jsb_format._name_hash of the JS strings)
@@ -1526,7 +1525,7 @@ module jmr_js_vm #(
     (* ram_style = "block" *) logic [79:0] vobj_slot_c3 [0:2047]  /*verilator public_flat_rd*/;
     (* ram_style = "block" *) logic [63:0] varr_slot_c0 [0:32767] /*verilator public_flat_rd*/;
     (* ram_style = "block" *) logic [63:0] varr_slot_c1 [0:16383] /*verilator public_flat_rd*/;
-    (* ram_style = "block" *) logic [63:0] varr_slot_c2 [0:2047]  /*verilator public_flat_rd*/;
+    (* ram_style = "ultra" *) logic [63:0] varr_slot_c2 [0:16383]  /*verilator public_flat_rd*/;
     // Packed env slot {key[9:0], val[63:0]} in low 74 of 80. 1W1R like vobj.
     (* ram_style = "block" *) logic [79:0] venv_slot_c0 [0:4095] /*verilator public_flat_rd*/;
     (* ram_style = "block" *) logic [79:0] venv_slot_c1 [0:2047] /*verilator public_flat_rd*/;
@@ -1868,7 +1867,7 @@ module jmr_js_vm #(
     logic [7:0]  dc_i;
 
     logic [15:0] c_i;
-    // 10-bit coords for 640×480 (was 8-bit mini after scale4)
+    // 10-bit coords for 800×600 (was 8-bit mini after scale4)
     logic [9:0]  rw, rh, x, y;
     // signed dest origin for blit (Canvas off-glass DDA); fillRect stays >=0
     logic signed [11:0] rx, ry;
@@ -2301,7 +2300,7 @@ module jmr_js_vm #(
     endfunction
     
     // Float bits → Q16.16 fixed (tag 7). 0.12*width must not be 0 —
-    // fractions are the FM parity gap (INVADERS ship scale, DONKEY 640/1510).
+    // fractions are the FM parity gap (INVADERS ship scale, DONKEY 800/1510).
     
     // Tag-aware int read — Q16.16 (tag 7) floors to i32, others pass through
     function automatic logic signed [31:0] fxi(
@@ -2564,11 +2563,11 @@ module jmr_js_vm #(
             else if (varr_waddr < 16'd49152)
                 varr_slot_c1[varr_waddr[13:0] & 14'h3FFF] <= varr_wdata;
             else
-                varr_slot_c2[varr_waddr[10:0] & 11'h7FF] <= varr_wdata;
+                varr_slot_c2[varr_waddr[13:0]] <= varr_wdata;
         end
         varr_r_c0 <= varr_slot_c0[varr_raddr[14:0]];
         varr_r_c1 <= varr_slot_c1[(varr_raddr - 16'd32768) & 16'h3FFF];
-        varr_r_c2 <= varr_slot_c2[(varr_raddr - 16'd49152) & 16'h7FF];
+        varr_r_c2 <= varr_slot_c2[varr_raddr[13:0]];
         varr_rsel <= (varr_raddr < 16'd32768) ? 2'd0 :
                      (varr_raddr < 16'd49152) ? 2'd1 : 2'd2;
         if (venv_we) begin
@@ -3148,6 +3147,8 @@ module jmr_js_vm #(
     wire [63:0] assign_src_value = (vsp > assign_src_addr && vsp-assign_src_addr-12'd1 < 12'd16)
         ? `VST_AT(assign_src_addr) : vst_rdata;
     (* keep_hierarchy = "yes" *)
+    logic [63:0] raf_ts_q;
+    logic        raf_ts_rdy;
     jmr_js_vm_exec64 u_exec64 (
         .arg_stack_read(e64_arg_stack_read), .arg_stack_addr(e64_arg_stack_addr),
         .arg_stack_data(vst_rdata),
@@ -3447,6 +3448,8 @@ module jmr_js_vm #(
         .p_vfe_i(e64_vfe_i_q + 8'd1),
         .vfn_next(vfn_next),
         .vframe_no(vframe_no),
+        .frame_timestamp(raf_ts_q),
+        .frame_timestamp_ready(raf_ts_rdy),
         .vfree_ok(vfree_ok),
         .p_vgc_clear_i(vgc_clear_i_ff),
         .p_vgc_halt_after(vgc_halt_after_ff),
@@ -4106,8 +4109,6 @@ module jmr_js_vm #(
     logic [84:0] raf_acc, raf_msh;
     logic [5:0]  raf_i;
     logic        raf_run, raf_pck;
-    logic [63:0] raf_ts_q;
-    logic        raf_ts_rdy;
     logic [63:0] raf_pack_n;
     always_comb begin
         logic [6:0]  rp;
@@ -4178,9 +4179,9 @@ module jmr_js_vm #(
     // STRIDX must keep exec's byte address while casestate_q leaves EXEC
     // (second wait beat). Switching to parent name_rdaddr mid-op would
     // clobber name_rdata before char_id is captured (splash sprites gone).
-    assign name_mem_raddr = (state==S_UI_PROP) ? ui_prop_ptr[14:0] : ((casestate_q == S_V64_EXEC) ||
+    assign name_mem_raddr = (state==S_UI_PROP) ? ui_prop_ptr[15:0] : ((casestate_q == S_V64_EXEC) ||
                              (casestate_q == S_V64_STRIDX))
-        ? e64_name_rdaddr_q[14:0] : name_rdaddr[14:0];
+        ? e64_name_rdaddr_q[15:0] : name_rdaddr[15:0];
     assign json_rdaddr =
         ((casestate_q == S_REPL) && jn_name_arm) ? (json_rp[12:0] + 13'd1) :
         ((casestate_q == S_TXT_LD) && (txt_ph == 4'd4)) ? txt_rp[12:0] :
@@ -5739,7 +5740,7 @@ module jmr_js_vm #(
                     kd_slot[2] <= 16'hFFFF; kd_slot[3] <= 16'hFFFF;
                     ku_slot[0] <= 16'hFFFF; ku_slot[1] <= 16'hFFFF;
                     ku_slot[2] <= 16'hFFFF; ku_slot[3] <= 16'hFFFF;
-                    boot_clr <= 1'b1; boot_clr_n <= 2'd2;
+                    boot_clr <= 1'b1;
                     id_find <= 16'hFFFF;
                     id_findindex <= 16'hFFFF; id_filter <= 16'hFFFF;
                     id_slice <= 16'hFFFF; // #40
@@ -6512,7 +6513,7 @@ module jmr_js_vm #(
                                 begin nof_we <= 1'b1; nof_wa <= nb_i[9:0]; nof_wd <= nb_wp; end
                                 // Bytes for this id are real (fillText and
                                 // str[i] both refuse hash-only ids)
-                                if (nb_wp + {tb, trail_acc[7:0]} <= 16'(NAME_CAP))
+                                if ({1'b0,nb_wp} + {tb, trail_acc[7:0]} <= 17'(NAME_CAP))
                                     begin nh_we <= 1'b1; nh_wa <= nb_i[9:0]; nh_wd <= 1'b1; end
                                 // Name bytes remain provisional until the entire table is valid.
                                 names_static <= nb_i + 16'd1;
@@ -6533,7 +6534,7 @@ module jmr_js_vm #(
                             6'd34: begin
                                 if (nb_wp < 16'(NAME_CAP)) begin
                                     name_we <= 1'b1;
-                                    name_waddr <= nb_wp[14:0];
+                                    name_waddr <= nb_wp[15:0];
                                     name_wdata <= tb;
                                     e64_poke(6'd16, nb_wp, {56'd0, tb});
                                 end
@@ -6865,12 +6866,14 @@ module jmr_js_vm #(
                         if (boot_clr) begin
                             fb_swap <= 1'b1;
                             clr_idx <= '0;
-                            if (boot_clr_n == 2'd1) begin
-                                boot_clr <= 1'b0;
-                                hs_code(16'(ops_base + ip));
-                                hs_st(S_FETCH_WAIT);
-                            end else
-                                boot_clr_n <= boot_clr_n - 2'd1;
+                            // The draw surface is persistent. One raster clear and
+                            // one presentation initialize both physical images.
+                            boot_clr <= 1'b0;
+                            fence_arm <= 1'b1;
+                            fence_seen <= 1'b0;
+                            fence_wait <= 0;
+                            hs_code(16'(ops_base + ip));
+                            hs_st(S_FETCH_WAIT);
                         end else begin
                             hs_code(16'(ops_base + ip));
                             hs_st(S_FETCH_WAIT);
@@ -7625,7 +7628,7 @@ module jmr_js_vm #(
                             else begin name_rdaddr<=cx_source;cx_phase<=16;end
                         end
                         16: cx_phase<=17;
-                        17: begin name_we<=1;name_waddr<=15'(nb_wp+cx_pos);name_wdata<=name_rdata;cx_pos<=cx_pos+1;cx_phase<=15;end
+                        17: begin name_we<=1;name_waddr<=16'(nb_wp+cx_pos);name_wdata<=name_rdata;cx_pos<=cx_pos+1;cx_phase<=15;end
                         18: begin
                             name_hash_wr(names_n[9:0],cx_hash);
                             nlt_we<=1;nlt_wa<=names_n[9:0];nlt_wd<=cx_len[7:0];
@@ -8335,7 +8338,7 @@ module jmr_js_vm #(
                             e64_poke(6'd17, {6'd0, (names_n - 16'd1)},
                                      {32'd0, nb_wp, 8'd0, jn_len});
                         name_we <= 1'b1;
-                        name_waddr <= nb_wp[14:0];
+                        name_waddr <= nb_wp[15:0];
                         name_wdata <= txt_buf_rdata;
                         if (jn_len == 8'd1 && !e32_char_ok_rdata) begin
                             char_id[txt_buf_rdata] <= names_n - 16'd1;
@@ -9632,13 +9635,13 @@ module jmr_js_vm #(
                                     hs_m_hp_qt <= 1'b1;
                                     hp_qk_ff[1] <= id_width;
                                     hs_m_hp_qk <= 1'b1;
-                                    hp_qv_ff[1] <= v64_int32_number(32'd640);
+                                    hp_qv_ff[1] <= v64_int32_number(32'd800);
                                     hs_m_hp_qv <= 1'b1;
                                     hp_qt_ff[1] <= 3'd0;
                                     hs_m_hp_qt <= 1'b1;
                                     hp_qk_ff[2] <= id_height;
                                     hs_m_hp_qk <= 1'b1;
-                                    hp_qv_ff[2] <= v64_int32_number(32'd480);
+                                    hp_qv_ff[2] <= v64_int32_number(32'd600);
                                     hs_m_hp_qv <= 1'b1;
                                     hp_qt_ff[2] <= 3'd0;
                                     hs_m_hp_qt <= 1'b1;
@@ -10625,7 +10628,7 @@ module jmr_js_vm #(
                         nof_we <= 1'b1; nof_wa <= names_n[9:0]; nof_wd <= nb_wp;
                         e64_poke(6'd17,{6'd0,names_n[9:0]},
                                  {32'd0,nb_wp,16'd1});
-                        name_we <= 1'b1; name_waddr <= nb_wp[14:0];
+                        name_we <= 1'b1; name_waddr <= nb_wp[15:0];
                         name_wdata <= str_byte_q;
                         char_id[str_byte_q] <= names_n;
                         char_ok[str_byte_q] <= 1'b1;
@@ -10690,7 +10693,7 @@ module jmr_js_vm #(
                             end else if({1'b0,nb_wp}+{1'b0,bs_len}>=17'(NAME_CAP))begin
                                 machine_fault<=1;fault_code<=3;fault_site<=15105;running<=0;hs_st(S_DONE);
                             end else begin
-                                name_we<=1;name_waddr<=15'(nb_wp+bs_len);name_wdata<=bv[7:0];
+                                name_we<=1;name_waddr<=16'(nb_wp+bs_len);name_wdata<=bv[7:0];
                                 bs_hash<=16'(bs_hash*16'd31+{8'd0,bv[7:0]});bs_len<=bs_len+1;
                                 bs_byte<=bs_byte+1;bs_phase<=8;
                             end
@@ -10759,7 +10762,7 @@ module jmr_js_vm #(
                                 sram_req<=1;sram_we<=0;sram_addr<=cstg_word(21'(bs_arena_base)+21'(bs_byte));bs_pending<=1;
                             end else if(sram_ack)begin
                                 sram_req<=0;sram_we<=0;bs_pending<=0;
-                                name_we<=1;name_waddr<=15'(nb_wp+bs_byte);name_wdata<=sram_rdata[7:0];bs_byte<=bs_byte+1;
+                                name_we<=1;name_waddr<=16'(nb_wp+bs_byte);name_wdata<=sram_rdata[7:0];bs_byte<=bs_byte+1;
                             end
                         end
                         30: begin
@@ -12701,11 +12704,11 @@ module jmr_js_vm #(
                     case (vmouse_prop)
                         0: begin prop_id = id_type; prop_value = v64_handle(4'd4,12'd0,{16'd0,vmouse_type_id}); end
                         1: begin prop_id = id_clientX; prop_integer = {22'd0,vmouse_packet[45:36]}; end
-                        2: begin prop_id = id_clientY; prop_integer = {23'd0,vmouse_packet[35:27]}; end
+                        2: begin prop_id = id_clientY; prop_integer = {22'd0,vmouse_packet[48],vmouse_packet[35:27]}; end
                         3: begin prop_id = id_offsetX; prop_integer = {22'd0,vmouse_packet[45:36]}; end
-                        4: begin prop_id = id_offsetY; prop_integer = {23'd0,vmouse_packet[35:27]}; end
+                        4: begin prop_id = id_offsetY; prop_integer = {22'd0,vmouse_packet[48],vmouse_packet[35:27]}; end
                         5: begin prop_id = id_mouse_x; prop_integer = {22'd0,vmouse_packet[45:36]}; end
-                        6: begin prop_id = id_mouse_y; prop_integer = {23'd0,vmouse_packet[35:27]}; end
+                        6: begin prop_id = id_mouse_y; prop_integer = {22'd0,vmouse_packet[48],vmouse_packet[35:27]}; end
                         7: begin prop_id = id_buttons; prop_integer = {29'd0,vmouse_packet[26:24]}; end
                         8: begin prop_id = id_button; prop_integer = {30'd0,vmouse_packet[23:22]}; end
                         9: begin prop_id = id_movementX; prop_integer = {{21{vmouse_packet[21]}},vmouse_packet[21:11]}; end
@@ -13043,7 +13046,7 @@ module jmr_js_vm #(
                     logic quotient_bit;
                     // Exec seeds vdiv_*_n on the OP_DIV leave_hold beat.
                     // Parent FFs stayed 0 after the one-heap split, so
-                    // 640/1510 (and any non-2^k /) packed +0. setTransform
+                    // 800/1510 (and any non-2^k /) packed +0. setTransform
                     // then kept identity and fillText(x=755) clipped off glass.
                     if (vdiv_count == 8'd0) begin
                         vdiv_num <= e64_vdiv_num_q;

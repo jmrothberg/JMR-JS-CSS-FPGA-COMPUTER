@@ -133,7 +133,7 @@ class InputEngine:
         """
         if len(self._mouse_events) > 58:
             return False
-        x, y = max(0, min(639, int(x))), max(0, min(479, int(y)))
+        x, y = max(0, min(799, int(x))), max(0, min(599, int(y)))
         buttons = int(buttons) & 7
         old_buttons = self.mouse_buttons
         dx, dy = x - self.mouse_x, y - self.mouse_y

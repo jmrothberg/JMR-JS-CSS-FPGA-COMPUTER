@@ -492,15 +492,15 @@ class Fat32Volume:
                     return bytes(out[:size])
         return bytes(out[:size])
 
-    def write_file(self, name: str, data: bytes) -> None:
-        """Create or overwrite an 8.3 file with `data`."""
+    def write_file(self, name: str, data: bytes, *, keep_old_chain: bool = False) -> None:
+        """Replace an 8.3 file. A staged caller may reclaim its old chain after readback."""
         g = self._require()
         name83 = self.encode_83(name)
         found = self.find(name)
         if found is not None:
             cluster, s, off, ent = found
             old = self._entry_cluster(ent)
-            if old >= 2:
+            if old >= 2 and not keep_old_chain:
                 self._free_chain(old)
         else:
             cluster, s, off = self._find_free_slot()

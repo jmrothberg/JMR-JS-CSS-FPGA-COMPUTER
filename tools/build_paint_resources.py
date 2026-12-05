@@ -26,6 +26,6 @@ def build(tables):
     return header+payload
 
 if __name__=='__main__':
-    data=build(json.loads((ROOT/'resources/macpaint/tables.json').read_text()))
+    data=build(json.loads((ROOT/'resources/macpaint-tables.json').read_text()))
     (ROOT/'storage/PAINT.RSC').write_bytes(data)
     print('Wrote PAINT.RSC',len(data),'bytes; runtime',RESOURCE_BASE,'..',RESOURCE_BASE+len(data)-1)

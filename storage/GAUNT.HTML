@@ -4,7 +4,7 @@
 <html>
 <head><meta charset="utf-8"><title>GAUNTLET</title></head>
 <body style="margin:0;background:#000">
-<canvas id="c" width="640" height="480"></canvas>
+<canvas id="c" width="800" height="600"></canvas>
 <script data-host="chrome">
 // Chrome-only preview plumbing: sprite sheet hook, Toolbox session shims,
 // strByte polyfill, and Web Audio synthesizer. Stripped by the JMR compiler.
@@ -18,7 +18,14 @@ window.JMR_SPR = ["GAUNT-0.png"];
       d.set.call(this, m ? window.JMR_SPR[+m[1]] : v);
     }
   });
-  window.tbSessionProperty = function () {};
+  window.tbSessionProperty = function (ctx,field,value) {
+    if (field===1 && value===2) {
+      ctx.beginPath();ctx.rect(0,22,800,578);ctx.clip();
+    }
+  };
+  window.tbSessionTransform = function (a,b,c,d,e,f) {
+    document.getElementById("c").getContext("2d").setTransform(1.25*a,b,c,578*d/480,1.25*e,22+578*f/480);
+  };
   window.tbSessionMenus = function () {};
   window.tbSessionProgram = function () {};
   window.tbSessionListen = function (t, fn) { window.addEventListener(t, fn); };
@@ -77,6 +84,9 @@ window.JMR_SPR = ["GAUNT-0.png"];
 
 var ctx = document.getElementById("c").getContext("2d");
 tbSessionProperty(ctx, 0, 8);
+tbSessionProperty(ctx, 1, 2);
+// The dungeon and HUD occupy authored rows 24 through 479.
+tbSessionTransform(1,0,0,480/456,0,-24*480/456);
 tbSessionProperty(ctx, 2, "Gauntlet|Eight heroes, ten dungeon floors, eight Star Gems, and IT.|Arrows/WASD move, Z melee, X/Space shoot, Q potion, I bag.");
 tbSessionMenus(ctx, "Game|New Game=160|Pause / Resume=161");
 
@@ -1344,6 +1354,14 @@ function updatePlay() {
 }
 
 /* ---- Rendering: Fast Dirty-Tile Engine, Actors, Boss Bar & Cached RPG HUD ---- */
+// On the KU5P blitter, a fractional destination height truncates independently
+// of its origin. Span the whole physical row during both full and dirty blits.
+var dungeonRowH=[];
+var dungeonScaleY=Math.floor(78917*480/456)/65536;
+for(var rowIndex=0;rowIndex<11;rowIndex++){
+  var rowY=24+rowIndex*32;
+  dungeonRowH.push(32+Math.floor((rowY+32)*dungeonScaleY)-Math.floor(rowY*dungeonScaleY)-Math.floor(32*dungeonScaleY));
+}
 function drawTileAt(tx, ty) {
   var sx, sy, t, b, bit, id, ux, uy;
   if (tx < R.cTX || tx > R.cTX + 19 || ty < R.cTY || ty > R.cTY + 10) return;
@@ -1357,7 +1375,7 @@ function drawTileAt(tx, ty) {
     id = b + ((tx * 13 + ty * 7) & 3);
     ux = (id & 15) * 32;
     uy = Math.floor(id / 16) * 32;
-    ctx.drawImage(sheet, ux, uy, 32, 32, sx, sy, 32, 32);
+    ctx.drawImage(sheet, ux, uy, 32, 32, sx, sy, 32, dungeonRowH[ty-R.cTY]);
   }
   bit = Math.floor(G.tick / 12) & 1;
   if (t === 0) id = b + ((tx * 13 + ty * 7) & 3);
@@ -1378,7 +1396,7 @@ function drawTileAt(tx, ty) {
   else id = b;
   ux = (id & 15) * 32;
   uy = Math.floor(id / 16) * 32;
-  ctx.drawImage(sheet, ux, uy, 32, 32, sx, sy, 32, 32);
+  ctx.drawImage(sheet, ux, uy, 32, 32, sx, sy, 32, dungeonRowH[ty-R.cTY]);
 }
 
 function eraseBox(wx, wy, rx, ryT, ryB) {

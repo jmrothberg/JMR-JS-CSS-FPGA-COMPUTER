@@ -2,7 +2,7 @@
 <!-- jmr-toolbox: resident-v2 -->
 <!doctype html>
 <html><head><meta charset="utf-8"><title>Finder</title></head>
-<body><canvas id="c" width="640" height="480"></canvas><script data-host="chrome">
+<body><canvas id="c" width="800" height="600"></canvas><script data-host="chrome">
 // Chrome-only. Maps the machine's sprite handles to the real PNGs.
 // This list is ALSO the art manifest make_artx.py reads — one source of
 // truth, so the browser and the .ARTX can never disagree about order.
@@ -21,7 +21,7 @@ window.JMR_SPR = ["FINDER-0.png"];
 <script>
 // BEGIN shared draw_client.js
 // Shared bounded draw emission. The result is temporary, reused storage.
-var tbClientClip=[0,0,640,480];
+var tbClientClip=[0,0,800,600];
 function tbDrawBounds(x,y,w,h){
  var p=tbPortBounds();
  tbClientClip[0]=Math.max(x,p[0]-p[4]);tbClientClip[1]=Math.max(y,p[1]-p[5]);
@@ -346,7 +346,7 @@ function recount(){
   if(stgRead(a+13)==6)f=f+1;
  }
  // The Trash picture is empty or full: repaint it when that changes.
- if((stgRead(16387)>0)!=(t>0))tbDamage(574,398,46,52);
+ if((stgRead(16387)>0)!=(t>0))tbDamage(734,518,46,52);
  stgWrite(16387,t);stgWrite(16388,f);stgWrite(16457,0);
 }
 // Icons keep their own places in a window (slot 22/24, from the window's
@@ -596,8 +596,8 @@ function haveDisk(){return winOpen(0,0);}
 function openShade(x,y,w,h){var i;for(i=0;i<h;i++)ctx.fillRect(x,y+i,w,1,(y+i)%2?123:91);}
 function openDamage(kind,folder){
  if(kind==0&&folder>0)itemDamage(folder-1);
- else if(kind==0)tbDamage(576,40,44,48);
- else if(kind==1)tbDamage(574,398,46,52);
+ else if(kind==0)tbDamage(736,40,44,48);
+ else if(kind==1)tbDamage(734,518,46,52);
 }
 function closeWin(w){
  if(w<0||w>7||!stgRead(16896+w*16))return;
@@ -884,8 +884,8 @@ function moveTo(slot,folder,x,y){
 }
 function dropIcon(slot,x,y){
  var part,over,a,wx,wy;
- if(x>=548&&x<630&&y>=380&&y<460){trashSlot(slot);return;}
- if(x>=548&&x<630&&y>=36&&y<110){moveTo(slot,0,-1,0);return;}
+ if(overTrash(x,y)){trashSlot(slot);return;}
+ if(overDisk(x,y)){moveTo(slot,0,-1,0);return;}
  // Where the icon was let go, before hitIcon below reuses 16472/16474.
  wx=r16(16472)+x-r16(16400);wy=r16(16474)+y-r16(16402);
  part=hitWin(x,y);
@@ -1294,8 +1294,8 @@ function onDown(e){
   if(stgRead(16391))toggleSel(slot);else selectOnly(slot);
   itemDamage(slot);stgWrite(16643,1);stgWrite(16392,1);stgWrite(16393,slot);return;
  }
- if(x>=548&&x<630&&y>=36&&y<110){zoomOpen(openWin(0,0,8,34,548,354,0),579,44);return;}
- if(x>=548&&x<630&&y>=380&&y<460){zoomOpen(openWin(1,0,196,168,344,240,0),580,410);return;}
+ if(overDisk(x,y)){zoomOpen(openWin(0,0,8,34,548,354,0),739,44);return;}
+ if(overTrash(x,y)){zoomOpen(openWin(1,0,196,168,344,240,0),740,530);return;}
  damageSel();clearSel();stgWrite(16385,1);
 }
 function moveWin(dx,dy){
@@ -1666,28 +1666,30 @@ function drawDeskIcons(){
   if(tbDrawHit(r16(a+22)-64,r16(a+24),160,64))drawOneItem(i,r16(a+22),r16(a+24),0);
  }
 }
+function overDisk(x,y){return x>=708&&x<790&&y>=36&&y<110;}
+function overTrash(x,y){return x>=708&&x<790&&y>=500&&y<580;}
 function drawDesk(){
  var x,y,disk,trash,body,ink,screen;
  x=r16(16396);y=r16(16398);disk=0;trash=0;
  // A drag over the Disk or the Trash lights that picture up. Same
  // rectangles dropIcon uses, so the glow is the place the drop lands.
  if(stgRead(16392)==1){
-  if(x>=548&&x<630&&y>=36&&y<110)disk=1;
-  if(x>=548&&x<630&&y>=380&&y<460)trash=1;
+  if(overDisk(x,y))disk=1;
+  if(overTrash(x,y))trash=1;
  }
  // The 400K disk: shutter with its window, label, clipped corner.
  body=0;ink=255;if(disk){body=255;ink=0;}
- if(!disk&&haveDisk())openShade(581,47,29,31);else ctx.fillRect(581,47,29,31,ink);
- ctx.fillRect(581,46,28,1,body);ctx.fillRect(609,47,1,1,body);ctx.fillRect(610,48,1,30,body);
- ctx.fillRect(581,46,1,32,body);ctx.fillRect(581,77,30,1,body);
- ctx.fillRect(586,47,17,10,body);ctx.fillRect(588,57,15,1,body);
- ctx.fillRect(596,49,5,6,ink);ctx.fillRect(597,48,3,8,ink);
- ctx.fillRect(585,64,22,1,body);ctx.fillRect(584,65,1,12,body);ctx.fillRect(607,65,1,12,body);
- deskLabel("Disk",596,80,disk);
+ if(!disk&&haveDisk())openShade(741,47,29,31);else ctx.fillRect(741,47,29,31,ink);
+ ctx.fillRect(741,46,28,1,body);ctx.fillRect(769,47,1,1,body);ctx.fillRect(770,48,1,30,body);
+ ctx.fillRect(741,46,1,32,body);ctx.fillRect(741,77,30,1,body);
+ ctx.fillRect(746,47,17,10,body);ctx.fillRect(748,57,15,1,body);
+ ctx.fillRect(756,49,5,6,ink);ctx.fillRect(757,48,3,8,ink);
+ ctx.fillRect(745,64,22,1,body);ctx.fillRect(744,65,1,12,body);ctx.fillRect(767,65,1,12,body);
+ deskLabel("Disk",756,80,disk);
  // The Trash can. Full, as on the Mac, it bulges, paper heaps over the rim
  // and the lid sits tipped on top.
  body=0;ink=255;if(trash){body=255;ink=0;}
- x=584;y=410;
+ x=744;y=530;
  if(stgRead(16387)){
   ctx.fillRect(x+3,y-1,10,6,body);ctx.fillRect(x+4,y,8,4,ink);
   ctx.fillRect(x+12,y-2,9,7,body);ctx.fillRect(x+13,y-1,7,5,ink);
@@ -1702,7 +1704,7 @@ function drawDesk(){
  if(!trash&&winOpen(1,0)){openShade(x+4,y+5,17,27);if(stgRead(16387))openShade(x+2,y+9,21,19);}
  else{ctx.fillRect(x+4,y+5,17,27,ink);if(stgRead(16387))ctx.fillRect(x+2,y+9,21,19,ink);}
  for(disk=0;disk<4;disk++)ctx.fillRect(x+6+disk*4,y+7,1,23,body);
- deskLabel("Trash",596,446,trash);
+ deskLabel("Trash",756,566,trash);
  drawDeskIcons();
 }
 // A desktop name centred under its icon, on white, or inverted when lit.
@@ -1820,7 +1822,7 @@ function drawAlert(){
 function paint(){
  var p,w,h;stgWrite(16385,0);
  if(stgRead(16600))zoomStep(1);
- if(!WM.bounded)tbDamage(0,22,640,458);tbDamageClip();p=tbDrawBounds(0,22,640,458);
+ if(!WM.bounded)tbDamage(0,22,800,578);tbDamageClip();p=tbDrawBounds(0,22,800,578);
  w=p[2]-p[0];h=p[3]-p[1];
  if(w>0&&h>0){
   // The desktop gray in one patterned copy: even rows 91, odd rows 123.

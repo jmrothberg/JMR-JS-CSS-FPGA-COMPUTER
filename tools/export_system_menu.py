@@ -13,7 +13,7 @@ def grid_column(lo,hi):
  mid=(lo+hi)//2
  return f"if(x<10'd{12+44*mid})begin {grid_column(lo,mid)} end else begin {grid_column(mid,hi)} end"
 out+=['function automatic logic [3:0] system_key_column(input logic [9:0] x);begin '+grid_column(0,14)+' end endfunction']
-out+=['''function automatic logic [7:0] system_key_hit(input logic [9:0] x,input logic [8:0] y);
+out+=['''function automatic logic [7:0] system_key_hit(input logic [9:0] x,input logic [9:0] y);
  logic valid_row;logic [6:0] base;
  begin
   valid_row=0;base=0;

@@ -1,5 +1,5 @@
-// Text VRAM → 640×480 RGB for Digilent rgb2dvi (BASIC vga_scanout method).
-// game_mode paints native 640×480 FB 1:1 (was mini 160×120 ×4).
+// Text VRAM → 800×600 RGB for Digilent rgb2dvi (BASIC vga_scanout method).
+// game_mode paints native 800×600 FB 1:1 (was mini 160×120 ×4).
 // Combo vram_addr + geom delay matches dual-clock BRAM (fixes torn glyphs).
 module jmr_text_hdmi_scanout #(
     parameter string FONT_HEX = "font_rom.hex"
@@ -12,7 +12,7 @@ module jmr_text_hdmi_scanout #(
     input  logic [9:0]  cursor_cell,
     input  logic        game_mode,
     input logic [9:0] mouse_x = 10'd320,
-    input logic [8:0] mouse_y = 9'd240,
+    input logic [9:0] mouse_y = 9'd240,
     input logic mouse_toggle = 1'b0,
     input logic mouse_show_exit = 1'b0,
     input logic system_menu=1'b0,system_keyboard=1'b0,system_about=1'b0,system_shift=1'b0,system_caps=1'b0,system_ctrl=1'b0,system_alt=1'b0,
@@ -37,16 +37,16 @@ module jmr_text_hdmi_scanout #(
     output logic        vid_pHSync,
     output logic        vid_pVSync
 );
-    localparam int H_VISIBLE = 640;
-    localparam int H_FP = 16;
-    localparam int H_SYNC = 96;
-    localparam int H_BP = 48;
-    localparam int H_TOTAL = 800;
-    localparam int V_VISIBLE = 480;
-    localparam int V_FP = 10;
-    localparam int V_SYNC = 2;
-    localparam int V_BP = 33;
-    localparam int V_TOTAL = 525;
+    localparam int H_VISIBLE = 800;
+    localparam int H_FP = 40;
+    localparam int H_SYNC = 128;
+    localparam int H_BP = 88;
+    localparam int H_TOTAL = 1056;
+    localparam int V_VISIBLE = 600;
+    localparam int V_FP = 1;
+    localparam int V_SYNC = 4;
+    localparam int V_BP = 23;
+    localparam int V_TOTAL = 628;
     // Sharp 8×8 font: 8×16 cells → 512×256 field, letterboxed
     localparam int CELL_W = 8;
     localparam int CELL_H = 16;
@@ -70,7 +70,9 @@ module jmr_text_hdmi_scanout #(
         endcase
     endfunction
 
-    logic [9:0] hcnt, vcnt;
+    logic [10:0] hcnt;
+    logic [1:0] hsync_pipe, vsync_pipe;
+    logic [9:0] vcnt;
     logic [5:0] frame_div;
     logic [9:0] cell_d;
     logic [2:0] grow_d, gcol_d;
@@ -88,39 +90,30 @@ module jmr_text_hdmi_scanout #(
     // Keep each pointer payload stable until the pixel domain acknowledges it.
     // The source coordinates retain the latest pending position while a prior
     // snapshot is in flight; report toggles can no longer cancel in a burst.
-    localparam logic [18:0] POINTER_RESET = {10'd320,9'd240};
-    logic [18:0] pointer_pixels;
+    localparam logic [19:0] POINTER_RESET = {10'd320,10'd240};
+    wire pixel_reset_n;
+    ku5p_reset_sync pixel_release(pixel_clk,rst_n,pixel_reset_n);
+    logic [19:0] pointer_pixels;
     (* ASYNC_REG="TRUE" *) logic [1:0] exit_sync;
     wire [9:0] mouse_px;
-    wire [8:0] mouse_py;
+    wire [9:0] mouse_py;
     logic overlay_opaque;
     logic [23:0] overlay_rgb;
-    jmr_ui_snapshot #(.WIDTH(19)) u_pointer_snapshot (
+    jmr_ui_snapshot #(.WIDTH(20)) u_pointer_snapshot (
         .clk(mouse_clk),.rst_n(rst_n),.pixel_clk(pixel_clk),
         .source({mouse_x,mouse_y} ^ POINTER_RESET),.pixels(pointer_pixels)
     );
     assign {mouse_px,mouse_py}=pointer_pixels ^ POINTER_RESET;
     always_ff @(posedge pixel_clk) begin
-        if(!rst_n)exit_sync<=0;
+        if(!pixel_reset_n)exit_sync<=0;
         else exit_sync<={exit_sync[0],mouse_show_exit};
     end
     jmr_mouse_overlay u_pointer_overlay (
         .x(hx_q),.y(hy_q),.mouse_x(mouse_px),.mouse_y(mouse_py),
         .show_pointer(1'b1),.opaque(overlay_opaque),.rgb(overlay_rgb)
     );
-    (* ASYNC_REG="TRUE" *) logic [6:0] system_sync1,system_sync2;
-    (* ASYNC_REG="TRUE" *) logic [6:0] pressed_sync1,pressed_sync2;
-    (* ASYNC_REG="TRUE" *) logic [70:0] held_sync1,held_sync2;
     logic system_opaque;
     logic [23:0] system_rgb;
-    always_ff @(posedge pixel_clk)begin
-        if(!rst_n)begin system_sync1<=0;system_sync2<=0;pressed_sync1<=127;pressed_sync2<=127;held_sync1<=0;held_sync2<=0;end
-        else begin
-            system_sync1<={system_about,system_menu,system_keyboard,system_shift,system_caps,system_ctrl,system_alt};
-            system_sync2<=system_sync1;pressed_sync1<=system_pressed;pressed_sync2<=pressed_sync1;
-            held_sync1<={system_hold,system_held};held_sync2<=held_sync1;
-        end
-    end
     // UI pixels are rendered by the core's two-stage pixel-clock circuit.
     // The same circuit supplies UISURFACE in Verilator; no second renderer.
     assign system_opaque=system_ui_opaque;
@@ -135,8 +128,8 @@ module jmr_text_hdmi_scanout #(
     wire [2:0] gcol = tx[2:0];
 
     assign vram_addr = in_text ? {row, col} : 10'd0;
-    // 1:1 FB address (native 640×480)
-    assign fb_raddr = visible ? (19'(vcnt) * 19'd640 + 19'(hcnt)) : 19'd0;
+    // 1:1 FB address (native 800×600)
+    assign fb_raddr = visible ? (19'(vcnt) * 19'd800 + 19'(hcnt)) : 19'd0;
     assign fb_x = 10'(hcnt);
     assign fb_y = 10'(vcnt);
     // Palette read is registered; pal_rgb lines up with fb_q (same 1-cycle delay).
@@ -148,8 +141,9 @@ module jmr_text_hdmi_scanout #(
     end
 
     always_ff @(posedge pixel_clk) begin
-        if (!rst_n) begin
+        if (!pixel_reset_n) begin
             hcnt <= 0; vcnt <= 0; frame_div <= 0;
+            hsync_pipe <= 0; vsync_pipe <= 0;
             cell_d <= 0; grow_d <= 0; gcol_d <= 0;
             in_text_d <= 0; visible_d <= 0; game_d <= 0;
             hx_d <= 0; hy_d <= 0;
@@ -186,19 +180,23 @@ module jmr_text_hdmi_scanout #(
             hx_q <= hx_d;
             hy_q <= hy_d;
 
-            vid_pHSync <= (hcnt >= H_VISIBLE + H_FP) && (hcnt < H_VISIBLE + H_FP + H_SYNC);
-            vid_pVSync <= (vcnt >= V_VISIBLE + V_FP) && (vcnt < V_VISIBLE + V_FP + V_SYNC);
+            hsync_pipe <= {hsync_pipe[0], (hcnt >= H_VISIBLE + H_FP) && (hcnt < H_VISIBLE + H_FP + H_SYNC)};
+            vid_pHSync <= hsync_pipe[1];
+            vsync_pipe <= {vsync_pipe[0], (vcnt >= V_VISIBLE + V_FP) && (vcnt < V_VISIBLE + V_FP + V_SYNC)};
+            vid_pVSync <= vsync_pipe[1];
             vid_pVDE   <= visible_q;
 
             if (visible_q && overlay_opaque) begin
                 vid_pData <= overlay_rgb;
             end else if(visible_q && system_opaque)begin
                 vid_pData<=system_rgb;
-            end else if(system_game_viewport && visible_q && hy_q>=22 && hy_q<24)begin
+            end else if(system_game_viewport && visible_q &&
+                        ((hy_q>=22 && hy_q<24) ||
+                         (system_window[7:0]==8 && (hx_q>=640 || hy_q>=480))))begin
                 vid_pData<=0;
             end else if(system_window[7:0]!=0 && !game_q && visible_q)begin
                 vid_pData <= (in_text_q && on_pix)?24'h000000:24'hffffff;
-            end else if (game_q && visible_q && (hx_q < 10'd640) && (hy_q < 10'd480)) begin
+            end else if (game_q && visible_q && (hx_q < 10'd800) && (hy_q < 10'd600)) begin
                 vid_pData <= pal_rgb;
             end else if (in_text_q) begin
                 if (frame_div[5] && (cell_q == cursor_cell))

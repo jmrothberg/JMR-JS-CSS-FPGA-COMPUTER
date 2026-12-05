@@ -61,7 +61,7 @@ MAX_OBJECTS = 960  # Mirrors RTL; attract burst needs >896
 # words as 1024×32+256×128; more short handles for nested map literals plus
 # wall/bean JSON clones (~1152), fewer long (bunker push still fits).
 MAX_ARRAYS_SHORT = 1536
-MAX_ARRAYS_LONG = 16  # Mirrors RTL
+MAX_ARRAYS_LONG = 128  # Mirrors RTL
 MAX_ARRAYS = MAX_ARRAYS_SHORT + MAX_ARRAYS_LONG
 HEAP_SLOTS = MAX_OBJECTS  # Backward-compatible name for the object heap cap.
 OBJECT_SLOTS = 32
@@ -117,7 +117,7 @@ VALUE64_SUPPORTED_OPS = frozenset(
         Op.NEW_OBJ,
         Op.CALL_METHOD,
         Op.BIT_OR,
-        Op.BIT_AND,
+        Op.BIT_AND, Op.BIT_XOR, Op.SHL, Op.SHR, Op.USHR,
         Op.MAKE_FN,
         Op.CALL_VAL,
     }
@@ -506,6 +506,7 @@ class JsHwVm:
             if fingerprint(incoming)!=fingerprint(resident):
                 raise ValueError('Toolbox instruction identity mismatch; relink application for this ROM')
         self.canvas.reset_scissor()
+        self._m.__dict__.pop("_media", None)
         self._m._ctx_font_px = 8
         self.program_image = image
         self.input.reset_mouse()
@@ -1733,8 +1734,8 @@ class JsHwVm:
                     ip,
                     {
                         "style": style,
-                        "width": value_pack_number(640),
-                        "height": value_pack_number(480),
+                        "width": value_pack_number(800),
+                        "height": value_pack_number(600),
                     },
                 )
             elif native_id in (19, 20):
@@ -3178,7 +3179,7 @@ class JsHwVm:
                 Op.DIV,
                 Op.MOD,
                 Op.BIT_OR,
-                Op.BIT_AND,
+                Op.BIT_AND, Op.BIT_XOR, Op.SHL, Op.SHR, Op.USHR,
                 Op.LT,
                 Op.GT,
                 Op.EQ,
@@ -3269,6 +3270,9 @@ class JsHwVm:
                             )
                     elif op == Op.BIT_OR:
                         result = value_bit_or(left, right)
+                    elif op in (Op.BIT_XOR, Op.SHL, Op.SHR, Op.USHR):
+                        from functional_model.bytecode import bitwise_result
+                        result = value_pack_number(bitwise_result(op, value_to_int32(left), value_to_int32(right)))
                     elif op == Op.BIT_AND:
                         result = value_bit_and(left, right)
                     elif op == Op.EQ:
@@ -3578,7 +3582,7 @@ class JsHwVm:
                     if property_name in ("width", "height"):
                         if not self._value64_push(
                             value_pack_number(
-                                640 if property_name == "width" else 480
+                                800 if property_name == "width" else 600
                             )
                         ):
                             return
@@ -4329,6 +4333,8 @@ class JsHwVm:
         self._m.set_key_bits(bits)
 
     def frame_tick(self) -> None:
+        if self._value64_active and hasattr(self._m, "_media"):
+            self._m._media.video_frame()
         if not self.running:
             return
         if self._value64_active:

@@ -52,87 +52,137 @@ static void finder_print_responses() {
 // CHECKPOINT/OBJPEEK peek 1-D SRAM (not a third hardware port).
 // Match rtl/engines/jmr_js_vm.sv two-tier arrays (1536×32 + 128×128).
 
-// Persistent canvas: seventy-five separately inferred4-KiB banks.
-// This observer maps linear pixels; it adds no simulated hardware activity.
-// Session-1: single persistent draw bank — the canvas. FB?
-// reads it directly (post-present it equals the DDR3 front image exactly).
-static inline uint8_t fb_bank_pix(const Vjmr_js_core___024root* r, bool, unsigned i) {
+// The completed image lives in UltraRAM. Each palette index occupies
+// nine physical bits. Some pixels straddle a Verilator 32-bit limb.
+static inline uint8_t fb_bank_pix(const Vjmr_js_core___024root* r, bool front, unsigned i) {
+    if (front) {
+        const auto& row = r->jmr_js_core__DOT__front__DOT__pixels[i / 8];
+        unsigned bit = (i % 8) * 9;
+        unsigned word = bit / 32;
+        unsigned shift = bit % 32;
+        uint32_t pixel = row[word] >> shift;
+        if (shift > 24) pixel |= row[word + 1] << (32 - shift);
+        return uint8_t(pixel);
+    }
     switch (i >> 12) {
-    case 0u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__0__KET____DOT__mem[i & 4095u];
-    case 1u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__1__KET____DOT__mem[i & 4095u];
-    case 2u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__2__KET____DOT__mem[i & 4095u];
-    case 3u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__3__KET____DOT__mem[i & 4095u];
-    case 4u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__4__KET____DOT__mem[i & 4095u];
-    case 5u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__5__KET____DOT__mem[i & 4095u];
-    case 6u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__6__KET____DOT__mem[i & 4095u];
-    case 7u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__7__KET____DOT__mem[i & 4095u];
-    case 8u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__8__KET____DOT__mem[i & 4095u];
-    case 9u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__9__KET____DOT__mem[i & 4095u];
-    case 10u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__10__KET____DOT__mem[i & 4095u];
-    case 11u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__11__KET____DOT__mem[i & 4095u];
-    case 12u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__12__KET____DOT__mem[i & 4095u];
-    case 13u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__13__KET____DOT__mem[i & 4095u];
-    case 14u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__14__KET____DOT__mem[i & 4095u];
-    case 15u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__15__KET____DOT__mem[i & 4095u];
-    case 16u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__16__KET____DOT__mem[i & 4095u];
-    case 17u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__17__KET____DOT__mem[i & 4095u];
-    case 18u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__18__KET____DOT__mem[i & 4095u];
-    case 19u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__19__KET____DOT__mem[i & 4095u];
-    case 20u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__20__KET____DOT__mem[i & 4095u];
-    case 21u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__21__KET____DOT__mem[i & 4095u];
-    case 22u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__22__KET____DOT__mem[i & 4095u];
-    case 23u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__23__KET____DOT__mem[i & 4095u];
-    case 24u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__24__KET____DOT__mem[i & 4095u];
-    case 25u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__25__KET____DOT__mem[i & 4095u];
-    case 26u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__26__KET____DOT__mem[i & 4095u];
-    case 27u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__27__KET____DOT__mem[i & 4095u];
-    case 28u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__28__KET____DOT__mem[i & 4095u];
-    case 29u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__29__KET____DOT__mem[i & 4095u];
-    case 30u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__30__KET____DOT__mem[i & 4095u];
-    case 31u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__31__KET____DOT__mem[i & 4095u];
-    case 32u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__32__KET____DOT__mem[i & 4095u];
-    case 33u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__33__KET____DOT__mem[i & 4095u];
-    case 34u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__34__KET____DOT__mem[i & 4095u];
-    case 35u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__35__KET____DOT__mem[i & 4095u];
-    case 36u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__36__KET____DOT__mem[i & 4095u];
-    case 37u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__37__KET____DOT__mem[i & 4095u];
-    case 38u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__38__KET____DOT__mem[i & 4095u];
-    case 39u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__39__KET____DOT__mem[i & 4095u];
-    case 40u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__40__KET____DOT__mem[i & 4095u];
-    case 41u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__41__KET____DOT__mem[i & 4095u];
-    case 42u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__42__KET____DOT__mem[i & 4095u];
-    case 43u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__43__KET____DOT__mem[i & 4095u];
-    case 44u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__44__KET____DOT__mem[i & 4095u];
-    case 45u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__45__KET____DOT__mem[i & 4095u];
-    case 46u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__46__KET____DOT__mem[i & 4095u];
-    case 47u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__47__KET____DOT__mem[i & 4095u];
-    case 48u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__48__KET____DOT__mem[i & 4095u];
-    case 49u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__49__KET____DOT__mem[i & 4095u];
-    case 50u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__50__KET____DOT__mem[i & 4095u];
-    case 51u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__51__KET____DOT__mem[i & 4095u];
-    case 52u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__52__KET____DOT__mem[i & 4095u];
-    case 53u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__53__KET____DOT__mem[i & 4095u];
-    case 54u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__54__KET____DOT__mem[i & 4095u];
-    case 55u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__55__KET____DOT__mem[i & 4095u];
-    case 56u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__56__KET____DOT__mem[i & 4095u];
-    case 57u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__57__KET____DOT__mem[i & 4095u];
-    case 58u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__58__KET____DOT__mem[i & 4095u];
-    case 59u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__59__KET____DOT__mem[i & 4095u];
-    case 60u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__60__KET____DOT__mem[i & 4095u];
-    case 61u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__61__KET____DOT__mem[i & 4095u];
-    case 62u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__62__KET____DOT__mem[i & 4095u];
-    case 63u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__63__KET____DOT__mem[i & 4095u];
-    case 64u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__64__KET____DOT__mem[i & 4095u];
-    case 65u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__65__KET____DOT__mem[i & 4095u];
-    case 66u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__66__KET____DOT__mem[i & 4095u];
-    case 67u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__67__KET____DOT__mem[i & 4095u];
-    case 68u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__68__KET____DOT__mem[i & 4095u];
-    case 69u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__69__KET____DOT__mem[i & 4095u];
-    case 70u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__70__KET____DOT__mem[i & 4095u];
-    case 71u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__71__KET____DOT__mem[i & 4095u];
-    case 72u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__72__KET____DOT__mem[i & 4095u];
-    case 73u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__73__KET____DOT__mem[i & 4095u];
-    case 74u: return (uint8_t)r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__74__KET____DOT__mem[i & 4095u];
+    case 0u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__0__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 1u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__1__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 2u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__2__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 3u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__3__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 4u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__4__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 5u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__5__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 6u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__6__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 7u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__7__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 8u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__8__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 9u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__9__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 10u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__10__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 11u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__11__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 12u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__12__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 13u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__13__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 14u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__14__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 15u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__15__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 16u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__16__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 17u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__17__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 18u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__18__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 19u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__19__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 20u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__20__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 21u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__21__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 22u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__22__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 23u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__23__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 24u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__24__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 25u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__25__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 26u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__26__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 27u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__27__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 28u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__28__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 29u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__29__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 30u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__30__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 31u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__31__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 32u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__32__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 33u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__33__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 34u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__34__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 35u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__35__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 36u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__36__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 37u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__37__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 38u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__38__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 39u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__39__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 40u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__40__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 41u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__41__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 42u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__42__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 43u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__43__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 44u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__44__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 45u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__45__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 46u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__46__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 47u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__47__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 48u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__48__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 49u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__49__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 50u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__50__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 51u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__51__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 52u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__52__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 53u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__53__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 54u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__54__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 55u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__55__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 56u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__56__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 57u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__57__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 58u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__58__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 59u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__59__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 60u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__60__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 61u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__61__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 62u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__62__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 63u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__63__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 64u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__64__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 65u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__65__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 66u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__66__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 67u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__67__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 68u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__68__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 69u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__69__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 70u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__70__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 71u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__71__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 72u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__72__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 73u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__73__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 74u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__74__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 75u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__75__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 76u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__76__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 77u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__77__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 78u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__78__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 79u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__79__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 80u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__80__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 81u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__81__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 82u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__82__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 83u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__83__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 84u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__84__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 85u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__85__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 86u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__86__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 87u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__87__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 88u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__88__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 89u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__89__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 90u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__90__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 91u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__91__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 92u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__92__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 93u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__93__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 94u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__94__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 95u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__95__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 96u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__96__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 97u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__97__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 98u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__98__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 99u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__99__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 100u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__100__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 101u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__101__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 102u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__102__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 103u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__103__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 104u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__104__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 105u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__105__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 106u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__106__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 107u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__107__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 108u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__108__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 109u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__109__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 110u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__110__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 111u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__111__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 112u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__112__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 113u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__113__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 114u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__114__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 115u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__115__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 116u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__116__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
+    case 117u: return uint8_t(r->jmr_js_core__DOT__u_fb__DOT__g_bank__BRA__117__KET____DOT__ram__DOT__mem[(i & 4095u) >> 1] >> (8 * (i & 1)));
     default: return 0;
     }
 }
@@ -142,8 +192,8 @@ static const unsigned VM_OBJ_SLOTS = 32u;
 static const unsigned VM_MAX_ARR_SHORT = 1536u;
 static const unsigned VM_ARR_SHORT_CAP = 32u;
 static const unsigned VM_MAX_VARS = 1024u;   // track rtl MAX_VARS
-static const unsigned VM_MAX_ARR_LONG = 16u; // track rtl
-static const unsigned VM_MAX_ARR = 1552u;  // SHORT+LONG; track rtl
+static const unsigned VM_MAX_ARR_LONG = 128u; // track rtl
+static const unsigned VM_MAX_ARR = 1664u;  // SHORT+LONG; track rtl
 static const unsigned VM_ARR_CAP = 128u;
 static const unsigned VM_VARR_SHORT_WORDS = VM_MAX_ARR_SHORT * VM_ARR_SHORT_CAP;
 static const unsigned VM_ENV_DEPTH = 384u; // track rtl
@@ -181,7 +231,7 @@ template <typename R>
 static inline uint64_t varr_word(R* r, unsigned a) {
     if (a < 32768u) return uint64_t(r->jmr_js_core__DOT__u_vm__DOT__varr_slot_c0[a]);
     if (a < 49152u) return uint64_t(r->jmr_js_core__DOT__u_vm__DOT__varr_slot_c1[a - 32768u]);
-    return uint64_t(r->jmr_js_core__DOT__u_vm__DOT__varr_slot_c2[(a - 49152u) & 2047u]);
+    return uint64_t(r->jmr_js_core__DOT__u_vm__DOT__varr_slot_c2[(a - 49152u) & 16383u]);
 }
 template <typename R>
 static inline const auto& venv_word(R* r, unsigned a) {
@@ -196,9 +246,10 @@ static inline uint32_t code_word(R* r, unsigned a) {
         if(a>=base+8192)a-=8192;
     }
     if (a < 16384u) return uint32_t(r->jmr_js_core__DOT__u_vm__DOT__code_mem_c0[a]);
-    if (a < 24576u) return uint32_t(r->jmr_js_core__DOT__u_vm__DOT__code_mem_c1[a - 16384u]);
-    if (a < 28672u) return uint32_t(r->jmr_js_core__DOT__u_vm__DOT__code_mem_c2[a - 24576u]);
-    return uint32_t(r->jmr_js_core__DOT__u_vm__DOT__code_mem_c3[(a - 28672u) & 1023u]);
+    if (a < 32768u) return uint32_t(r->jmr_js_core__DOT__u_vm__DOT__code_mem_c1[a - 16384u]);
+    if (a < 40960u) return uint32_t(r->jmr_js_core__DOT__u_vm__DOT__code_mem_c2[a - 32768u]);
+    if (a < 49152u) return uint32_t(r->jmr_js_core__DOT__u_vm__DOT__code_mem_c3[a - 40960u]);
+    return 0;
 }
 template <typename R>
 static inline void code_poke(R* r, unsigned a, uint32_t w) {
@@ -215,9 +266,9 @@ static inline void code_poke(R* r, unsigned a, uint32_t w) {
         if(a>=base+8192)a-=8192;
     }
     if (a < 16384u) r->jmr_js_core__DOT__u_vm__DOT__code_mem_c0[a] = w;
-    else if (a < 24576u) r->jmr_js_core__DOT__u_vm__DOT__code_mem_c1[a - 16384u] = w;
-    else if (a < 28672u) r->jmr_js_core__DOT__u_vm__DOT__code_mem_c2[a - 24576u] = w;
-    else if (a < 29696u) r->jmr_js_core__DOT__u_vm__DOT__code_mem_c3[a - 28672u] = w;
+    else if (a < 32768u) r->jmr_js_core__DOT__u_vm__DOT__code_mem_c1[a - 16384u] = w;
+    else if (a < 40960u) r->jmr_js_core__DOT__u_vm__DOT__code_mem_c2[a - 32768u] = w;
+    else if (a < 49152u) r->jmr_js_core__DOT__u_vm__DOT__code_mem_c3[a - 40960u] = w;
 }
 
 // Latched jsb_flags describes the last accepted header. A refused new image
@@ -421,7 +472,7 @@ static void sd_save_image() {
 
 static void sd_load_image() {
     const char *env = std::getenv("JMR_CARD_IMG");
-    const char *paths[] = {env, "../card.img", "card.img", "../../card.img"};
+    const char *paths[] = {env ? env : "../build/development.img"};
     for (const char *p : paths) {
         if (!p) continue;
         FILE *f = std::fopen(p, "rb");
@@ -695,8 +746,7 @@ static void audio_environment_step() {
 }
 
 // OPPROF: clocks per instruction by opcode (OPPROFCLR / OPPROF?).
-// Sampled once per core clock; the VM clock is core/VM_CLK_DIV (3), so the
-// reply divides by 3. Idle states (S_IDLE, S_DONE, S_WAIT_FRAME) are not
+// Count only core edges on which the gated VM clock actually rises. Idle states (S_IDLE, S_DONE, S_WAIT_FRAME) are not
 // counted. Each busy clock is charged to the op word exec64 holds (opw_q);
 // one instruction = one change of the VM's ip, charged to the op that held
 // the word just before the change (the op that retired).
@@ -786,7 +836,7 @@ static void btrace_tick() {
 static void opprof_tick() {
     itrace_tick();
     btrace_tick();
-    if (!opprof_on) return;
+    if (!opprof_on || !top->rootp->jmr_js_core__DOT__vm_clk) return;
     auto* r = top->rootp;
     unsigned st = unsigned(r->jmr_js_core__DOT__u_vm__DOT__state) & 127;
     uint32_t w = r->jmr_js_core__DOT__u_vm__DOT__u_exec64__DOT__opw_q;
@@ -813,6 +863,13 @@ static void tick() {
             realtick_ctr = 0;
             top->sim_frame_pulse = 1;
         }
+    }
+    // Board clocks share a 1 GHz VCO: core /6, audio /82, LRCLK /256.
+    static unsigned pcm_phase = 0;
+    pcm_phase += 6;
+    if (pcm_phase >= 82 * 128) {
+        pcm_phase -= 82 * 128;
+        top->pcm_frame_clk = !top->pcm_frame_clk;
     }
     audio_environment_step();
     top->host_q_ready = finder_responses.size() < 1024;
@@ -1627,7 +1684,7 @@ static int jsh_load_mem(const std::vector<uint8_t>& b) {
     top->sim_image_code_bytes = uint32_t(code_len);
     top->sim_image_code_valid = 1;
     auto* rp = top->rootp;
-    const size_t CODE_WORDS = 8192 + 29696;  // Toolbox prefix + application bank
+    const size_t CODE_WORDS = 8192 + 49152;  // Toolbox prefix + application bank
     for (size_t w = 0; w < CODE_WORDS; w++) {
         size_t i = w * 4;
         uint32_t word = 0;
@@ -1661,6 +1718,8 @@ static int jsh_load_mem(const std::vector<uint8_t>& b) {
                          | ((uint32_t)b[poff + pi + 1] << 8)
                          | (uint32_t)b[poff + pi + 2];
             rp->jmr_js_core__DOT__u_palette__DOT__mem[pi / 3] = rgb;
+            // Physical RUN broadcasts each palette write to scanout and the span engine.
+            rp->jmr_js_core__DOT__media__DOT__palette[pi / 3] = rgb;
         }
     }
     return 0;
@@ -1679,6 +1738,18 @@ static void push_key(uint8_t b) {
 // Home load replaced the live program underneath the VM's old header/PC.
 // Use public recovery controls; never patch RTL state or suppress normal boot.
 static bool prepare_direct_vm_load() {
+    auto* r = top->rootp;
+    if (top->game_mode && r->jmr_js_core__DOT__u_vm__DOT__running) {
+        // End a cooperative callback at its frame boundary before switching
+        // the console to Terminal. Keep emergency recovery for a stuck guest.
+        for (unsigned i = 0; i < 2000000; ++i) {
+            if (!r->jmr_js_core__DOT__u_vm__DOT__running ||
+                r->jmr_js_core__DOT__u_vm__DOT__state == 14u) break;
+            tick();
+        }
+        push_key(0x1B);
+        ticks(1024);
+    }
     hide_desktop();
     push_key(0x1B);
     unsigned quiet = 0;
@@ -1723,11 +1794,11 @@ static std::string screen_text() {
     return oss.str();
 }
 
-// Export native 640×480 game FB (no ×4 upsample — FB is glass size)
+// Export native 800×600 game FB (no ×4 upsample — FB is glass size)
 static std::string fb_export_b64() {
-    constexpr int W = 640, H = 480;
+    constexpr int W = 800, H = 600;
     std::vector<uint8_t> full((size_t)W * H, 0);
-    // Direct front-bank read. S_IMGD_GET holds dump_sel for up to 307200
+    // Direct front-bank read. S_IMGD_GET holds dump_sel for up to 480000
     // cycles, so walking the core's old dump_fb_raddr port sampled GET's
     // address (and 614k extra ticks ran the VM past the FRAME swap —
     // full-canvas fillRect looked black). FBBANK? already reads mem0/mem1
@@ -1741,7 +1812,7 @@ static std::string fb_export_b64() {
         const unsigned saved_y=top->fb_y;
         for(unsigned y=24;y<480;y++) {
             top->fb_y=y;top->eval();const unsigned source_y=top->game_source_y_o;
-            for(unsigned x=0;x<640;x++)full[y*640+x]=fb_bank_pix(r,front,source_y*640+x);
+            for(unsigned x=0;x<640;x++)full[y*800+x]=fb_bank_pix(r,front,source_y*800+x);
         }
         top->fb_y=saved_y;top->eval();
     } else for (int i = 0; i < W * H; i++)
@@ -2074,10 +2145,10 @@ int main(int argc, char** argv) {
                 cycle(x+w-1,y+h-1);save(w*h-1);
                 return b64_encode(rgba.data(),rgba.size());
             };
-            const std::string pixels=fragment(0,0,640,480);
+            const std::string pixels=fragment(0,0,800,600);
             top->fb_x=old_x;top->fb_y=old_y;top->pixel_clk=old_clock;top->eval();
             std::cout<<"UI "<<generation<<" "<<unsigned(top->system_menu_o)<<" "<<unsigned(top->system_keyboard_o)
-                     <<" 1 0 0 640 480 "<<pixels<<std::endl;continue;
+                     <<" 1 0 0 800 600 "<<pixels<<std::endl;continue;
         }
         if (line == "OVERLAY?") {
             const unsigned old_x=top->fb_x,old_y=top->fb_y;
@@ -2087,7 +2158,7 @@ int main(int argc, char** argv) {
                 std::vector<uint8_t> rgba(w*h*4,0);
                 for(unsigned row=0;row<h;row++)for(unsigned col=0;col<w;col++) {
                     const int sx=x+int(col),sy=y+int(row);
-                    if(sx<0 || sx>=640 || sy<0 || sy>=480)continue;
+                    if(sx<0 || sx>=800 || sy<0 || sy>=600)continue;
                     top->fb_x=sx;top->fb_y=sy;top->eval();
                     const unsigned i=(row*w+col)*4,rgb=top->overlay_rgb_o;
                     rgba[i]=rgb>>16;rgba[i+1]=rgb>>8;rgba[i+2]=rgb;
@@ -2134,8 +2205,8 @@ int main(int argc, char** argv) {
                 std::cout << "BUSY" << std::endl;
                 continue;
             }
-            top->mouse_x = std::max(0, std::min(639, x));
-            top->mouse_y = std::max(0, std::min(479, y));
+            top->mouse_x = std::max(0, std::min(799, x));
+            top->mouse_y = std::max(0, std::min(599, y));
             top->mouse_buttons = buttons & 7;
             top->mouse_stb = 1; ticks(1);
             top->mouse_stb = 0; ticks(8);
@@ -2362,7 +2433,7 @@ int main(int argc, char** argv) {
                       << " kscan=" << unsigned(r->jmr_js_core__DOT__u_vm__DOT__dbg_key_scan)
                       << " kcall=" << unsigned(r->jmr_js_core__DOT__u_vm__DOT__dbg_key_call)
                       << " kalloc=" << unsigned(r->jmr_js_core__DOT__u_vm__DOT__dbg_key_alloc)
-                      << " fsite=" << unsigned(r->jmr_js_core__DOT__u_vm__DOT__u_exec64__DOT__fault_site)
+                      << " efsite=" << unsigned(r->jmr_js_core__DOT__u_vm__DOT__u_exec64__DOT__fault_site)
                       << " badst=" << vm_sname(unsigned(r->jmr_js_core__DOT__u_vm__DOT__dbg_bad_state))
                       << " align=" << unsigned(r->jmr_js_core__DOT__u_vm__DOT__dbg_align)
                       << " evkey=" << unsigned(r->jmr_js_core__DOT__u_vm__DOT__dbg_evkey)
@@ -2700,7 +2771,7 @@ int main(int argc, char** argv) {
             }
             uint64_t canvas_hash = FNV0;
             unsigned front = 1u; // single-bank canvas
-            for (unsigned i = 0; i < 307200u; i++) {
+            for (unsigned i = 0; i < 480000u; i++) {
                 uint8_t px = fb_bank_pix(r, front, i);
                 canvas_hash = fnv_byte(canvas_hash, px);
             }
@@ -2836,9 +2907,7 @@ int main(int argc, char** argv) {
             unsigned ops_base = unsigned(
                 r->jmr_js_core__DOT__u_vm__DOT__ops_base
             );
-            unsigned op = (ops_base + ip < 20480u)
-                ? (code_word(r, ops_base + ip) & 0xFFu)
-                : 0u;
+            unsigned op = code_word(r, ops_base + ip) & 0xffu;
             unsigned error = unsigned(
                 r->jmr_js_core__DOT__u_vm__DOT__fault_code
             );
@@ -3097,9 +3166,9 @@ int main(int argc, char** argv) {
             unsigned want = std::stoul(line.substr(6)) & 0xff;
             unsigned front = 1u; // single-bank canvas
             int minx = 9999, miny = 9999, maxx = -1, maxy = -1; long cnt = 0;
-            for (int y = 0; y < 480; y++)
-                for (int x = 0; x < 640; x++) {
-                    int i = y * 640 + x;
+            for (int y = 0; y < 600; y++)
+                for (int x = 0; x < 800; x++) {
+                    int i = y * 800 + x;
                     uint8_t px = fb_bank_pix(r, front, (unsigned)i);
                     if (px == want) {
                         cnt++;
@@ -3120,7 +3189,7 @@ int main(int argc, char** argv) {
             unsigned front = 1u; // single-bank canvas
             static uint32_t bins[256];
             for (int i = 0; i < 256; i++) bins[i] = 0;
-            for (int i = 0; i < 640*480; i++) {
+            for (int i = 0; i < 800*600; i++) {
                 uint8_t px = fb_bank_pix(r, front, (unsigned)i);
                 bins[px]++;
             }
@@ -3524,18 +3593,18 @@ int main(int argc, char** argv) {
             continue;
         }
         if (line == "OPPROF?") {
-            // VM clocks (core/3). insn busy idle, then op:n:clk for every op,
+            // VM clocks. insn busy idle, then op:n:clk for every op,
             // then | op.arg:n:clk for CALL/CALL_METH/CALL_VAL.
             std::ostringstream oss;
-            oss << "OPPROF insn=" << opprof_insn << " busy=" << opprof_busy / 3
-                << " idle=" << opprof_idle / 3;
+            oss << "OPPROF insn=" << opprof_insn << " busy=" << opprof_busy
+                << " idle=" << opprof_idle;
             for (int i = 0; i < 256; i++)
                 if (opprof_n[i] || opprof_cyc[i])
-                    oss << " " << i << ":" << opprof_n[i] << ":" << opprof_cyc[i] / 3;
+                    oss << " " << i << ":" << opprof_n[i] << ":" << opprof_cyc[i];
             oss << " |";
             for (auto& kv : opprof_sub)
                 oss << " " << (kv.first >> 16) << "." << (kv.first & 0xffff) << ":"
-                    << kv.second.first << ":" << kv.second.second / 3;
+                    << kv.second.first << ":" << kv.second.second;
             std::cout << oss.str() << std::endl;
             continue;
         }
@@ -3614,7 +3683,7 @@ int main(int argc, char** argv) {
         }
         if (line == "FBRAW?") {
             unsigned nz0 = 0, nz1 = 0;
-            for (unsigned i = 0; i < 307200u; i++) {
+            for (unsigned i = 0; i < 480000u; i++) {
                 if (fb_bank_pix(top->rootp, true,  i)) nz0++;
                 if (fb_bank_pix(top->rootp, false, i)) nz1++;
             }
@@ -3681,10 +3750,10 @@ int main(int argc, char** argv) {
         if (line.rfind("FBBANK? ", 0) == 0) {
             unsigned b = 0;
             std::sscanf(line.c_str() + 8, "%u", &b);
-            std::vector<uint8_t> full(307200u, 0);
-            for (unsigned i = 0; i < 307200u; i++)
+            std::vector<uint8_t> full(480000u, 0);
+            for (unsigned i = 0; i < 480000u; i++)
                 full[i] = fb_bank_pix(top->rootp, b == 0, i);
-            std::cout << "FB 640 480 " << b64_encode(full.data(), full.size()) << std::endl;
+            std::cout << "FB 800 600 " << b64_encode(full.data(), full.size()) << std::endl;
             continue;
         }
         // SRAMDUMP <word> <n> — bulk arena read as base64 (byte-comparing a
@@ -3786,7 +3855,7 @@ int main(int argc, char** argv) {
             // GUI letterboxes READY over the editor.
             if (top->game_mode || top->desktop_visible_o ||
                 (top->rootp->jmr_js_core__DOT__u_cons__DOT__cmp_interactive && top->rootp->jmr_js_core__DOT__u_vm__DOT__running)) {
-                std::cout << "FB 640 480 " << fb_export_b64() << std::endl;
+                std::cout << "FB 800 600 " << fb_export_b64() << std::endl;
             } else {
                 std::cout << "FB SAME" << std::endl;
             }
@@ -4001,10 +4070,10 @@ int main(int argc, char** argv) {
             sd_save_image();
             // game_mode OR canvas editor (cmp_arm holds game_mode off).
             if (top->game_mode || !top->ready_lit) {
-                // Capped FRAME has not presented — skip the 640×480 dump
+                // Capped FRAME has not presented — skip the 800×600 dump
                 // (was ~5 wasted FB encodes per visual frame).
                 if (got)
-                    std::cout << "FB 640 480 " << fb_export_b64() << std::endl;
+                    std::cout << "FB 800 600 " << fb_export_b64() << std::endl;
                 else
                     std::cout << "FB SAME" << std::endl;
             } else {

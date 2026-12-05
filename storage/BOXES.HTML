@@ -5,13 +5,13 @@
 <head><meta charset="utf-8"><title>Two boxes — JMR</title></head>
 <body style="margin:0;background:#000">
 <!-- LOAD "BOXES.HTML" then RUN. Minimal LOAD/RUN test: red box, blue box, no input. -->
-<canvas id="gameCanvas" width="640" height="480"></canvas>
+<canvas id="gameCanvas" width="800" height="600"></canvas>
 <script>
 var canvas = document.querySelector("canvas");
 var c = canvas.getContext("2d");
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(c,0,8);
-tbSessionProperty(c,1,1);
+tbSessionProperty(c,1,2);
 tbSessionProperty(c,2,"Two Boxes|Two boxes bounce around the screen.|The smallest game: read its source first.");
 
 c.imageSmoothingEnabled = false;

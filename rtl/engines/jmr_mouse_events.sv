@@ -1,5 +1,5 @@
 // Canvas-space absolute mouse samples -> ordered JavaScript events.
-// Packet layout: {type[1:0], x[9:0], y[8:0], buttons[2:0], button[1:0],
+// Packet layout: {y[9], type[1:0], x[9:0], y[8:0], buttons[2:0], button[1:0],
 //                 signed movementX[10:0], signed movementY[10:0]}.
 // Types: 0 move, 1 down, 2 up, 3 primary click. DOM button numbering.
 // Producers must hold/retry a sample until sample_ready. Six queue slots
@@ -9,25 +9,25 @@ module jmr_mouse_events (
     input logic sample_valid,
     output logic sample_ready,
     input logic [9:0] sample_x,
-    input logic [8:0] sample_y,
+    input logic [9:0] sample_y,
     input logic [2:0] sample_buttons,
     output logic event_valid,
-    output logic [47:0] event_data,
+    output logic [48:0] event_data,
     input logic event_pop
 );
-    (* ram_style = "distributed" *) logic [47:0] fifo [0:63];
+    (* ram_style = "distributed" *) logic [48:0] fifo [0:63];
     logic [5:0] wp, rp;
     logic [6:0] count;
     logic [2:0] phase;
     logic [9:0] old_x, x;
-    logic [8:0] old_y, y;
+    logic [9:0] old_y, y;
     logic [2:0] old_buttons, buttons, changed;
     logic signed [10:0] dx, dy;
     logic enqueue;
-    logic [47:0] enqueue_data;
+    logic [48:0] enqueue_data;
     logic pop_q;
     // Registered first word: queue RAM selection no longer reaches VM dispatch.
-    logic [47:0] head_q;
+    logic [48:0] head_q;
     wire dequeue = event_pop && !pop_q && event_valid;
     // Build 96: event_valid is a flop kept equal to (count != 0) (same
     // clock, no latency) so the VM's dispatch sees a register, not a compare.
@@ -41,23 +41,23 @@ module jmr_mouse_events (
         case (phase)
             1: if (dx != 0 || dy != 0) begin
                 enqueue = 1;
-                enqueue_data = {2'd0,x,y,old_buttons,2'd0,dx,dy};
+                enqueue_data = {y[9],2'd0,x,y[8:0],old_buttons,2'd0,dx,dy};
             end
             2: if (changed[0]) begin
                 enqueue = 1;
-                enqueue_data = {buttons[0] ? 2'd1 : 2'd2,x,y,buttons,2'd0,22'd0};
+                enqueue_data = {y[9],buttons[0] ? 2'd1 : 2'd2,x,y[8:0],buttons,2'd0,22'd0};
             end
             3: if (changed[0] && !buttons[0]) begin
                 enqueue = 1;
-                enqueue_data = {2'd3,x,y,buttons,2'd0,22'd0};
+                enqueue_data = {y[9],2'd3,x,y[8:0],buttons,2'd0,22'd0};
             end
             4: if (changed[1]) begin
                 enqueue = 1;
-                enqueue_data = {buttons[1] ? 2'd1 : 2'd2,x,y,buttons,2'd2,22'd0};
+                enqueue_data = {y[9],buttons[1] ? 2'd1 : 2'd2,x,y[8:0],buttons,2'd2,22'd0};
             end
             5: if (changed[2]) begin
                 enqueue = 1;
-                enqueue_data = {buttons[2] ? 2'd1 : 2'd2,x,y,buttons,2'd1,22'd0};
+                enqueue_data = {y[9],buttons[2] ? 2'd1 : 2'd2,x,y[8:0],buttons,2'd1,22'd0};
             end
             default: ;
         endcase
@@ -85,12 +85,12 @@ module jmr_mouse_events (
             if (dequeue) rp <= rp + 1'b1;
             if (phase == 0) begin
                 if (sample_valid && sample_ready) begin
-                    x <= sample_x > 639 ? 10'd639 : sample_x;
-                    y <= sample_y > 479 ? 9'd479 : sample_y;
+                    x <= sample_x > 799 ? 10'd799 : sample_x;
+                    y <= sample_y > 599 ? 10'd599 : sample_y;
                     buttons <= sample_buttons;
                     changed <= old_buttons ^ sample_buttons;
-                    dx <= $signed({1'b0,(sample_x > 639 ? 10'd639 : sample_x)}) - $signed({1'b0,old_x});
-                    dy <= $signed({2'b0,(sample_y > 479 ? 9'd479 : sample_y)}) - $signed({2'b0,old_y});
+                    dx <= $signed({1'b0,(sample_x > 799 ? 10'd799 : sample_x)}) - $signed({1'b0,old_x});
+                    dy <= $signed({1'b0,(sample_y > 599 ? 10'd599 : sample_y)}) - $signed({1'b0,old_y});
                     phase <= 1;
                 end
             end else if (phase == 5) begin

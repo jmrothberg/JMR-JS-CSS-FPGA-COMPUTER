@@ -37,13 +37,13 @@ var CRC_LO=[];var CRC_HI=[];var CRC_TYPED=0;
 var JSON_OFF=352256;
 var JSON_LEN=0;
 var NEED_RUNTIME=0;
-var SOP=0;var SOPLEN=9473;var SOPCRC=379749577;
-var SOP_H=["_jmr_sop_indexOf","_jmr_sop_includes","_jmr_sop_lastIndexOf","_jmr_sop_slice","_jmr_sop_substr","_jmr_sop_substring","_jmr_sop_trim","_jmr_sop_replace","_jmr_sop_join","_jmr_sop_charAt","_jmr_sop_charCodeAt","_jmr_sop_startsWith","_jmr_sop_endsWith","_jmr_sop_toUpperCase","_jmr_sop_toLowerCase","_jmr_sop_split","_jmr_sop_localeCompare","_jmr_sop_parseInt","_jmr_sop_parseFloat","_jmr_sop_Number","_jmr_sop_trunc","_jmr_sop_sign","_jmr_sop_isInteger"];
+var SOP=0;var SOPLEN=10462;var SOPCRC=2536932921;
+var SOP_H=["_jmr_sop_indexOf","_jmr_sop_includes","_jmr_sop_lastIndexOf","_jmr_sop_slice","_jmr_sop_substr","_jmr_sop_substring","_jmr_sop_trim","_jmr_sop_replace","_jmr_sop_join","_jmr_sop_charAt","_jmr_sop_charCodeAt","_jmr_sop_startsWith","_jmr_sop_endsWith","_jmr_sop_toUpperCase","_jmr_sop_toLowerCase","_jmr_sop_split","_jmr_sop_localeCompare","_jmr_sop_parseInt","_jmr_sop_parseFloat","_jmr_sop_Number","_jmr_sop_trunc","_jmr_sop_sign","_jmr_sop_imul","_jmr_sop_clz32","_jmr_sop_isInteger","_jmr_sop_isFinite","_jmr_sop_isNaN","_jmr_sop_isSafeInteger"];
 var SOP_A=[2,2,2,2,2,2,0,2,1,1,1,2,2,0,0,2,1];
 function rtLen(b){var n=b&1?(b&2?20308:18459):(b&2?10927:0);if(b&4)n=n+13018;if(b&8)n=n+SOPLEN;return n;}
 function rtBits(n){for(var b=0;b<16;b++)if((b&6)!==4&&rtLen(b)===n)return b;return -1;}
 function sopFind(i,a,z){if(tKind(i)!==K_ID)return -1;var n=tLen(i),o=tOff(i),k,j,t;for(k=a;k<z;k++){t=SOP_H[k];if(t.length-9!==n)continue;j=0;while(j<n&&_sb(o+j)===strByte(t,j+9))j++;if(j===n)return k;}return -1;}
-function sopDot(i){if(!isOp(i+1,33)||!isOp(i+3,26))return -1;if(jsonTokenEq(i,"Math"))return sopFind(i+2,20,22);if(jsonTokenEq(i,"Number"))return sopFind(i+2,22,23);return -1;}
+function sopDot(i){if(!isOp(i+1,33)||!isOp(i+3,26))return -1;if(jsonTokenEq(i,"Math"))return sopFind(i+2,20,24);if(jsonTokenEq(i,"Number"))return sopFind(i+2,24,28);return -1;}
 var spanN = 0;
 var vLen = 0;
 var cSpan = -1;
@@ -987,6 +987,7 @@ function emitUpdate(kind,name,dec,pre,hold){
  emit(O_LOADC,crecVal(1),0);emit(dec?O_SUB:O_ADD,0,0);emit(kind===2?O_SETP:O_ASET,kind===2?name:0,0);if(!pre)emit(O_POP,0,0);
 }
 function unary(){
+ if(isOp(ti,40)){ti++;unary();emit(O_LOADC,crecVal(-1),0);emit(160,0,0);lvKind=0;return;}
  if(isOp(ti,25)){ti++;unary();emit(O_NOT,0,0);lvKind=0;return;}
  if(isOp(ti,18)){ti++;unary();emit(O_NEG,0,0);lvKind=0;return;}
  if(isOp(ti,17)){ti++;unary();lvKind=0;return;}
@@ -998,15 +999,17 @@ function unary(){
  else if(lvKind===3 && !isAssignAhead()){emit(O_AGET,0,0);lvKind=0;}
 }
 function opPrec(s) {
-  if (s === 19 || s === 20 || s === 21) { return 9; }
-  if (s === 17 || s === 18) { return 8; }
-  if (s === 22 || s === 23 || s === 4 || s === 5) { return 7; }
-  if (s === 0 || s === 1 || s === 2 || s === 3) { return 6; }
-  if (s === 37) { return 5; }
+  if (s === 19 || s === 20 || s === 21) { return 11; }
+  if (s === 17 || s === 18) { return 10; }
+  if (s === 22 || s === 23 || s === 4 || s === 5) { return 8; }
+  if (s === 0 || s === 1 || s === 2 || s === 3) { return 7; }
+  if (s === 37) { return 6; }
   if (s === 36) { return 4; }
   if (s === 6) { return 3; }
   if (s === 7) { return 2; }
   if (s === 38) { return 1; }
+  if(s>=41&&s<=43)return 9;
+  if(s===39)return 5;
   return 0;
 }
 function exprP(minP) {
@@ -1044,7 +1047,9 @@ function exprP(minP) {
       patchA0(k, nOps);
     } else {
       exprP(p + 1);
-      if (s === 19) { emit(O_MUL, 0, 0); }
+      if (s===39) { emit(160,0,0); }
+      else if (s>=41&&s<=43) { emit(120+s,0,0); }
+      else if (s === 19) { emit(O_MUL, 0, 0); }
       else if (s === 20) { emit(O_DIV, 0, 0); }
       else if (s === 21) { emit(O_MOD, 0, 0); }
       else if (s === 17) { emit(O_ADD, 0, tOff(ti)<1048576?1:0); }

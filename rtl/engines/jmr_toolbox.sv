@@ -22,9 +22,13 @@ module jmr_toolbox (
  import jmr_js_vm_pkg::*;
  typedef enum logic [5:0] {IDLE,DISPATCH,READ_BLOCK,READ_SAVE,WRITE_BLOCK,
  FILL,CHUNK,DESC,VALIDATE,CHECK_GEOMETRY,GEOMETRY,PIXEL,PIXEL_SAVE,COORD,DRAW,
- NEXT_PIXEL,STORE_PIXEL,RESOURCE_READ,RESOURCE_WRITE,COPY_VALIDATE,COPY_CHECK,COPY_SETUP,COPY_RECT,COPY_SPAN,COPY_MUL,COPY_BASE,COPY_LOAD,WAIT_MEM,GAP,DONE,COPY_RUN,PRECHECK,TYPED_READ,TYPED_SAVE,TYPED_WRITE} state_t;
+ NEXT_PIXEL,STORE_PIXEL,RESOURCE_READ,RESOURCE_WRITE,COPY_VALIDATE,COPY_CHECK,COPY_SETUP,COPY_RECT,COPY_SPAN,COPY_MUL,COPY_BASE,COPY_LOAD,WAIT_MEM,GAP,DONE,COPY_RUN,PRECHECK,TYPED_READ,TYPED_SAVE,TYPED_WRITE,HEAP_FILL,HEAP_PATCH} state_t;
  state_t state,after_mem;
- logic [3:0] cmd;
+ logic [4:0] cmd;
+ logic heap_span_ok;
+ logic [23:0] heap_cursor;
+ logic [24:0] heap_remaining;
+ logic [15:0] heap_old_word;
  logic [31:0] src,dst,left,total,desc_ptr;
  logic last_column,last_row;
  // Shared only by validated arena byte operations 1, 2, 5 and 8-11.
@@ -209,16 +213,16 @@ module jmr_toolbox (
  // Independent configuration register: application boundary reset dominates.
  always_ff @(posedge clk)begin
   if(!rst_n || clip_reset)begin
-   clip_enabled<=0;clip_x0<=0;clip_y0<=0;clip_x1<=640;clip_y1<=480;
+   clip_enabled<=0;clip_x0<=0;clip_y0<=0;clip_x1<=800;clip_y1<=600;
   end else if(state==DISPATCH && req && cmd==12)begin
    if(total==1 && src==0 && dst==0)begin
-    clip_enabled<=0;clip_x0<=0;clip_y0<=0;clip_x1<=640;clip_y1<=480;
+    clip_enabled<=0;clip_x0<=0;clip_y0<=0;clip_x1<=800;clip_y1<=600;
    end else if(total==0)begin
     clip_enabled<=1;
-    clip_x0<=clip_bound($signed({{2{src[15]}},src[15:0]}),640);
-    clip_y0<=clip_bound($signed({{2{src[31]}},src[31:16]}),480);
-    clip_x1<=clip_bound($signed({{2{src[15]}},src[15:0]})+$signed({2'b0,dst[15:0]}),640);
-    clip_y1<=clip_bound($signed({{2{src[31]}},src[31:16]})+$signed({2'b0,dst[31:16]}),480);
+    clip_x0<=clip_bound($signed({{2{src[15]}},src[15:0]}),800);
+    clip_y0<=clip_bound($signed({{2{src[31]}},src[31:16]}),600);
+    clip_x1<=clip_bound($signed({{2{src[15]}},src[15:0]})+$signed({2'b0,dst[15:0]}),800);
+    clip_y1<=clip_bound($signed({{2{src[31]}},src[31:16]})+$signed({2'b0,dst[31:16]}),600);
    end
   end
  end
@@ -234,7 +238,7 @@ module jmr_toolbox (
    IDLE:busy_q<=req;
    GAP:busy_q<=after_mem!=IDLE;
    DONE:busy_q<=req;
-   default:busy_q<=(state<=TYPED_WRITE);
+   default:busy_q<=(state<=HEAP_PATCH);
   endcase
  end
  always_ff @(posedge clk)begin
@@ -244,7 +248,7 @@ module jmr_toolbox (
    // Finish an accepted bus transfer before aborting a stopped application.
    if(!req && !sram_req && !fb_req && state!=IDLE)state<=IDLE;
    else case(state)
-    IDLE:if(req)begin resource_span_limit<=15'(32'd24320-a);copy_src_limit<=19'(32'(CSTG_WORDS)-a);copy_dst_limit<=19'(32'(CSTG_WORDS)-b);cmd<=(op<=32'd12) ? op[3:0] : 4'd15;src<=a;dst<=b;left<=c;total<=c;fill_value<=b[7:0];desc_ptr<=a;state<=PRECHECK;end
+    IDLE:if(req)begin resource_span_limit<=15'(32'd24320-a);copy_src_limit<=19'(32'(CSTG_WORDS)-a);copy_dst_limit<=19'(32'(CSTG_WORDS)-b);cmd<=(op<=32'd15) ? op[4:0] : 5'd31;src<=a;dst<=b;left<=c;total<=c;fill_value<=b[7:0];desc_ptr<=a;state<=PRECHECK;end
     // Span checks in their own beat; DISPATCH decodes registered flags only.
     PRECHECK:begin
      chk_src<=src<=CSTG_WORDS && left<=CSTG_WORDS && left<=copy_src_limit;
@@ -253,6 +257,8 @@ module jmr_toolbox (
      chk_res<=sys_valid && src<=32'd24320 && left<=32'd24320 && left<=32'(resource_span_limit);
      chk_src64<=src<=CSTG_WORDS && 64<=copy_src_limit;
      chk_dst64<=dst<=CSTG_WORDS && 64<=copy_dst_limit;
+     heap_span_ok<=src[31:24]==0 && dst[31:16]==0 &&
+                   total<=32'h01000000-{8'd0,src[23:0]};
      chk_typed<=src<=CSTG_WORDS && (cmd==10?19'd8:cmd==11?19'd2:19'd4)<=copy_src_limit;
      state<=DISPATCH;
     end
@@ -261,7 +267,7 @@ module jmr_toolbox (
      desc_dst_word<=cstg_word(21'(dst));
      result<=32'hffffffff;
      case(cmd)
-      0:begin result<=32'h00010fff;state<=DONE;end // v1 descriptors + operations 1 through 12
+      0:begin result<=32'h00017fff;state<=DONE;end // descriptor v1, operations 1 through 15
       1:if(chk_src && chk_dst)begin
        backwards<=chk_back;
        if(left==0)begin result<=0;state<=DONE;end else state<=CHUNK;
@@ -279,6 +285,25 @@ module jmr_toolbox (
        if(total==0 || (total==1 && src==0 && dst==0))result<=1;
        state<=DONE;
       end
+      // The upper 16M physical words belong exclusively to the JS heap.
+      // Bounds are evaluated before issuing the first external transfer.
+      13,14:begin
+       if(src[31:24]!=0 || dst[31:16]!=0 ||
+          (cmd==13 && (dst!=0 || total!=0)) ||
+          (cmd==14 && (total<1 || total>3)))state<=DONE;
+       else begin
+        sram_addr<={1'b1,src[23:0]};sram_req<=1;
+        sram_we<=cmd==14 && total==3;sram_wdata<=dst[15:0];result<=1;
+        after_mem<=cmd==14 && total!=3?HEAP_PATCH:DONE;state<=WAIT_MEM;
+       end
+      end
+      15:begin
+       if(!heap_span_ok)state<=DONE;
+       else begin
+        result<=total;heap_cursor<=src[23:0];heap_remaining<=total[24:0];
+        state<=total==0?DONE:HEAP_FILL;
+       end
+      end
       // Typed staging services: validate the entire span before any transfer.
       8:if(dst==0 && total==0 && chk_typed)begin
        index<=0;result<=0;arena_src_cursor<=src[18:0];state<=TYPED_READ;
@@ -288,6 +313,16 @@ module jmr_toolbox (
       end else state<=DONE;
       default:state<=DONE;
      endcase
+    end
+    HEAP_PATCH:begin
+     sram_addr<={1'b1,src[23:0]};sram_req<=1;sram_we<=1;
+     sram_wdata<={total[1]?dst[15:8]:heap_old_word[15:8],total[0]?dst[7:0]:heap_old_word[7:0]};
+     after_mem<=DONE;state<=WAIT_MEM;
+    end
+    HEAP_FILL:begin
+     sram_addr<={1'b1,heap_cursor};sram_req<=1;sram_we<=1;sram_wdata<=dst[15:0];
+     heap_remaining<=heap_remaining-1'b1;heap_cursor<=heap_cursor+1'b1;
+     after_mem<=heap_remaining==1?DONE:HEAP_FILL;state<=WAIT_MEM;
     end
     TYPED_READ:mem(0,32'(arena_src_cursor),0,TYPED_SAVE);
     TYPED_SAVE:begin
@@ -354,10 +389,10 @@ module jmr_toolbox (
      // Intersect invariant descriptor bounds with the physical screen once.
      // A valid destination must have zero bits above bit9; the pixel beat
      // then needs only unsigned10 comparisons, not signed32 carry chains.
-     draw_clip_x0<=clip_bound($signed({{2{desc[27][7]}},d16(26)}),640);
-     draw_clip_y0<=clip_bound($signed({{2{desc[29][7]}},d16(28)}),480);
-     draw_clip_x1<=clip_bound($signed({{2{desc[27][7]}},d16(26)})+$signed({2'b0,d16(30)}),640);
-     draw_clip_y1<=clip_bound($signed({{2{desc[29][7]}},d16(28)})+$signed({2'b0,d16(32)}),480);
+     draw_clip_x0<=clip_bound($signed({{2{desc[27][7]}},d16(26)}),800);
+     draw_clip_y0<=clip_bound($signed({{2{desc[29][7]}},d16(28)}),600);
+     draw_clip_x1<=clip_bound($signed({{2{desc[27][7]}},d16(26)})+$signed({2'b0,d16(30)}),800);
+     draw_clip_y1<=clip_bound($signed({{2{desc[29][7]}},d16(28)})+$signed({2'b0,d16(32)}),600);
      packed_mono<=desc[1]==1;packed_nibble<=desc[1]==4;
      // Pre-stage base + first packed column; invalid descriptors never use it.
      pixel_addr<=$clog2(CSTG_WORDS)'({desc[7],desc[6],desc[5],desc[4]}+
@@ -424,7 +459,7 @@ module jmr_toolbox (
      if(draw_x[31:10]==0&&draw_y[31:10]==0&&
        draw_x[9:0]>=draw_clip_x0&&draw_y[9:0]>=draw_clip_y0&&
        draw_x[9:0]<draw_clip_x1&&draw_y[9:0]<draw_clip_y1)begin
-      fb_we<=1;fb_x<=10'(draw_x);fb_y<=10'(draw_y);fb_addr<=19'(draw_y*640+draw_x);fb_data<=pixel_q;
+      fb_we<=1;fb_x<=10'(draw_x);fb_y<=10'(draw_y);fb_addr<=19'(draw_y*800+draw_x);fb_data<=pixel_q;
       fb_clip_in<=10'(draw_x)>=clip_x0 && 10'(draw_x)<clip_x1 && 10'(draw_y)>=clip_y0 && 10'(draw_y)<clip_y1;
      end
      if(zx+1==scale)begin zx<=0;if(zy+1==scale)state<=NEXT_PIXEL;else zy<=zy+1'b1;end
@@ -479,8 +514,8 @@ module jmr_toolbox (
       (desc[2]==0||desc[2]==2) && (desc[66]==0||desc[66]==2) && desc[3]==1 && desc[67]==1 &&
       sw!=0 && sh!=0 && copy_sw!=0 && copy_sh!=0 && stride>=sw && copy_stride>=copy_sw &&
       32'(sx)+32'(w)<=32'(sw) && 32'(sy)+32'(h)<=32'(sh) && w==copy_w && h==copy_h &&
-      (copy_source_screen?(base==0 && stride==640 && sw==640 && sh==480):(base<=CSTG_WORDS && extent<=CSTG_WORDS && extent<=copy_src_limit)) &&
-      (copy_screen?(copy_base==0 && copy_stride==640 && copy_sw==640 && copy_sh==480):(copy_base<=CSTG_WORDS && copy_extent<=CSTG_WORDS && copy_extent<=copy_dst_limit)) &&
+      (copy_source_screen?(base==0 && stride==800 && sw==800 && sh==600):(base<=CSTG_WORDS && extent<=CSTG_WORDS && extent<=copy_src_limit)) &&
+      (copy_screen?(copy_base==0 && copy_stride==800 && copy_sw==800 && copy_sh==600):(copy_base<=CSTG_WORDS && copy_extent<=CSTG_WORDS && copy_extent<=copy_dst_limit)) &&
       (copy_screen!=copy_source_screen || copy_screen ||
        base+extent<=copy_base || copy_base+copy_extent<=base || stride==copy_stride);
      copy_dst_start<=$signed({1'b0,copy_base})+copy_dst_product+$signed(copy_dx);
@@ -656,6 +691,8 @@ module jmr_toolbox (
      if(left==1)begin result<=total;after_mem<=DONE;end
     end
     WAIT_MEM:if(sram_ack)begin
+     if(cmd==13)result<={16'd0,sram_rdata};
+     if(cmd==14 && !sram_we)heap_old_word<=sram_rdata;
      byte_q<=read_high?sram_rdata[15:8]:sram_rdata[7:0];
      if(cmd==5 && !sram_we && after_mem==RESOURCE_WRITE)begin
       cached_valid<=1;cached_addr<={18'd0,resource_cursor[14:1]};

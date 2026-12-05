@@ -19,7 +19,7 @@
  input logic [7:0] text_byte,
  input logic sample_valid,system_active,keyboard_open,guest_drag,cancel_menu,
  input logic [9:0] x,
- input logic [8:0] y,
+ input logic [9:0] y,
  input logic [2:0] buttons,
  input logic [3:0] click_row,
  output logic consume_pointer,

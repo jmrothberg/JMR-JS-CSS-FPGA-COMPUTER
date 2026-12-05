@@ -2,7 +2,7 @@
 module tb_mouse_packet_merge;
  logic clk=0,rst_n=0;
  logic [24:0] a=0,b=0,packet;
- logic valid,ready=1;logic [9:0] x;logic [8:0] y;logic [2:0] buttons;
+ logic valid,ready=1;logic [9:0] x;logic [9:0] y;logic [2:0] buttons;
  logic [31:0] dropped;integer n=0;integer last_x=320,last_y=240,last_buttons=0;
  always #5 clk=~clk;
  jmr_mouse_packet_merge dut(.clk,.rst_n,.packet_a(a),.packet_b(b),.packet);
@@ -29,6 +29,14 @@ module tb_mouse_packet_merge;
   if(n!=6 || last_x!=323 || last_y!=238)$fatal(1,"signed movement or queued reports lost");
   // Idle backup must never manufacture reports or reset the pointer.
   repeat(1000)@(negedge clk);if(n!=6)$fatal(1,"phantom idle report");
+  repeat(6) begin
+    a={~a[24],8'h81,8'h7f,8'h28};
+    drain();
+  end
+  if(last_x!=799 || last_y!=599)$fatal(1,"800x600 corner unreachable");
+  repeat(1000)@(negedge clk);
+  if(n!=12 || last_x!=799 || last_y!=599)$fatal(1,"pointer moved while idle");
+  $display("PASS 800x600 pointer clamp and stable corner");
   $display("PASS dual mouse: simultaneous packets, shared position, buttons, backpressure, idle");$finish;
  end
 endmodule

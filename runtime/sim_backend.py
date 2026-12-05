@@ -152,7 +152,7 @@ class SimBackend(FinderServices, RuntimeBackend):
         env["JMR_STANDALONE"] = env.get("JMR_STANDALONE", "1")
         # Always the project card.img (sim_main prefers ../card.img from
         # sim/ cwd — a stale root image used to hide a missing HTML compile path → ?NH)
-        env.setdefault("JMR_CARD_IMG", str(ROOT / "card.img"))
+        env.setdefault("JMR_CARD_IMG", str(ROOT / "build" / "development.img"))
         # Keep stderr separate — RTL prints "SD image …" on cerr; merging
         # into stdout used to steal the READY handshake (fake/broken SIM start).
         self._proc = subprocess.Popen(

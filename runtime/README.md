@@ -1,14 +1,5 @@
-# runtime/
+# KU5P GUI runtimes
 
-The GUI's three back ends. Each gives the GUI the same interface to a machine.
+The KU5P GUI offers the Python machine model and the Verilator RTL simulator. Both use `build/development.img`. F9 switches between them. F10 opens the processor and display monitor.
 
-| File | Machine |
-|---|---|
-| `backend.py` | Shared interface and the Python model back end. |
-| `sim_backend.py` | The Verilator simulator in `sim/`. |
-| `board_backend.py` | The FPGA board over the USB PROG cable. |
-| `finder_tether.py` | The Finder service protocol the simulator and board back ends share. |
-| `asic_sim_backend.py` | Empty slot for a future ASIC simulator. |
-| `flight_log.py` | Writes a session log to `traces/`. |
-| `vm_state_names.py` | VM state numbers to names. |
-| `active_gui.json` | Which source, card and simulator the GUI uses. |
+`backend.py` connects the GUI to Python. `sim_backend.py` starts the KU5P simulator and verifies its source receipt. The GUI registers only these two backends.

@@ -104,7 +104,7 @@ def tap(code):
 
 def picture():
     reply = rpc("FB?")
-    if not reply.startswith("FB 640 480 "):
+    if not reply.startswith("FB 800 600 "):
         return None
     return base64.b64decode(reply.split(" ", 3)[3])
 
@@ -112,10 +112,10 @@ def picture():
 def alert(pixels):
     """(frame drawn, black pixels in the icon square)."""
     x, y, w, h = BOX
-    row = lambda yy: pixels[yy * 640 + x:yy * 640 + x + w]
+    row = lambda yy: pixels[yy * 800 + x:yy * 800 + x + w]
     framed = (all(p == BLACK for p in row(y)) and all(p == BLACK for p in row(y + h - 1))
               and sum(p == WHITE for p in row(y + 90)) > w * 3 // 4)
-    icon = sum(pixels[(ICON[1] + j) * 640 + ICON[0] + i] == BLACK for j in range(32) for i in range(32))
+    icon = sum(pixels[(ICON[1] + j) * 800 + ICON[0] + i] == BLACK for j in range(32) for i in range(32))
     return framed, icon
 
 

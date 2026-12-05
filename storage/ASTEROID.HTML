@@ -6,13 +6,13 @@
 <body style="margin:0;background:#000">
 <!-- Self-contained vector Asteroids: Chrome authoring or LOAD "ASTEROID.HTML" then RUN. -->
 <!-- Native 640x480 glass. Stroke polylines only — no bitmaps, no Audio. -->
-<canvas id="gameCanvas" width="640" height="480"></canvas>
+<canvas id="gameCanvas" width="800" height="600"></canvas>
 <script>
 var canvas = document.querySelector("canvas");
 var c = canvas.getContext("2d");
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(c,0,8);
-tbSessionProperty(c,1,1);
+tbSessionProperty(c,1,2);
 tbSessionProperty(c,2,"Asteroids|Shoot the rocks before they hit your ship.|Left and Right turn, Up thrusts,|Space fires.");
 
 var W = 640;

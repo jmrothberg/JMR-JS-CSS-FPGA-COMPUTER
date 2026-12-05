@@ -6,7 +6,7 @@
 <body style="margin:0;background:#000">
 <!-- Self-contained full Invaders: drag into Chrome or LOAD "INVADERS.HTML" then RUN. -->
 <!-- Native 640x480 glass. Bytecode twin: INVADERS.JS. Upstream: games_spinv/. -->
-<canvas id="gameCanvas" width="640" height="480"></canvas>
+<canvas id="gameCanvas" width="800" height="600"></canvas>
 <!-- NEW: hide chrome so layout cannot resize/clear the canvas bitmap -->
 <button id="start" hidden>START GAME</button>
 <span id="scoreEl" hidden>0</span>
@@ -56,7 +56,7 @@ const canvas = document.querySelector("canvas");
 const c = canvas.getContext("2d");
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(c,0,8);
-tbSessionProperty(c,1,1);
+tbSessionProperty(c,1,2);
 tbSessionProperty(c,2,"Space Invaders|Shoot the invaders before they land.|Left and Right move, Space fires.");
 
 c.imageSmoothingEnabled = false;
@@ -559,22 +559,13 @@ class Bunker {
     /* FAST: bunkers do not move — do not markErase them (that forced a
        56×40 black + 118 fillRect rebuild every rAF). Redraw only when
        dirty or the formation is overlapping this band. */
-    // Map shared cell edges, not each cell height separately: the
-    // menu viewport must not leave rounding gaps between green bricks.
-    c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = "black";
-    c.fillRect(this.ox, Math.floor(24 + this.oy * 0.95), this.ow,
-      Math.floor(24 + (this.oy + this.oh) * 0.95) - Math.floor(24 + this.oy * 0.95));
+    c.fillRect(this.ox, this.oy, this.ow, this.oh);
     c.fillStyle = "#2ecc40";
     for (let i = 0; i < this.cells.length; i++) {
       const cell = this.cells[i];
-      if (cell.alive) {
-        const top = Math.floor(24 + cell.y * 0.95);
-        c.fillRect(cell.x, top, this.cell,
-          Math.floor(24 + (cell.y + this.cell) * 0.95) - top);
-      }
+      if (cell.alive) c.fillRect(cell.x, cell.y, this.cell, this.cell);
     }
-    c.setTransform(1, 0, 0, 0.95, 0, 24);
   }
 
   // absorb a point hit; carve a small crater

@@ -7,7 +7,7 @@ module jmr_pointer_accumulator (
  output logic sample_valid,
  input logic sample_ready,
  output logic [9:0] sample_x,
- output logic [8:0] sample_y,
+ output logic [9:0] sample_y,
  output logic [2:0] sample_buttons,
  output logic [31:0] dropped_reports
 );
@@ -16,7 +16,7 @@ module jmr_pointer_accumulator (
  logic [4:0] count;
  logic toggle_q,release_pending;
  logic [9:0] x;
- logic [8:0] y;
+ logic [9:0] y;
  logic [23:0] head;
  logic signed [11:0] nx,ny,dx,dy;
  wire incoming=packet[24]!=toggle_q;
@@ -28,10 +28,10 @@ module jmr_pointer_accumulator (
   dy=$signed({{4{head[5]}},head[23:16]});
   if(head[7:6]!=0)begin dx=0;dy=0;end
   nx=$signed({2'd0,x})+dx;
-  ny=$signed({3'd0,y})-dy;
+  ny=$signed({2'd0,y})-dy;
   sample_valid=release_pending || count!=0;
-  sample_x=release_pending?x:nx<0?10'd0:nx>639?10'd639:10'(nx);
-  sample_y=release_pending?y:ny<0?9'd0:ny>479?9'd479:9'(ny);
+  sample_x=release_pending?x:nx<0?10'd0:nx>799?10'd799:10'(nx);
+  sample_y=release_pending?y:ny<0?10'd0:ny>599?10'd599:10'(ny);
   sample_buttons=release_pending?3'd0:head[2:0];
  end
  always_ff @(posedge clk) if(put)reports[wp]<=packet[23:0];

@@ -3,13 +3,13 @@
 
   python3 tools/make_finder_about_art.py
 
-Source: resources/system/art/enterprise_source.webp (1050x525, black ship on
+Source: resources/system/enterprise_source.webp (1050x525, black ship on
 white, "NCC-1701 / USS ENTERPRISE" lettering below it). Only the ship is used:
 rows 0..SHIP_BOTTOM (the lettering starts at y=323), cropped to its ink box,
 scaled to SHIP_W wide, thresholded to 1-bit.
 
 Writes:
-  resources/system/art/enterprise_about.png  the 1-bit picture (black/white)
+  resources/system/enterprise_about.png  the 1-bit picture (black/white)
   storage/FINDER-0.png  sheet 0: the Chicago font at y 0..63 (unchanged) and
                         the ship at (0,64) as a stencil: white around it,
                         transparent where the ship is. The old blue copy of
@@ -45,7 +45,7 @@ from functional_model.jsb_format import build_artx, read_artx  # noqa: E402
 from tools.compile_js import _quantize_sprites  # noqa: E402
 from tools.make_artx import _images_from_jmr_spr, read_jmr_spr  # noqa: E402
 
-ART = ROOT / "resources" / "system" / "art"
+ART = ROOT / "resources" / "system"
 STORAGE = ROOT / "storage"
 SHIP_BOTTOM = 315  # ship ink ends at y=306; the lettering starts at y=323
 SHIP_W, SHIP_H = 240, 62  # FINDER.HTML drawAbout() uses these numbers

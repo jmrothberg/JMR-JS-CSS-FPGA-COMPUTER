@@ -66,4 +66,28 @@ n=x.length;while(n>0&&_jmr_sop_space(strByte(x,n-1)))n--;i=_jmr_sop_skip(x,0);if
 if(strByte(x,i)===48&&(b===120||b===98||b===111)){o=[0];v=_jmr_sop_radix(x,i+2,n,b===120?16:(b===98?2:8),o);return o[0]===n?v:NaN;}o=[0];v=_jmr_sop_num(x,i,o);return o[0]===n?v:NaN;}
 function _jmr_sop_trunc(x){if(typeof x!=="number")x=_jmr_sop_Number(x);return x<0?-Math.floor(-x):Math.floor(x);}
 function _jmr_sop_sign(x){if(typeof x!=="number")x=_jmr_sop_Number(x);return x>0?1:(x<0?-1:x);}
-function _jmr_sop_isInteger(x){return typeof x==="number"&&isFinite(x)&&Math.floor(x)===x;}
+function _jmr_sop_isInteger(x){return typeof x==="number"&&isFinite(x)&&x%1===0;}
+function _jmr_sop_isNaN(x){return typeof x==="number"&&x!==x;}
+function _jmr_sop_isFinite(x){return typeof x==="number"&&isFinite(x);}
+function _jmr_sop_isSafeInteger(x){return _jmr_sop_isInteger(x)&&x>=-9007199254740991&&x<=9007199254740991;}
+
+// Keep each product exactly representable as a JavaScript Number before
+// taking the low 32 bits. Full 32-bit operands can exceed binary64 precision.
+function _jmr_sop_imul(a, b) {
+    a = _jmr_sop_Number(a) >>> 0;
+    b = _jmr_sop_Number(b) >>> 0;
+    var al = a & 65535, bl = b & 65535;
+    var cross = (a >>> 16) * bl + (b >>> 16) * al;
+    return (al * bl + (cross << 16)) | 0;
+}
+
+function _jmr_sop_clz32(x) {
+    x = _jmr_sop_Number(x) >>> 0;
+    if (x === 0) return 32;
+    var count = 0;
+    if ((x >>> 16) === 0) { count += 16; x = x << 16; }
+    if ((x >>> 24) === 0) { count += 8; x = x << 8; }
+    if ((x >>> 28) === 0) { count += 4; x = x << 4; }
+    if ((x >>> 30) === 0) { count += 2; x = x << 2; }
+    return count + (1 ^ (x >>> 31));
+}

@@ -28,6 +28,8 @@ module jmr_psg (
     input  wire         enable,      // codec configured (cfg_done, synced)
     input  wire         mute,        // ready_lit: console prompt = silence
     // poke interface (core-clock registers, held stable; see CDC note)
+    input wire signed [10:0] pcm_mix,
+    input wire pcm_toggle,
     input  wire         snd_tgl,
     output logic        snd_ack,
     input  wire  [1:0]  snd_ch,
@@ -125,13 +127,22 @@ module jmr_psg (
         end
     end
 
+    (* ASYNC_REG="TRUE" *) logic [2:0] pcm_sync;
+    logic signed [10:0] pcm_sample;
+    always_ff @(posedge mclk) begin
+        if(!rst_n) begin pcm_sync<=0;pcm_sample<=0;end
+        else begin
+            pcm_sync<={pcm_sync[1:0],pcm_toggle};
+            if(pcm_sync[2]!=pcm_sync[1]) pcm_sample<=pcm_mix;
+        end
+    end
     // ---- mix (registered once per sample) ----------------------------
     logic signed [23:0] sample;
     always_ff @(posedge mclk)
         if (!rst_n) sample <= '0;
         else if (sample_tick) begin
             logic signed [23:0] acc;
-            acc = '0;
+            acc = $signed({{4{pcm_sample[10]}},pcm_sample,9'b0});
             for (int v = 0; v < 4; v++)
                 if (vframes[v] != 8'd0 && vvol[v] != 4'd0) begin
                     logic hi;

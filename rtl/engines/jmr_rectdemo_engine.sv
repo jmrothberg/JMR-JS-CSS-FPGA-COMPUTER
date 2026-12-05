@@ -11,8 +11,8 @@ module jmr_rectdemo_engine (
     output logic [7:0]  fb_wdata,
     output logic        fb_swap
 );
-    localparam int W = 640;
-    localparam int H = 480;
+    localparam int W = 800;
+    localparam int H = 600;
     localparam int PIXELS = W * H;
 
     typedef enum logic [3:0] {

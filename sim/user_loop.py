@@ -8,7 +8,7 @@ Terminal window (role 7) appearing between programs.
 
     make -C sim sim_server_synth && python3 sim/user_loop.py     (about 20 minutes)
 
-Builds its own card image from storage/ in build/user_loop; card.img is not touched.
+Uses a private copy of the KU5P development disk in build/user_loop.
 """
 import base64
 import os
@@ -24,8 +24,7 @@ FINDER, EDITOR, TERMINAL, GAME, COMPILE = 9, 1, 7, 8, 3
 
 shutil.rmtree(WORK, ignore_errors=True)
 WORK.mkdir(parents=True)
-subprocess.run([sys.executable, str(ROOT / "tools/make_sd_image.py"), "create", str(WORK / "card.img")],
-               check=True, stdout=subprocess.DEVNULL)
+shutil.copyfile(ROOT / "build/development.img", str(WORK / "card.img"))
 os.environ["JMR_CARD_IMG"] = str(WORK / "card.img")
 os.environ.pop("JMR_SIM_HOST", None)
 sys.path.insert(0, str(ROOT))
@@ -74,7 +73,7 @@ def title_ink():
     """(left, right) of the black title text: rows 36-55, right of the close box."""
     reply = rpc("FB?")
     pixels = base64.b64decode(reply.split(" ", 3)[3])
-    xs = [x for y in range(36, 56) for x in range(30, 600) if pixels[y * 640 + x] == 0]
+    xs = [x for y in range(36, 56) for x in range(30, 600) if pixels[y * 800 + x] == 0]
     return (min(xs), max(xs)) if xs else (-1, -1)
 
 

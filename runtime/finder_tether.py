@@ -478,7 +478,7 @@ class FinderServices:
 
         self._check_ordinary_import(Path(p).name for p in paths)
         names = put_host_files_on_card([Path(p) for p in paths])
-        card = Path(os.environ.get("JMR_CARD_IMG") or (ROOT / "card.img"))
+        card = Path(os.environ.get("JMR_CARD_IMG") or (ROOT / "build/development.img"))
         vol = open_volume(card)
         jobs = []
         for name in names:
@@ -497,7 +497,7 @@ class FinderServices:
         from pathlib import Path
         ROOT = Path(__file__).resolve().parents[1]
 
-        card = Path(os.environ.get("JMR_CARD_IMG") or (ROOT / "card.img"))
+        card = Path(os.environ.get("JMR_CARD_IMG") or (ROOT / "build/development.img"))
         vol = open_volume(card)
         jobs = []
         for name in names:

@@ -34,7 +34,7 @@
 </script>
 </head>
 <body>
-<div id="wrap"><canvas id="c" width="640" height="480"></canvas></div>
+<div id="wrap"><canvas id="c" width="800" height="600"></canvas></div>
 <script data-host="chrome">
 // PNG list make_artx.py reads. Index N is jmr:spr:N.
 window.JMR_SPR = ["CENTIPED-0.png", "CENTIPED-1.png", "CENTIPED-2.png", "CENTIPED-3.png", "CENTIPED-4.png", "CENTIPED-5.png", "CENTIPED-6.png", "CENTIPED-7.png"];
@@ -71,7 +71,7 @@ var cvs=document.getElementById("c");
 var ctx=cvs.getContext("2d");
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(ctx,0,8);
-tbSessionProperty(ctx,1,1);
+tbSessionProperty(ctx,1,2);
 tbSessionProperty(ctx,2,"Centipede|Shoot the centipede before it reaches|the bottom. The mouse moves and fires.");
 
 ctx.imageSmoothingEnabled=false;
@@ -462,9 +462,9 @@ function drawHud(){
 var cbState={ready:0,rects:[],mush:[],track:0};
 function cbMark(x,y,w,h){
   if(!cbState.track)return;
-  var x0=Math.floor(x)-2,y0=Math.floor(24+y*0.95)-2;
-  var x1=Math.ceil(x+w)+2,y1=Math.ceil(24+(y+h)*0.95)+2;
-  if(x0<0)x0=0;if(y0<24)y0=24;if(x1>640)x1=640;if(y1>480)y1=480;
+  var x0=Math.floor(x)-2,y0=Math.floor(y)-2;
+  var x1=Math.ceil(x+w)+2,y1=Math.ceil(y+h)+2;
+  if(x0<0)x0=0;if(y0<0)y0=0;if(x1>640)x1=640;if(y1>480)y1=480;
   if(x1>x0&&y1>y0)cbState.rects.push([x0,y0,x1-x0,y1-y0]);
 }
 function cbBackgroundChanged(){
@@ -477,15 +477,48 @@ function cbRemember(){
   cbState.mush=[];var i=0,m;
   while(i<state.mushrooms.length){m=state.mushrooms[i];cbState.mush.push(m.x);cbState.mush.push(m.y);i=i+1;}
 }
+// BEGIN shared game_cache_client.js
+// Physical bounds of the static portion of a 640x480 logical game.
+// The pixel buffer starts at arena byte zero and ends before its descriptors.
+var gameCacheBounds=[0,0,0,0];
+function gameCacheInit(screen,saved,x,y,right,bottom){
+ var left=Math.floor(x*1.25),top=Math.floor(y*tbGameScaleY);
+ var end=Math.min(800,Math.ceil(right*1.25)),base=Math.min(578,Math.ceil(bottom*tbGameScaleY));
+ gameCacheBounds=[left,top,end,base];
+ tbScreen(screen);tbSurface(saved,0,end-left,base-top,end-left,8);
+}
+function gameCacheCopy(screen,saved,restore,x,y,w,h){
+ var bounds=gameCacheBounds;
+ var left=Math.max(bounds[0],Math.floor(x*1.25)),top=Math.max(bounds[1],Math.floor(y*tbGameScaleY));
+ var right=Math.min(bounds[2],Math.ceil((x+w)*1.25)),bottom=Math.min(bounds[3],Math.ceil((y+h)*tbGameScaleY));
+ w=right-left;h=bottom-top;
+ if(w<=0||h<=0)return 0;
+ tbRect(screen,left,22+top,w,h);tbRect(saved,left-bounds[0],top-bounds[1],w,h);
+ if(restore){tbPlace(screen,left,22+top,1);return tbCopyBits(saved,screen);}
+ tbPlace(saved,left-bounds[0],top-bounds[1],1);return tbCopyBits(screen,saved);
+}
+// END shared game_cache_client.js
 function cbPrepare(){
-  tbSurface(308000,0,640,480,640,8);stgWrite(308002,2);
-  tbSurface(308064,0,640,480,640,8);
-  tbRect(308000,0,24,640,456);tbRect(308064,0,24,640,456);tbPlace(308064,0,24,1);
-  if(toolbox(6,308000,308064,0)>=0){cbState.ready=1;cbRemember();}
+  gameCacheInit(308000,308064,0,40,640,358);
+  if(gameCacheCopy(308000,308064,0,0,0,640,480)>=0){cbState.ready=1;cbRemember();}
 }
 function cbRestore(){
-  var i=0,r;
-  while(i<cbState.rects.length){r=cbState.rects[i];tbRect(308064,r[0],r[1],r[2],r[3]);tbPlace(308000,r[0],r[1],1);tbRect(308000,r[0],r[1],r[2],r[3]);if(toolbox(6,308064,308000,0)<0){cbState.ready=0;return false;}i=i+1;}
+  var i,r,m,lower=false,top,bottom;
+  for(i=0;i<cbState.rects.length;i++){
+    r=cbState.rects[i];top=r[1];bottom=top+r[3];
+    ctx.fillStyle="#0a0d16";
+    if(top<40)ctx.fillRect(r[0],top,r[2],41-top);
+    if(bottom>=358){
+      top=Math.max(357,top);ctx.fillRect(r[0],top,r[2]+1,bottom-top+1);lower=true;
+    }
+    if(gameCacheCopy(308000,308064,1,r[0],r[1],r[2],r[3])<0)return false;
+  }
+  if(lower){
+    ctx.fillStyle="#0e1220";ctx.fillRect(0,366,W,1);
+    for(i=0;i<state.mushrooms.length;i++){
+      m=state.mushrooms[i];if(m.y+SEG>=357)blit(IMG.shroom,m.x,m.y,SEG,SEG);
+    }
+  }
   return true;
 }
 function draw(){

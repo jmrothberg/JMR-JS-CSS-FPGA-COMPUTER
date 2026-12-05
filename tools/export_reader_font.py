@@ -4,7 +4,7 @@ import json,base64,io
 from PIL import Image
 ROOT=Path(__file__).resolve().parents[1]
 def reader_font():
-    glyphs=json.loads((ROOT/'assets/desktop/chicago-12.json').read_text())['glyphs']
+    glyphs=json.loads((ROOT/'desktop/chicago-12.json').read_text())['glyphs']
     atlas=Image.new('RGBA',(512,128))
     advances=[]
     for code in range(128):
@@ -14,7 +14,7 @@ def reader_font():
                 for x,bit in enumerate(row):
                     if bit=='1':atlas.putpixel(((code%32)*16+x+glyph['offset'],colour*64+(code//32)*16+y),rgb)
     output=io.BytesIO();atlas.save(output,format='PNG')
-    (ROOT/'assets/desktop/chicago-reader.png').write_bytes(output.getvalue())
+    (ROOT/'desktop/chicago-reader.png').write_bytes(output.getvalue())
     return advances,'data:image/png;base64,'+base64.b64encode(output.getvalue()).decode()
 if __name__=='__main__':
     advances,uri=reader_font()

@@ -1,7 +1,7 @@
 // Original Macintosh arrow. Quit lives in the Enterprise menu.
 module jmr_mouse_overlay (
  input logic [9:0] x,y,mouse_x,
- input logic [8:0] mouse_y,
+ input logic [9:0] mouse_y,
  input logic show_pointer,ibeam,watch,
  output logic opaque,
  output logic [23:0] rgb
@@ -10,7 +10,7 @@ module jmr_mouse_overlay (
  logic [15:0] mask,bits;
  always_comb begin
   cx=$signed({2'b0,x})-$signed({2'b0,mouse_x})+(ibeam && !watch?12'd7:12'd1);
-  cy=$signed({2'b0,y})-$signed({3'b0,mouse_y})+(ibeam && !watch?12'd7:12'd1);
+  cy=$signed({2'b0,y})-$signed({2'b0,mouse_y})+(ibeam && !watch?12'd7:12'd1);
   opaque=0;rgb=0;mask=0;bits=0;
   case(cy)
    0:begin mask=16'hc000;bits=16'h0000;end

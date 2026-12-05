@@ -7,7 +7,7 @@
 <!-- Self-contained: drag into Chrome or LOAD "PACMAN.HTML" then RUN. No other files. -->
 <!-- Upstream source tree kept in games_pacman/. Chrome: open this file. -->
 <!-- NEW: native 640x480 glass; maze tiles size 14 keep square cells -->
-<canvas id="canvas" width="640" height="480"></canvas>
+<canvas id="canvas" width="800" height="600"></canvas>
 <script>
 /* Chrome SFX: playSfx(packed). Packed = freq,vol,frames,slide,ch repeating.
    ch 0-2 square, 3 noise. Missing r is silent. Chrome: _chromePlay. Card: sound() nid 42. */
@@ -37,18 +37,38 @@ var PIX=0,SCREEN=308000,SAVED=308064;
 
 
 
-function tbCopy(src,dst){return toolbox(6,src,dst,0);}
-function prepareMaps(){tbSurface(SCREEN,0,640,480,640,8);stgWrite(SCREEN+2,2);tbSurface(SAVED,PIX,640,480,640,8);}
-function savePlayfield(){tbRect(SCREEN,0,0,640,480);tbPlace(SAVED,0,0,1);tbRect(SAVED,0,0,640,480);return tbCopy(SCREEN,SAVED);}
+// BEGIN shared game_cache_client.js
+// Physical bounds of the static portion of a 640x480 logical game.
+// The pixel buffer starts at arena byte zero and ends before its descriptors.
+var gameCacheBounds=[0,0,0,0];
+function gameCacheInit(screen,saved,x,y,right,bottom){
+ var left=Math.floor(x*1.25),top=Math.floor(y*tbGameScaleY);
+ var end=Math.min(800,Math.ceil(right*1.25)),base=Math.min(578,Math.ceil(bottom*tbGameScaleY));
+ gameCacheBounds=[left,top,end,base];
+ tbScreen(screen);tbSurface(saved,0,end-left,base-top,end-left,8);
+}
+function gameCacheCopy(screen,saved,restore,x,y,w,h){
+ var bounds=gameCacheBounds;
+ var left=Math.max(bounds[0],Math.floor(x*1.25)),top=Math.max(bounds[1],Math.floor(y*tbGameScaleY));
+ var right=Math.min(bounds[2],Math.ceil((x+w)*1.25)),bottom=Math.min(bounds[3],Math.ceil((y+h)*tbGameScaleY));
+ w=right-left;h=bottom-top;
+ if(w<=0||h<=0)return 0;
+ tbRect(screen,left,22+top,w,h);tbRect(saved,left-bounds[0],top-bounds[1],w,h);
+ if(restore){tbPlace(screen,left,22+top,1);return tbCopyBits(saved,screen);}
+ tbPlace(saved,left-bounds[0],top-bounds[1],1);return tbCopyBits(screen,saved);
+}
+// END shared game_cache_client.js
+
+function prepareMaps(){gameCacheInit(SCREEN,SAVED,0,0,416,480);}
+function savePlayfield(){return gameCacheCopy(SCREEN,SAVED,0,0,0,640,480);}
 /* CopyBits rectangles use physical pixels; canvas drawing uses the menu viewport.
    Round both endpoints outward so scaled edges cannot leave a one-pixel seam. */
 function pacCopyRect(src,dst,x,y,w,h,pad){
-    var x0=Math.floor(x)-pad,y0=Math.floor(24+y*0.95)-pad;
-    var x1=Math.ceil(x+w)+pad,y1=Math.ceil(24+(y+h)*0.95)+pad;
-    if(x0<0)x0=0;if(y0<24)y0=24;if(x1>640)x1=640;if(y1>480)y1=480;
+    var x0=Math.floor(x)-pad,y0=Math.floor(y)-pad;
+    var x1=Math.ceil(x+w)+pad,y1=Math.ceil(y+h)+pad;
+    if(x0<0)x0=0;if(y0<0)y0=0;if(x1>640)x1=640;if(y1>480)y1=480;
     if(x1<=x0||y1<=y0)return 0;
-    tbRect(src,x0,y0,x1-x0,y1-y0);tbPlace(dst,x0,y0,1);
-    tbRect(dst,x0,y0,x1-x0,y1-y0);return tbCopy(src,dst);
+    return gameCacheCopy(SCREEN,SAVED,dst===SCREEN,x0,y0,x1-x0,y1-y0);
 }
 function restoreRect(x,y,w,h){return pacCopyRect(SAVED,SCREEN,x,y,w,h,2);}
 function noteChange(x,y,w,h){return pacCopyRect(SCREEN,SAVED,x,y,w,h,0);}
@@ -236,12 +256,10 @@ function Game(id,params){
     };
     Object.assign(_,settings,params);
     var $canvas = document.getElementById(id);
-    $canvas.width = _.width;
-    $canvas.height = _.height;
     var _context = $canvas.getContext('2d');
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(_context,0,8);
-tbSessionProperty(_context,1,1);
+tbSessionProperty(_context,1,2);
 tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|a power pellet turns the tables.|Arrows steer, Enter starts.");
 	//画布上下文环境
     var _stages = [];							//布景对象队列

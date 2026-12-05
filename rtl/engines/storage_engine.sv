@@ -1,6 +1,6 @@
 // NEW Phase6: Storage Engine — all-RTL sequential channel I/O on a FAT32 card.
 //
-// Mirrors functional_model/engines/storage_engine.py (channel 1 only:
+// Mirrors functional_model/storage_engine.py (channel 1 only:
 // OPEN "I"/"O", CLOSE, LINE INPUT#, INPUT#, PRINT#) and the minimal FAT32
 // layout of hardware_model/fat32.py (MBR + one partition, 512-byte sectors,
 // root directory only, 8.3 upper-case names, create / grow / overwrite /
@@ -60,6 +60,7 @@ module storage_engine #(
     output logic        err,              // file not found / no space / SD error
     output logic        done,             // one-cycle command completion
     output logic        busy,
+    output logic        write_open_o,
     output logic [6:0]  dbg_state, // board telemetry: which state a stall parks in
     output logic [15:0] dbg_op_clk, // Clocks (x256, saturating) the current/last op took
 
@@ -465,6 +466,7 @@ module storage_engine #(
     wire cmd_pending = start_open || start_close || start_readline || start_readfield
         || start_get_byte || start_putc || start_dir || start_dir_next
         || start_delete || start_rename;
+    assign write_open_o = mode_r == 8'h4f || mode_r == 8'h41;
     assign busy      = (state != S_IDLE) || cmd_pending;
     // Instrument: how long each storage op takes, in 256-clock units,
     // saturating. Rides the E-line so the flight log can split LOAD/COMPILE

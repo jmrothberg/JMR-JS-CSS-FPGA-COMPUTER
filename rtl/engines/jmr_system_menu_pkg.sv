@@ -1,7 +1,7 @@
 // Generated from functional_model/system_menu.py.
 package jmr_system_menu_pkg;
 function automatic logic [3:0] system_key_column(input logic [9:0] x);begin if(x<10'd320)begin if(x<10'd144)begin if(x<10'd56)begin system_key_column=4'd0; end else begin if(x<10'd100)begin system_key_column=4'd1; end else begin system_key_column=4'd2; end end end else begin if(x<10'd232)begin if(x<10'd188)begin system_key_column=4'd3; end else begin system_key_column=4'd4; end end else begin if(x<10'd276)begin system_key_column=4'd5; end else begin system_key_column=4'd6; end end end end else begin if(x<10'd452)begin if(x<10'd364)begin system_key_column=4'd7; end else begin if(x<10'd408)begin system_key_column=4'd8; end else begin system_key_column=4'd9; end end end else begin if(x<10'd540)begin if(x<10'd496)begin system_key_column=4'd10; end else begin system_key_column=4'd11; end end else begin if(x<10'd584)begin system_key_column=4'd12; end else begin system_key_column=4'd13; end end end end end endfunction
-function automatic logic [7:0] system_key_hit(input logic [9:0] x,input logic [8:0] y);
+function automatic logic [7:0] system_key_hit(input logic [9:0] x,input logic [9:0] y);
  logic valid_row;logic [6:0] base;
  begin
   valid_row=0;base=0;

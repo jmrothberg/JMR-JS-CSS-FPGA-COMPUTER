@@ -10,29 +10,26 @@ placed, visible document; double-click it and MacPaint opens with the dot.
 
     make -C sim sim_server_synth && python3 sim/macwrite_check.py
 
-Builds its own card from storage/ in build/macwrite_check; card.img is not
-touched. Icon places and Finder's file table are read from the arena.
+Uses a private copy of the KU5P development disk in build/macwrite_documents. Icon places and Finder's file table are read from the arena.
 """
 import base64
 import os
 import re
 import shutil
 import struct
-import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WORK = ROOT / "build" / "macwrite_check"
+WORK = ROOT / "build" / "macwrite_documents"
 FINDER, APP = 9, 6
 TEXT = "Hello MacWrite"
 TX = 69632                       # MacWrite's characters (MACWRITE.HTML)
-PAGE = 4096                      # MacPaint's page, 288 bytes a row
+PAGE = 4096                      # MacPaint's page, 360 bytes a row
 
 shutil.rmtree(WORK, ignore_errors=True)
 WORK.mkdir(parents=True)
-subprocess.run([sys.executable, str(ROOT / "tools/make_sd_image.py"), "create", str(WORK / "card.img")],
-               check=True, stdout=subprocess.DEVNULL)
+shutil.copyfile(ROOT / "build/development.img", WORK / "card.img")
 os.environ["JMR_CARD_IMG"] = str(WORK / "card.img")
 os.environ.pop("JMR_SIM_HOST", None)
 sys.path.insert(0, str(ROOT))
@@ -68,7 +65,14 @@ def settle(frames=2):
 
 def click(x, y):
     for button in (1, 0):
-        rpc(f"MOUSE {x} {y} {button}")
+        for _ in range(20):
+            reply = rpc(f"MOUSE {x} {y} {button}")
+            if reply == "OK":
+                break
+            assert reply == "BUSY", reply
+            settle(1)
+        else:
+            raise AssertionError(("mouse did not accept report", x, y, button))
         settle()
 
 
@@ -91,7 +95,9 @@ def wait_for(want, polls=400):
         if role() == want and vm().get("sname") not in ("S_IDLE", "S_DONE"):
             settle(4)
             return
-    raise AssertionError(("timeout waiting for role", want, rpc("WINDOW?"), rpc("STATUS?")))
+    raise AssertionError(("timeout waiting for role", want, rpc("WINDOW?"), rpc("STATUS?"),
+                          "Finder click history", list(arena(16404,6)),
+                          "Finder hit slot", list(arena(16640,5))))
 
 
 def arena(addr, n):
@@ -110,8 +116,10 @@ def arena(addr, n):
 
 def dialog_up():
     """The Toolbox dialog frame: top edge of 136,112 black for 356 pixels."""
-    pixels = base64.b64decode(rpc("FB?").split(" ", 3)[3])
-    return all(pixels[112 * 640 + x] == 0 for x in range(136, 492))
+    _, width, height, encoded = rpc("FB?").split(" ", 3)
+    assert (int(width), int(height)) == (800, 600)
+    pixels = base64.b64decode(encoded)
+    return all(pixels[112 * int(width) + x] == 0 for x in range(136, 492))
 
 
 def finder_slot(name):
@@ -146,6 +154,7 @@ def open_icon(name):
         ix = x - win[14] * 16 + 2 + struct.unpack("<H", rec[22:24])[0]
         iy = y + 48 + struct.unpack("<H", rec[24:26])[0] - win[4] * 16
         if y + 52 <= iy and iy + 40 <= y + wh - 16 and x <= ix and ix + 32 <= x + ww - 16:
+            print("double-click", name, ix+16, iy+16, "visible", rec[26], flush=True)
             click(ix + 16, iy + 16)
             click(ix + 16, iy + 16)
             return
@@ -178,7 +187,16 @@ try:
     rpc("KEY 20")
     wait_for(FINDER)
     settle(4)
-    print("boot to Finder ok", flush=True)
+    def pixels():
+        return base64.b64decode(rpc("FB?").split(" ", 3)[3])
+    glass = pixels()
+    assert glass[10*800+799] == glass[10*800+639] == 255
+    assert glass[21*800+799] == 0
+    assert glass[46*800+741] == 0 and glass[550*800+747] == 0
+    click(755, 546)
+    assert any(rec[0] and rec[1]==1 for rec in struct.iter_unpack("16B",arena(16896,128)))
+    click(207,180)
+    print("boot to Finder, full-width menu and Trash target ok", flush=True)
 
     open_icon("MACWRITE.HTM")
     wait_for(APP)
@@ -222,8 +240,12 @@ try:
     settle(10)
     tap(32)                         # Space: the pencil draws at the pen, 16,16
     settle(4)
-    dot = arena(PAGE + 16 * 288 + 8, 1)[0] >> 4
+    dot = arena(PAGE + 16 * 360 + 8, 1)[0] >> 4
     assert dot == 1, ("MacPaint did not draw", dot)
+    # Window (8,34) puts the top left of the page at screen (65,58).
+    click(765, 478)
+    edge = PAGE + 420 * 360 + 350
+    assert arena(edge, 1)[0] >> 4 == 1, "mouse dot outside the old page missing"
     save_as("TEST")
     tap(27)
     wait_for(FINDER)
@@ -231,12 +253,14 @@ try:
     rec = finder_slot("TEST.PNT")
     assert rec is not None, "TEST.PNT not in Finder's table"
     assert rec[13] == 2 and rec[15] & 64 and not rec[15] & (2 | 16 | 32), ("TEST.PNT hidden or unplaced", rec[13:16])
+    assert struct.unpack("<I",rec[16:20])[0] == 8+720*432//2, "wrong PNT3 file size"
     print("MacPaint Save As wrote TEST.PNT; Finder shows it", flush=True)
     open_icon("TEST.PNT")
     wait_for(APP)
     settle(12)
-    dot = arena(PAGE + 16 * 288 + 8, 1)[0] >> 4
+    dot = arena(PAGE + 16 * 360 + 8, 1)[0] >> 4
     assert dot == 1, ("TEST.PNT did not load", dot)
+    assert arena(edge, 1)[0] >> 4 == 1, "far corner lost on reopen"
     assert arena(30090, 4)[0] == 0, "hand-off left armed"
     print("double-clicking TEST.PNT opened MacPaint with the picture", flush=True)
     tap(27)

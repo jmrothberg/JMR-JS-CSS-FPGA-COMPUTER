@@ -1,0 +1,404 @@
+<!-- jmr-clean-ui: session-v3-explicit -->
+<!-- jmr-toolbox: resident-v2 -->
+<!DOCTYPE html>
+<html><head><title>Asteroids</title></head><body>
+<canvas id="c" width="800" height="600"></canvas>
+<script>
+var ctx = document.getElementById("c").getContext("2d");
+tbSessionProperty(ctx, 0, 8);
+tbSessionProperty(ctx, 1, 0);
+tbSessionProperty(ctx, 2, "Asteroids|Left/Right rotate, Up thrusts, Space fires, R restarts.");
+
+var TOP = 22, BOT = 600, W = 800;
+var state = {};
+var keys = { left: 0, right: 0, up: 0, fire: 0 };
+var fireCooldown = 0;
+
+function rnd(lo, hi) { return lo + Math.random() * (hi - lo); }
+function randomRadius(r) { return r * (0.65 + 0.35 * Math.random()); }
+
+function sfx(hz, vol, frames, slide) {
+  if (typeof sound === "function") { try { sound(0, hz, vol, frames, slide); } catch (e) {} }
+}
+
+function wrap(o) {
+  if (o.x < 0) o.x += W;
+  if (o.x > W) o.x -= W;
+  if (o.y < TOP) o.y += (BOT - TOP);
+  if (o.y > BOT) o.y -= (BOT - TOP);
+}
+
+function makeRock(x, y, size) {
+  var r = size === 3 ? 36 : (size === 2 ? 19 : 10);
+  var n = 10 + Math.floor(Math.random() * 3);
+  var shape = [];
+  for (var i = 0; i < n; i++) shape.push(randomRadius(r));
+  var sp = rnd(0.5, 1.3) + (3 - size) * 0.45;
+  var a = rnd(0, Math.PI * 2);
+  return { x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+           r: r, size: size, shape: shape, rot: rnd(0, 6.28), spin: rnd(-0.025, 0.025) };
+}
+
+function spawnWave(n) {
+  var count = Math.min(4 + n * 2, 12);
+  for (var i = 0; i < count; i++) {
+    var x = 0, y = 0, tries = 0;
+    do {
+      x = rnd(0, W); y = rnd(TOP + 30, BOT - 30); tries++;
+    } while (Math.hypot(x - state.player.x, y - state.player.y) < 170 && tries < 60);
+    state.rocks.push(makeRock(x, y, 3));
+  }
+}
+
+function burst(x, y, n, col) {
+  for (var i = 0; i < n; i++) {
+    var a = rnd(0, Math.PI * 2), s = rnd(0.5, 3);
+    state.particles.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rnd(15, 35), col: col });
+  }
+}
+
+function reset() {
+  state = {
+    player: { x: 400, y: (TOP + BOT) / 2, angle: -Math.PI / 2, vx: 0, vy: 0, alive: true, respawn: 0, invuln: 120 },
+    startAngle: -Math.PI / 2,
+    bullets: [],
+    saucerBullets: [],
+    rocks: [],
+    particles: [],
+    saucer: null,
+    saucerTimer: 700,
+    score: 0,
+    lives: 3,
+    wave: 1,
+    over: false
+  };
+  fireCooldown = 0;
+  spawnWave(1);
+}
+
+function removeAt(arr, i) { arr[i] = arr[arr.length - 1]; arr.pop(); }
+
+function hitRock(rock, bi) {
+  if (bi >= 0) removeAt(state.bullets, bi);
+  var ri = state.rocks.indexOf(rock);
+  if (ri < 0) return;
+  removeAt(state.rocks, ri);
+  state.score += rock.size === 3 ? 20 : (rock.size === 2 ? 50 : 100);
+  burst(rock.x, rock.y, 10, "#7FDBFF");
+  sfx(rock.size === 3 ? 110 : (rock.size === 2 ? 160 : 220), 0.25, 10, -60);
+  if (rock.size > 1) {
+    var next = rock.size - 1;
+    for (var k = 0; k < 2; k++) {
+      var child = makeRock(rock.x, rock.y, next);
+      var a = rnd(0, Math.PI * 2), s = rnd(0.8, 1.8) + (3 - next) * 0.4;
+      child.vx = rock.vx * 0.5 + Math.cos(a) * s;
+      child.vy = rock.vy * 0.5 + Math.sin(a) * s;
+      state.rocks.push(child);
+    }
+  }
+}
+
+function killShip() {
+  var p = state.player;
+  if (!p.alive || p.invuln > 0) return;
+  p.alive = false;
+  p.respawn = 120;
+  state.lives--;
+  burst(p.x, p.y, 24, "#FFFFFF");
+  sfx(70, 0.35, 24, -40);
+  if (state.lives <= 0) state.over = true;
+}
+
+function spawnSaucer() {
+  var dir = Math.random() < 0.5 ? 1 : -1;
+  state.saucer = {
+    x: dir === 1 ? -20 : W + 20,
+    y: rnd(TOP + 40, BOT - 40),
+    vx: dir * 2.4,
+    vy: 0,
+    dirTimer: 60,
+    fireTimer: 90,
+    r: 14
+  };
+  sfx(440, 0.15, 8, 120);
+}
+
+function update() {
+  var p = state.player;
+
+  if (!state.over) {
+    if (p.alive) {
+      if (keys.left) p.angle -= 0.07;
+      if (keys.right) p.angle += 0.07;
+      if (keys.up) {
+        p.vx += Math.cos(p.angle) * 0.12;
+        p.vy += Math.sin(p.angle) * 0.12;
+        if (Math.random() < 0.5) {
+          state.particles.push({ x: p.x - Math.cos(p.angle) * 14, y: p.y - Math.sin(p.angle) * 14,
+            vx: -Math.cos(p.angle) * 2 + rnd(-0.5, 0.5), vy: -Math.sin(p.angle) * 2 + rnd(-0.5, 0.5),
+            life: 12, col: "#FFA500" });
+        }
+      }
+      p.vx *= 0.99; p.vy *= 0.99;
+      var spd = Math.hypot(p.vx, p.vy);
+      if (spd > 7) { p.vx = p.vx / spd * 7; p.vy = p.vy / spd * 7; }
+      p.x += p.vx; p.y += p.vy;
+      wrap(p);
+      if (p.invuln > 0) p.invuln--;
+
+      fireCooldown--;
+      if (keys.fire && fireCooldown <= 0) {
+        fireCooldown = 12;
+        state.bullets.push({
+          x: p.x + Math.cos(p.angle) * 16, y: p.y + Math.sin(p.angle) * 16,
+          vx: Math.cos(p.angle) * 7.5 + p.vx * 0.5, vy: Math.sin(p.angle) * 7.5 + p.vy * 0.5, life: 55
+        });
+        sfx(880, 0.15, 5, -500);
+      }
+    } else if (!state.over) {
+      p.respawn--;
+      if (p.respawn <= 0 && state.lives > 0) {
+        p.alive = true;
+        p.x = 400; p.y = (TOP + BOT) / 2;
+        p.angle = state.startAngle;
+        p.vx = 0; p.vy = 0;
+        p.invuln = 120;
+      }
+    }
+  }
+
+  for (var i = state.bullets.length - 1; i >= 0; i--) {
+    var b = state.bullets[i];
+    b.x += b.vx; b.y += b.vy; b.life--;
+    wrap(b);
+    if (b.life <= 0) removeAt(state.bullets, i);
+  }
+
+  for (var i = state.saucerBullets.length - 1; i >= 0; i--) {
+    var sb = state.saucerBullets[i];
+    sb.x += sb.vx; sb.y += sb.vy; sb.life--;
+    wrap(sb);
+    if (sb.life <= 0) removeAt(state.saucerBullets, i);
+  }
+
+  for (var i = 0; i < state.rocks.length; i++) {
+    var r = state.rocks[i];
+    r.x += r.vx; r.y += r.vy; r.rot += r.spin;
+    wrap(r);
+  }
+
+  for (var i = state.particles.length - 1; i >= 0; i--) {
+    var pt = state.particles[i];
+    pt.x += pt.vx; pt.y += pt.vy; pt.life--;
+    if (pt.life <= 0) removeAt(state.particles, i);
+  }
+
+  if (!state.saucer && !state.over) {
+    state.saucerTimer--;
+    if (state.saucerTimer <= 0) {
+      spawnSaucer();
+      state.saucerTimer = Math.floor(rnd(650, 1100));
+    }
+  }
+  if (state.saucer) {
+    var s = state.saucer;
+    s.x += s.vx; s.y += s.vy;
+    s.dirTimer--;
+    if (s.dirTimer <= 0) { s.dirTimer = 60; s.vy = [0, -1.4, 1.4][Math.floor(Math.random() * 3)]; }
+    if (s.y < TOP + 20 || s.y > BOT - 20) s.vy = -s.vy;
+    s.fireTimer--;
+    if (s.fireTimer <= 0 && p.alive) {
+      s.fireTimer = 85;
+      var a = Math.atan2(p.y - s.y, p.x - s.x) + rnd(-0.22, 0.22);
+      state.saucerBullets.push({ x: s.x, y: s.y, vx: Math.cos(a) * 4.5, vy: Math.sin(a) * 4.5, life: 90 });
+      sfx(660, 0.12, 5, -300);
+    }
+    if (s.x < -40 || s.x > W + 40) state.saucer = null;
+  }
+
+  for (var i = state.bullets.length - 1; i >= 0; i--) {
+    var b = state.bullets[i], hit = false;
+    for (var j = 0; j < state.rocks.length; j++) {
+      var r = state.rocks[j];
+      if (Math.hypot(b.x - r.x, b.y - r.y) < r.r * 0.9) { hitRock(r, i); hit = true; break; }
+    }
+    if (!hit && state.saucer && Math.hypot(b.x - state.saucer.x, b.y - state.saucer.y) < 16) {
+      removeAt(state.bullets, i);
+      state.score += 200;
+      burst(state.saucer.x, state.saucer.y, 16, "#FF6EC7");
+      sfx(140, 0.3, 16, -80);
+      state.saucer = null;
+    }
+  }
+
+  if (p.alive && p.invuln <= 0) {
+    for (var j = 0; j < state.rocks.length; j++) {
+      var r = state.rocks[j];
+      if (Math.hypot(p.x - r.x, p.y - r.y) < r.r * 0.85 + 10) { killShip(); break; }
+    }
+  }
+  if (p.alive && p.invuln <= 0 && state.saucer &&
+      Math.hypot(p.x - state.saucer.x, p.y - state.saucer.y) < 24) {
+    killShip();
+    state.saucer = null;
+  }
+  if (p.alive && p.invuln <= 0) {
+    for (var i = state.saucerBullets.length - 1; i >= 0; i--) {
+      var sb = state.saucerBullets[i];
+      if (Math.hypot(sb.x - p.x, sb.y - p.y) < 12) {
+        removeAt(state.saucerBullets, i);
+        killShip();
+        break;
+      }
+    }
+  }
+
+  if (state.rocks.length === 0 && !state.over) {
+    state.wave++;
+    spawnWave(state.wave);
+  }
+}
+
+function drawShip() {
+  var p = state.player;
+  if (!p.alive) return;
+  if (p.invuln > 0 && Math.floor(p.invuln / 6) % 2 === 0) return;
+  ctx.strokeStyle = "#FFFFFF";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(p.x + Math.cos(p.angle) * 16, p.y + Math.sin(p.angle) * 16);
+  ctx.lineTo(p.x + Math.cos(p.angle + 2.5) * 12, p.y + Math.sin(p.angle + 2.5) * 12);
+  ctx.lineTo(p.x + Math.cos(p.angle - 2.5) * 12, p.y + Math.sin(p.angle - 2.5) * 12);
+  ctx.closePath();
+  ctx.stroke();
+  if (keys.up) {
+    ctx.strokeStyle = "#FFA500";
+    ctx.beginPath();
+    ctx.moveTo(p.x + Math.cos(p.angle + 2.2) * 11, p.y + Math.sin(p.angle + 2.2) * 11);
+    ctx.lineTo(p.x + Math.cos(p.angle) * (20 + rnd(0, 6)), p.y + Math.sin(p.angle) * (20 + rnd(0, 6)));
+    ctx.lineTo(p.x + Math.cos(p.angle - 2.2) * 11, p.y + Math.sin(p.angle - 2.2) * 11);
+    ctx.stroke();
+  }
+}
+
+function draw() {
+  ctx.fillStyle = "#000000";
+  ctx.fillRect(0, TOP, W, BOT - TOP);
+
+  ctx.strokeStyle = "#7FDBFF";
+  ctx.lineWidth = 1.5;
+  for (var i = 0; i < state.rocks.length; i++) {
+    var r = state.rocks[i];
+    ctx.beginPath();
+    var n = r.shape.length;
+    for (var k = 0; k <= n; k++) {
+      var idx = k % n;
+      var a = r.rot + idx / n * Math.PI * 2;
+      var px = r.x + Math.cos(a) * r.shape[idx];
+      var py = r.y + Math.sin(a) * r.shape[idx];
+      if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = "#FFFF00";
+  ctx.lineWidth = 2;
+  for (var i = 0; i < state.bullets.length; i++) {
+    var b = state.bullets[i];
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y);
+    ctx.lineTo(b.x - b.vx * 0.8, b.y - b.vy * 0.8);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = "#FF6EC7";
+  for (var i = 0; i < state.saucerBullets.length; i++) {
+    var sb = state.saucerBullets[i];
+    ctx.beginPath();
+    ctx.moveTo(sb.x, sb.y);
+    ctx.lineTo(sb.x - sb.vx * 0.8, sb.y - sb.vy * 0.8);
+    ctx.stroke();
+  }
+
+  for (var i = 0; i < state.particles.length; i++) {
+    var pt = state.particles[i];
+    ctx.strokeStyle = pt.col;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(pt.x, pt.y);
+    ctx.lineTo(pt.x - pt.vx * 2, pt.y - pt.vy * 2);
+    ctx.stroke();
+  }
+
+  if (state.saucer) {
+    var s = state.saucer;
+    ctx.strokeStyle = "#00FF7F";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(s.x - 16, s.y); ctx.lineTo(s.x - 7, s.y - 6); ctx.lineTo(s.x + 7, s.y - 6);
+    ctx.lineTo(s.x + 16, s.y); ctx.lineTo(s.x + 7, s.y + 6); ctx.lineTo(s.x - 7, s.y + 6);
+    ctx.closePath(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(s.x - 6, s.y - 6); ctx.lineTo(s.x - 3, s.y - 11); ctx.lineTo(s.x + 3, s.y - 11);
+    ctx.lineTo(s.x + 6, s.y - 6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(s.x - 16, s.y); ctx.lineTo(s.x + 16, s.y); ctx.stroke();
+  }
+
+  drawShip();
+
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "18px monospace";
+  ctx.textAlign = "left";
+  ctx.fillText("SCORE " + state.score, 16, 46);
+  ctx.fillText("WAVE " + state.wave, 660, 46);
+  ctx.strokeStyle = "#FFFFFF";
+  ctx.lineWidth = 1.5;
+  for (var i = 0; i < state.lives; i++) {
+    var lx = 24 + i * 22, ly = 66;
+    ctx.beginPath();
+    ctx.moveTo(lx, ly - 8);
+    ctx.lineTo(lx - 7, ly + 6);
+    ctx.lineTo(lx + 7, ly + 6);
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  if (state.over) {
+    ctx.fillStyle = "#FF4444";
+    ctx.font = "28px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("GAME OVER", 400, 290);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "18px monospace";
+    ctx.fillText("PRESS R TO RESTART", 400, 325);
+    ctx.textAlign = "left";
+  }
+}
+
+function frame() {
+  if (!state.over) update();
+  draw();
+  tbSessionFrame(frame);
+}
+
+tbSessionListen("keydown", function (e) {
+  var c = e.keyCode;
+  if (c === 37 || e.code === "ArrowLeft") keys.left = 1;
+  if (c === 39 || e.code === "ArrowRight") keys.right = 1;
+  if (c === 38 || e.code === "ArrowUp") keys.up = 1;
+  if (c === 32 || e.code === "Space") { keys.fire = 1; e.preventDefault && e.preventDefault(); }
+  if (c === 82 || e.code === "KeyR" || c === 13 || e.code === "Enter") reset();
+});
+tbSessionListen("keyup", function (e) {
+  var c = e.keyCode;
+  if (c === 37 || e.code === "ArrowLeft") keys.left = 0;
+  if (c === 39 || e.code === "ArrowRight") keys.right = 0;
+  if (c === 38 || e.code === "ArrowUp") keys.up = 0;
+  if (c === 32 || e.code === "Space") keys.fire = 0;
+});
+
+reset();
+tbSessionProgram("ASTEROI9.HTM");
+tbSessionFrame(frame);
+</script>
+</body></html>

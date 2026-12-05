@@ -13,7 +13,7 @@
     max-width:96vw; max-height:94vh; touch-action:none; }
 </style></head>
 <body>
-<div id="wrap"><canvas id="c" width="640" height="480"></canvas></div>
+<div id="wrap"><canvas id="c" width="800" height="600"></canvas></div>
 <script data-host="chrome" src="CBFLDF.ARTJS"></script>
 <script data-host="chrome">
 // Chrome-only. Maps the machine's sprite handles to the real PNGs.
@@ -49,7 +49,7 @@ var cvs = document.getElementById("c");
 var ctx = cvs.getContext("2d");
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(ctx,0,8);
-tbSessionProperty(ctx,1,1);
+tbSessionProperty(ctx,1,2);
 tbSessionProperty(ctx,2,"Field Run|Build towers to stop each wave.|Arrows move the cursor, a click places|a tower, Space sends the next wave.");
 
 ctx.imageSmoothingEnabled = false;
@@ -863,8 +863,7 @@ function drawPathDots() {
 }
 
 function drawField() {
-  var r, c, x, y, gi, py;
-  ctx.setTransform(1,0,0,1,0,0);
+  var r, c, x, y, gi;
   /* Every cell is its own FILL (same as FIELD.HTML). One 480x432 FILL
      left even path cells stale on FPGA-SIM — BLIT skip-0 cannot restore
      them. 24x24 fits the rect clip; atlas drawImage still needs dest ink. */
@@ -876,19 +875,17 @@ function drawField() {
       y = FY + r * CELL;
       if ((r + c) & 1) ctx.fillStyle = PAL[10];
       else ctx.fillStyle = PAL[11];
-      py=Math.floor(24+y*0.95);
-      ctx.fillRect(x,py,CELL,Math.floor(24+(y+CELL)*0.95)-py);
+      // Rows are painted in order. Cover the fractional bottom edge.
+      ctx.fillRect(x,y,CELL,CELL+1);
       gi = grass[r][c];
       if (gi > 2) {
         ctx.fillStyle = PAL[10];
-        py=Math.floor(24+(y+7)*0.95);
-        ctx.fillRect(x+5+gi,py,3,Math.floor(24+(y+9)*0.95)-py);
+        ctx.fillRect(x+5+gi,y+7,3,2);
       }
       c = c + 1;
     }
     r = r + 1;
   }
-  ctx.setTransform(1,0,0,0.95,0,24);
   drawGates();
 }
 
@@ -1027,13 +1024,11 @@ function drawRange(hx, hy, rng, can) {
   if (can) ctx.fillStyle = PAL[7];
   else ctx.fillStyle = PAL[5];
   // Keep the range outline one physical pixel thick after viewport scaling.
-  ctx.setTransform(1,0,0,1,0,0);
-  var py0=Math.floor(24+y0*0.95), py1=Math.floor(24+(y0+s)*0.95);
+  var py0=y0, py1=y0+s;
   ctx.fillRect(x0,py0,s,1);
   ctx.fillRect(x0,py1-1,s,1);
   ctx.fillRect(x0,py0,1,py1-py0);
   ctx.fillRect(x0+s-1,py0,1,py1-py0);
-  ctx.setTransform(1,0,0,0.95,0,24);
 }
 
 function drawTop() {
@@ -1139,16 +1134,40 @@ function drawHover() {
 }
 
 /* CopyBits. Grass is saved once. Movers put their old box back. */
-var PIX=0,SCREEN=308000,SAVED=308064,cbOn=0,cbDamage=[];
+var SCREEN=313000,SAVED=313064,cbOn=0,cbDamage=[];
 
 
 
 
-function tbCopy(src,dst){return toolbox(6,src,dst,0);}
-function prepareMaps(){tbSurface(SCREEN,0,640,480,640,8);stgWrite(SCREEN+2,2);tbSurface(SAVED,PIX,640,480,640,8);}
-function savePlayfield(){tbRect(SCREEN,0,0,640,480);tbPlace(SAVED,0,0,1);tbRect(SAVED,0,0,640,480);return tbCopy(SCREEN,SAVED);}
-function restoreRect(x,y,w,h){var x1=Math.ceil(x+w)+2,y1=Math.ceil(24+(y+h)*0.95)+2;x=Math.floor(x)-2;y=Math.floor(24+y*0.95)-2;if(x<0)x=0;if(y<24)y=24;if(x1>640)x1=640;if(y1>480)y1=480;w=x1-x;h=y1-y;if(w<1||h<1)return 0;tbRect(SAVED,x,y,w,h);tbPlace(SCREEN,x,y,1);tbRect(SCREEN,x,y,w,h);return tbCopy(SAVED,SCREEN);}
-function noteChange(x,y,w,h){var x1=Math.ceil(x+w)+0,y1=Math.ceil(24+(y+h)*0.95)+0;x=Math.floor(x)-0;y=Math.floor(24+y*0.95)-0;if(x<0)x=0;if(y<24)y=24;if(x1>640)x1=640;if(y1>480)y1=480;w=x1-x;h=y1-y;if(w<1||h<1)return 0;tbRect(SCREEN,x,y,w,h);tbPlace(SAVED,x,y,1);tbRect(SAVED,x,y,w,h);return tbCopy(SCREEN,SAVED);}
+// BEGIN shared game_cache_client.js
+// Physical bounds of the static portion of a 640x480 logical game.
+// The pixel buffer starts at arena byte zero and ends before its descriptors.
+var gameCacheBounds=[0,0,0,0];
+function gameCacheInit(screen,saved,x,y,right,bottom){
+ var left=Math.floor(x*1.25),top=Math.floor(y*tbGameScaleY);
+ var end=Math.min(800,Math.ceil(right*1.25)),base=Math.min(578,Math.ceil(bottom*tbGameScaleY));
+ gameCacheBounds=[left,top,end,base];
+ tbScreen(screen);tbSurface(saved,0,end-left,base-top,end-left,8);
+}
+function gameCacheCopy(screen,saved,restore,x,y,w,h){
+ var bounds=gameCacheBounds;
+ var left=Math.max(bounds[0],Math.floor(x*1.25)),top=Math.max(bounds[1],Math.floor(y*tbGameScaleY));
+ var right=Math.min(bounds[2],Math.ceil((x+w)*1.25)),bottom=Math.min(bounds[3],Math.ceil((y+h)*tbGameScaleY));
+ w=right-left;h=bottom-top;
+ if(w<=0||h<=0)return 0;
+ tbRect(screen,left,22+top,w,h);tbRect(saved,left-bounds[0],top-bounds[1],w,h);
+ if(restore){tbPlace(screen,left,22+top,1);return tbCopyBits(saved,screen);}
+ tbPlace(saved,left-bounds[0],top-bounds[1],1);return tbCopyBits(screen,saved);
+}
+// END shared game_cache_client.js
+
+function prepareMaps(){gameCacheInit(SCREEN,SAVED,0,48,480,480);}
+function savePlayfield(){return gameCacheCopy(SCREEN,SAVED,0,0,0,640,480);}
+var repaintTop=false,repaintSide=false;
+function restoreRect(x,y,w,h){
+  if(y<50)repaintTop=true;
+  if(x+w>478)repaintSide=true;
+var x1=Math.ceil(x+w)+2,y1=Math.ceil(y+h)+2;x=Math.floor(x)-2;y=Math.floor(y)-2;if(x<0)x=0;if(y<0)y=0;if(x1>640)x1=640;if(y1>480)y1=480;w=x1-x;h=y1-y;if(w<1||h<1)return 0;return gameCacheCopy(SCREEN,SAVED,1,x,y,w,h);}
 function cbBack(obj){
   if(!obj)return;
   if(obj._cb)restoreRect(obj._cx,obj._cy,obj._cw,obj._ch);
@@ -1172,6 +1191,8 @@ function cbBeamKeep(t,x0,y0,x1,y1){
   b=y0;if(y1>b)b=y1;
   t._bx=R(x)-8;t._by=R(y)-8;t._bw=R(r-x)+16;t._bh=R(b-y)+16;t._bb=1;cbKeep(t,t._bx,t._by,t._bw,t._bh);
 }
+// Rebuild after a menu closes. The 600x521 grass cache uses part of the menu save area.
+tbSessionInvalidate(function(){cbOn=0;draw();});
 function draw() {
   var i, t, sideNow;
   if (!cbOn) {
@@ -1204,15 +1225,15 @@ function draw() {
   drawFx();
   sideNow = 0;
   if (hoverC >= COLS) sideNow = 1;
-  if (sel !== _tsel || state.money !== _tm || sideNow || _wasSide) {
+  if (repaintSide || sel !== _tsel || state.money !== _tm || sideNow || _wasSide) {
     drawSide();
-    noteChange(SBX, 48, 160, 432);
+    repaintSide=false;
   }
   _tsel = sel;
   _wasSide = sideNow;
-  if (state.money !== _tm || state.lives !== _tl || state.wave !== _tw || state.kills !== _tk || state.score !== _ts || state.running !== _tr || state.msgT > 0 || _tmsg) {
+  if (repaintTop || state.money !== _tm || state.lives !== _tl || state.wave !== _tw || state.kills !== _tk || state.score !== _ts || state.running !== _tr || state.msgT > 0 || _tmsg) {
     drawTop();
-    noteChange(0, 0, 640, 48);
+    repaintTop=false;
     _tm = state.money;
     _tl = state.lives;
     _tw = state.wave;

@@ -6,8 +6,8 @@
 <body style="margin:0;background:#000">
 <!-- Self-contained: drag into Chrome or LOAD "DONKEY.HTML" then RUN. No other files. -->
 <!-- Upstream source tree kept in games_donkey/. Enter twice, WASD/arrows, Space jump. -->
-<!-- NEW: glass is 640x480; world stays 1510x685 and is setTransform-scaled -->
-<canvas id="myCanvas" width="640" height="480"></canvas>
+<!-- The 1510x685 world and its HUD share the area below the KU5P menu. -->
+<canvas id="myCanvas" width="800" height="600"></canvas>
 <script data-host="chrome" src="CBDNKF.ARTJS"></script>
 <script data-host="chrome">
 // Chrome-only. Maps the machine's sprite handles to the real PNGs.
@@ -132,22 +132,20 @@ let img = new Image()
 img.src = 'jmr:spr:3'
 
 class Ladder {
-    constructor(x, y, h) {
+    constructor(x, bottom, top) {
         this.x = x
-        this.y = y
-        this.h = h
+        this.bottom = bottom
+        this.top = top
     }
 
     drawLadder(ctx) {
-        const spriteX = 47
-        const spriteY = 0
-        const spriteWidth = 11
-        const spriteHeight = 9
-        
-        for (let i = 0; i < this.h; i++) {
-            const y = this.y - i * 15
-            ctx.drawImage(img, spriteX, spriteY, spriteWidth, spriteHeight, this.x, y, 38, 38)
+        // The first and last rungs meet the same decks Mario stands on.
+        let y = this.bottom - 38
+        while (y > this.top) {
+            ctx.drawImage(img, 47, 0, 11, 9, this.x, y, 38, 38)
+            y -= 15
         }
+        ctx.drawImage(img, 47, 0, 11, 9, this.x, this.top, 38, 38)
     }
 }
 return Ladder;
@@ -339,6 +337,12 @@ class Barrel {
         _ppM = (player.x + player.width) / 2
         this.collision(-1)
         var bM = (this.x + this.width) / 2
+        if (hammerHits(this)) {
+            this.smashed = true
+            game.score += 300
+            playSfx(sfxHammerHit)
+            return
+        }
         if (!this.hasScored && player.isJumping && ((_ppM >= bM - 2 && _ppM <= bM + 2) && (_ppB < this.y && _ppB > this.y - 20))) {
             this.scored = true
             this.hasScored = true
@@ -509,7 +513,6 @@ class Mario {
         this.keys = keys
         this.currentLadder = null
         this.isJumping = false
-        this.isClimbingDown = false
         this.movingLeft = false
         this.movingRight = false
         this.facingLeft = false
@@ -646,7 +649,7 @@ class Mario {
 
     collision(i) {
         var end=i+1,py,bottom,x=this.x,y=this.y,speed=this.speed
-        var height=this.height,width=this.width,blocked=this.isClimbingDown||this.jumpHeight>=750,hit=false
+        var height=this.height,width=this.width,blocked=this.jumpHeight>=750,hit=false
         var list=null,pi,band
         if(i<0){
             if(blocked){if(_dkPN>0&&y<=86&&x<500)this.x=500;return}
@@ -677,51 +680,42 @@ class Mario {
         return this.x + this.width / 2
     }
 
-    ladderDetection(ladder) {
-        let ladderEnd = ladder.x + 38
-        let touchingLadder = false
-        let aboveLadder = false
-        const marioMiddle = this.x + this.width / 2
-
-        // If Mario is touching a ladder
-        if (marioMiddle >= ladder.x && marioMiddle <= ladderEnd && (this.y <= ladder.y && this.y >= ladder.y - (ladder.h * 10 + 70))) {
-            this.currentLadder = ladder
-            this.isClimbingDown = false
-            this.speed = 0
-            touchingLadder = true
-        }
-
-        // Mario is touching a ladder and the w key is pressed
-        if (touchingLadder == true && _kUp) {
-            this.speed = 0
-            this.y -= 0.2
-        }
-
-        // Mario is touching a ladder and the s key is pressed
-        else if (touchingLadder == true && _kDown) {
-            this.speed = 0
-            this.y += 0.2
-        }
-        
-        /* If you let go of W or S while on a ladder */
-        if (this.currentLadder && !_kUp && !_kDown) {
-            this.force = 0
-            this.speed = 0
-        }
-
-        // Mario is above a ladder
-        else if (marioMiddle >= ladder.x && marioMiddle <= ladderEnd && (this.y < ladder.y - 50 && this.y > ladder.y - 200)) {
-            aboveLadder = true
-        }
-
-        // Mario is above a ladder and the s key is pressed
-        if (aboveLadder && _kDown) {
-            this.isClimbingDown = true
-        }
-
-        if (_kLeft || _kRight) {
+    climb(ladders) {
+        let feet = this.y + this.height
+        let ladder = this.currentLadder
+        // Step sideways or jump off a rung. Vertical input takes priority
+        // when the player walks into a ladder already holding Up.
+        if (ladder && (_kJump || (!_kUp && !_kDown && (_kLeft || _kRight)))) {
             this.currentLadder = null
+            return false
         }
+        if (!ladder) {
+            if ((!_kUp && !_kDown) || _kJump) return false
+            for (let i = 0; i < ladders.length; i++) {
+                let candidate = ladders[i]
+                if (this.x + this.width - 4 > candidate.x && this.x + 4 < candidate.x + 38) {
+                    // Adjacent sloping girder tiles can differ by five units.
+                    if ((_kUp && feet > candidate.top + 5 && feet <= candidate.bottom + 5) ||
+                        (_kDown && feet >= candidate.top - 5 && feet < candidate.bottom - 5)) {
+                        ladder = candidate
+                        this.currentLadder = ladder
+                        this.x = ladder.x + (38 - this.width) / 2
+                        break
+                    }
+                }
+            }
+            if (!ladder) return false
+        }
+        this.force = 0
+        this.speed = 0
+        this.isJumping = false
+        this.jumpHeight = 0
+        if (_kUp && !_kDown) feet -= 1
+        if (_kDown && !_kUp) feet += 1
+        feet = Math.max(ladder.top, Math.min(ladder.bottom, feet))
+        this.y = feet - this.height
+        if (feet == ladder.top || feet == ladder.bottom) this.currentLadder = null
+        return true
     }
 
     move() {
@@ -774,27 +768,21 @@ class Mario {
 
         this.setCharacter(character)
 
-        this.gravity()
-        
-        this.drawMario(ctx, elapsed)
-
-        this.move()
-
-        this.collision(-1)
-
-        var mid = this.x + this.width / 2, L
-        for (let i = 0; i < ladders.length; i++) {
-            L = ladders[i]
-            if (mid >= L.x && mid <= L.x + 38) {
-                this.ladderDetection(L)
-            } else {
-                if (this.currentLadder && !_kUp && !_kDown) {
-                    this.force = 0
-                    this.speed = 0
-                }
-                if (_kLeft || _kRight) this.currentLadder = null
-            }
+        if (hammer.time > 0) {
+            _kUp = false; _kDown = false; _kJump = false
+            this.currentLadder = null
         }
+        if (this.climb(ladders)) {
+            // A held horizontal key may have brought Mario onto the ladder.
+            // He stays visible even when the walking animation is idle.
+            if (this.facingLeft) this.drawFrame(_dkStL0, _dkStL1)
+            else this.drawFrame(_dkStR0, _dkStR1)
+            return
+        }
+        this.gravity()
+        this.drawMario(ctx, elapsed)
+        this.move()
+        this.collision(-1)
     }
 }
 return Mario;
@@ -830,19 +818,21 @@ function _dkBuildCollisionBands(height){
 function _dkBuildDirtyBands(platforms,ladders){
     var band,i,lo,hi,list,L,size,span;
     _dkDirtyAll=[];
-    for(i=0;i<platforms.length+ladders.length;i++) _dkDirtyAll.push(i);
+    // Match draw(): ladders first, girder tiles over their ends.
+    for(i=0;i<ladders.length;i++) _dkDirtyAll.push(_dkPN+i);
+    for(i=0;i<platforms.length;i++) _dkDirtyAll.push(i);
     _dkDirtyBands=[];
     // Short mover boxes use tighter lists; every list remains conservative.
     for(size=0;size<3;size++){
         span=size===0?80:(size===1?128:168);
         for(band=-1;band<23;band++){
             lo=band*32;hi=lo+32+span;list=[];
-            for(i=0;i<_dkPN;i++){
-                if(lo<_dkPY[i]+24&&hi>_dkPY[i]) list.push(i);
-            }
             for(i=0;i<ladders.length;i++){
                 L=ladders[i];
-                if(lo<L.y+38&&hi>L.y-L.h*15) list.push(_dkPN+i);
+                if(lo<L.bottom&&hi>L.top) list.push(_dkPN+i);
+            }
+            for(i=0;i<_dkPN;i++){
+                if(lo<_dkPY[i]+24&&hi>_dkPY[i]) list.push(i);
             }
             _dkDirtyBands.push(list);
         }
@@ -855,9 +845,10 @@ const canvas = document.getElementById("myCanvas")
 const ctx = canvas.getContext("2d")
 
 // Shared application menu and About metadata; no private chrome.
-tbSessionProperty(ctx,2,"Donkey Kong|Climb the girders to the top and jump|the barrels. Arrows move and climb,|Space jumps.");
+tbSessionProperty(ctx,2,"Donkey Kong|Climb the girders to the top and jump|the barrels. Arrows move, Space jumps.|Grab a hammer to smash barrels.|You cannot climb or jump while swinging.");
 // Shared menu bar; the game keeps its existing renderer and assets.
-tbSessionProperty(ctx,0,8)
+tbSessionProperty(ctx,0,8);
+tbSessionProperty(ctx,1,2);
 tbSessionMenus(ctx,"Game|New Game - Mario=160|New Game - Luigi=161|Pause / Resume=162")
 /* FAST: one sprites helper for Mario / DK / every barrel (not new per draw). */
 var _dkSpr = new sprites(ctx)
@@ -1007,16 +998,16 @@ class Game {
         ]
 
         this.ladders = [
-            new Ladder(1125, 612, 2),
-            new Ladder(350, 521, 2),
-            new Ladder(1125, 413, 2),
-            new Ladder(350, 306, 2),
-            new Ladder(1125, 196, 2),
-            new Ladder(680, 526, 3),
-            new Ladder(760, 428, 4),
-            new Ladder(845, 110, 3),
-            new Ladder(410, 100, 7),
-            new Ladder(470, 100, 7),
+            new Ladder(1125, 648, 575),
+            new Ladder(350, 555, 483),
+            new Ladder(1125, 448, 375),
+            new Ladder(350, 340, 268),
+            new Ladder(1125, 233, 158),
+            new Ladder(680, 563, 468),
+            new Ladder(760, 463, 360),
+            new Ladder(845, 143, 57),
+            new Ladder(410, 138, 80),
+            new Ladder(470, 138, 80),
         ]
         /* FAST: snapshot platform numbers once (platforms never move). */
         _dkPN = this.platforms.length
@@ -1062,7 +1053,7 @@ class Game {
 
         var i = 0
         while (i < this.barrels.length) {
-            this.barrels[i].update(ctx, this.platforms, this.mario, elapsed)
+            if (!this.barrels[i].smashed) this.barrels[i].update(ctx, this.platforms, this.mario, elapsed)
             i = i + 1
         }
     }
@@ -1087,8 +1078,11 @@ class Game {
         ctx.fillStyle = 'white'
         ctx.font = "16px sans-serif"
         ctx.textAlign = "left"
-        ctx.fillText("Score", 8, 44)
-        ctx.fillText(this.score, 104, 44)
+        ctx.fillStyle = "black"
+        ctx.fillRect(0,0,GLASS_W,24)
+        ctx.fillStyle = "white"
+        ctx.fillText("Score", 8, 20)
+        ctx.fillText(this.score, 104, 20)
         tbSessionTransform(WORLD_SX, 0, 0, WORLD_SY, 0, 24)
     }
 
@@ -1096,6 +1090,15 @@ class Game {
         // Reset player's position to the starting position
         this.mario.x = 200
         this.mario.y = 608
+        this.mario.currentLadder = null
+        this.mario.force = 5
+        this.mario.speed = 0
+        this.mario.jumpHeight = 0
+        this.mario.isJumping = false
+
+        hammer.time = 0
+        hammer.used = 0
+        hammer.drawn = false
 
         // Reset the barrels
         this.barrels = []
@@ -1128,8 +1131,8 @@ class Game {
         ctx.fillStyle = 'white'
         ctx.font = "16px sans-serif"
         ctx.textAlign = "left"
-        ctx.fillText("Lives", 408, 44)
-        ctx.fillText(this.lives, 512, 44)
+        ctx.fillText("Lives", 408, 20)
+        ctx.fillText(this.lives, 512, 20)
         tbSessionTransform(WORLD_SX, 0, 0, WORLD_SY, 0, 24)
     }
 
@@ -1153,6 +1156,9 @@ class Game {
         /* FAST: title runs from rAF after gameOver; skip rebuild + new Image. */
         if (this._titleDrawn) return
         this._titleDrawn = 1
+        tbSessionTransform(1,0,0,1,0,0)
+        ctx.clearRect(0,0,GLASS_W,24)
+        tbSessionTransform(WORLD_SX,0,0,WORLD_SY,0,24)
         // Clear canvas
         ctx.clearRect(0, 0, this.width, this.height)
         _dkWipe = 0
@@ -1294,32 +1300,54 @@ let previous
 var _dkWipe = 0
 var _dkBg = null
 var _dkBgOn = 0
-/* CopyBits. The still level is saved once. Each mover's old glass box is put back. */
-var PIX=0,SCREEN=308000,SAVED=308064;
-
-
-
-
-function tbCopy(src,dst){return toolbox(6,src,dst,0);}
-function prepareMaps(){tbSurface(SCREEN,0,640,480,640,8);stgWrite(SCREEN+2,2);tbSurface(SAVED,PIX,640,480,640,8);}
-function savePlayfield(){tbRect(SCREEN,0,0,640,480);tbPlace(SAVED,0,0,1);tbRect(SAVED,0,0,640,480);return tbCopy(SCREEN,SAVED);}
-function restoreRect(x,y,w,h){x=Math.floor(x);y=Math.floor(y);w=Math.floor(w);h=Math.floor(h);if(x<0){w=w+x;x=0;}if(y<0){h=h+y;y=0;}if(x+w>640)w=640-x;if(y+h>480)h=480-y;if(w<1||h<1)return 0;tbRect(SAVED,x,y,w,h);tbPlace(SCREEN,x,y,1);tbRect(SCREEN,x,y,w,h);return tbCopy(SAVED,SCREEN);}
-function cbRestoreWorld(x,y,w,h){var x0,y0,ww,hh;x0=Math.floor(x*WORLD_SX);y0=Math.floor(y*WORLD_SY+24);ww=Math.floor(w*WORLD_SX);if(ww<1)ww=1;hh=Math.floor(h*WORLD_SY);if(hh<1)hh=1;return restoreRect(x0,y0,ww,hh);}
-function _dkEraseMovers() {
-    // Erase last DRAWN boxes (jump/gravity move after blit — using x/y left a trail to the top).
+// Repaint the intersecting girders and ladders under each old sprite.
+function restoreWorld(x,y,w,h) {
     ctx.fillStyle = '#000000'
-    ctx.fillRect(0, 0, WORLD_W, 40)
-    ctx.fillRect(560, 0, 80, 70)
-    var m = game.mario
-    if (_mdHas) ctx.fillRect(_mdx - 16, _mdy - 16, m.width + 32, m.height + 32)
-    var i = 0
-    while (i < game.barrels.length) {
-        var b = game.barrels[i]
-        if (b._drawX !== undefined) ctx.fillRect(b._drawX - 12, b._drawY - 12, b.width + 30, b.height + 30)
-        i = i + 1
+    ctx.fillRect(x,y,w,h)
+    _dkDirty1(x,y,w,h)
+}
+
+// Two hanging hammers on the barrel board. Keep the swing and collision
+// geometry together so a barrel can still hit the player between swings.
+var hammer = {xs:[430,700], ys:[578,177], used:0, time:0,
+              x:0, y:0, high:false, drawn:false}
+function drawHammer(x,y,high,left) {
+    ctx.fillStyle = '#b87838'
+    if (high) ctx.fillRect(x+8,y+10,6,24)
+    else ctx.fillRect(left?x+16:x-18,y+7,24,6)
+    ctx.fillStyle = '#b8c0cc'
+    ctx.fillRect(x,y,24,16)
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(x+2,y+1,20,3)
+}
+function hammerStep(m,elapsed) {
+    var i,bit,x,y
+    if (hammer.time > 0) hammer.time = Math.max(0,hammer.time-elapsed)
+    for (i=0;i<2;i++) {
+        bit=1<<i;x=hammer.xs[i];y=hammer.ys[i]
+        if (!(hammer.used&bit) && m.x<x+24 && m.x+m.width>x && m.y<y+30 && m.y+m.height>y) {
+            hammer.used = hammer.used | bit
+            hammer.time=9000
+            restoreWorld(x-3,y-3,32,42)
+            playSfx(sfxHammerGrab)
+        }
     }
-    var d = game.dk
-    if (d._drawX !== undefined) ctx.fillRect(d._drawX - 12, d._drawY - 12, 164, 168)
+    hammer.high=(Math.floor(hammer.time/160)&1)==0
+    hammer.x=hammer.high?m.x+6:(m.facingLeft?m.x-36:m.x+m.width+12)
+    hammer.y=m.y+(hammer.high?-28:22)
+}
+var sfxHammerGrab=[440,9,6,30,1]
+var sfxHammerHit=[110,12,5,-15,3]
+function hammerHits(b) {
+    return hammer.time>0 && b.x<hammer.x+24 && b.x+b.width>hammer.x &&
+           b.y<hammer.y+16 && b.y+b.height>hammer.y
+}
+function drawHammers(m) {
+    for(var i=0;i<2;i++) if(!(hammer.used&(1<<i)))drawHammer(hammer.xs[i],hammer.ys[i],true,false)
+    if(hammer.time>0){
+        drawHammer(hammer.x,hammer.y,hammer.high,m.facingLeft)
+        hammer.drawn=true
+    }
 }
 function _dkDirty1(x, y, w, h) {
     var i,pi,px,py,list,L,band,right=x+w,bottom=y+h
@@ -1339,7 +1367,7 @@ function _dkDirty1(x, y, w, h) {
             }
         }else{
             L=game.ladders[pi-_dkPN]
-            if(x<L.x+38&&right>L.x&&y<L.y+38&&bottom>L.y-L.h*15){
+            if(x<L.x+38&&right>L.x&&y<L.bottom&&bottom>L.top){
                 L.drawLadder(ctx)
             }
         }
@@ -1372,8 +1400,7 @@ function _dkBlitBg(elapsed) {
         ctx.clearRect(0, 0, WORLD_W, WORLD_H)
         game.draw(ctx)
         _dkKongFresh = 1
-        prepareMaps()
-        if (savePlayfield() >= 0) _dkBgOn = 1
+        _dkBgOn = 1
     } else {
         var m = game.mario, d = game.dk, t, k
         // Kong is also restored the frame after a full redraw (as before)
@@ -1381,15 +1408,19 @@ function _dkBlitBg(elapsed) {
         var near = paused || _dkKongFresh || d.isThrowing || d._drawX === undefined || _dkNearKong(d, m.x, m.y, m.width, m.height)
         _dkKongFresh = 0
         // The last blit plus glass rounding (cbRestoreWorld floors x, y, w, h).
+        if (hammer.drawn) {
+            restoreWorld(hammer.x-20,hammer.y-3,66,44)
+            hammer.drawn=false
+        }
         if (_mdHas) {
-            cbRestoreWorld(_mdx - 8, _mdy - 6, m.width + 16, m.height + 12)
+            restoreWorld(_mdx - 8, _mdy - 6, m.width + 16, m.height + 12)
             near = near || _dkNearKong(d, _mdx, _mdy, m.width, m.height)
         }
         var i = 0
         while (i < game.barrels.length) {
             var b = game.barrels[i]
             if (b._drawX !== undefined) {
-                cbRestoreWorld(b._drawX - 8, b._drawY - 6, b.width + 21, b.height + 17)
+                restoreWorld(b._drawX - 8, b._drawY - 6, b.width + 21, b.height + 17)
                 near = near || _dkNearKong(d, b._drawX, b._drawY, b.width + 5, b.height + 5)
             }
             near = near || b.scored || _dkNearKong(d, b.x, b.y, b.width + 5, b.height + 5)
@@ -1407,8 +1438,14 @@ function _dkBlitBg(elapsed) {
             }
             _dkKongKeep = d.loop[k][0] === _dkKongX ? 1 : 0
         }
-        if (d._drawX !== undefined && !_dkKongKeep) cbRestoreWorld(d._drawX - 12, d._drawY - 12, 164, 168)
+        if (d._drawX !== undefined && !_dkKongKeep) restoreWorld(d._drawX - 12, d._drawY - 12, 164, 168)
     }
+    // Erase last frame's barrel blits before dropping smashed barrels.
+    var write=0
+    for(var read=0;read<game.barrels.length;read++){
+        if(!game.barrels[read].smashed){game.barrels[write]=game.barrels[read];write++}
+    }
+    game.barrels.length=write
 }
 
 function update(timestamp) {
@@ -1424,6 +1461,7 @@ function update(timestamp) {
             game.loseLife()
             game.gameOver()
             if (!paused) {
+                hammerStep(game.mario,elapsed / steps)
                 game.updateMario(elapsed)
                 game.updateBarrels(elapsed)
                 game.updateDK(elapsed)
@@ -1436,6 +1474,7 @@ function update(timestamp) {
         }
         _dkDraw = 1
         /* HUD last so Kong / HELP cannot cover Score and Lives. */
+        if (!paused) drawHammers(game.mario)
         game.drawPoints()
         game.playerLives()
     }

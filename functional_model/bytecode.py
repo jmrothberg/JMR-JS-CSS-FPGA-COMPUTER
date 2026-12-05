@@ -69,10 +69,33 @@ class Op(IntEnum):
     # Bitwise (INVADERS uses `type | 0`)
     BIT_OR = 31
     BIT_AND = 32
+    BIT_XOR = 160
+    SHL = 161
+    SHR = 162
+    USHR = 163
     # First-class function value (arrows / .sort callbacks)
     MAKE_FN = 33  # arg0=entry_ip, arg1=param_count
     # Call Fn value on stack (IIFE / expr()) — PACMAN polyfill
     CALL_VAL = 34  # arg0 = argc; stack [fn, arg0..argN-1]
+
+
+def bitwise_result(op, a, b):
+    import math
+    def word(value):
+        if isinstance(value, (int, float)) and math.isfinite(value):
+            return int(value) & 0xffffffff
+        return 0
+    left, right = word(a), word(b)
+    def signed(value):
+        return ((value + 0x80000000) & 0xffffffff) - 0x80000000
+    shift = right & 31
+    if op == Op.SHL:
+        return signed(left << shift)
+    if op == Op.SHR:
+        return signed(left) >> shift
+    if op == Op.USHR:
+        return left >> shift
+    return signed(left ^ right)
 
 
 @dataclass
@@ -327,6 +350,9 @@ class VM:
                     self.stack.append(str(a) == str(b))
                 else:
                     self.stack.append(a == b)
+            elif op in (Op.BIT_XOR, Op.SHL, Op.SHR, Op.USHR):
+                b, a = self.stack.pop(), self.stack.pop()
+                self.stack.append(bitwise_result(op, a, b))
             elif op == Op.BIT_OR:
                 b, a = self.stack.pop(), self.stack.pop()
                 # Coerce None/bool like JS ToInt32-ish for `type | 0`

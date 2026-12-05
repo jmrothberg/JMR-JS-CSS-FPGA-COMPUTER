@@ -3,7 +3,7 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>PrinceB</title></head>
 <body style="margin:0;background:#000">
-<canvas id="c" width="640" height="480"></canvas>
+<canvas id="c" width="800" height="600"></canvas>
 <script data-host="chrome" src="PRINCEB.ARTJS"></script>
 <script data-host="chrome">
 // Chrome-only preview plumbing. JMR_SPR is the art manifest make_artx.py
@@ -58,7 +58,7 @@ window.JMR_SPR = ["PRINCE-0.png", "PRINCE-1.png", "PRINCE-2.png", "PRINCE-3.png"
 
 var ctx = document.querySelector("canvas").getContext("2d");
 tbSessionProperty(ctx, 0, 8);
-tbSessionProperty(ctx, 1, 1);
+tbSessionProperty(ctx, 1, 2);
 tbSessionProperty(ctx, 2, "Prince B|Prince moved by the original Apple II|move tables. Arrows run, jump, climb|and crouch.");
 
 ctx.imageSmoothingEnabled = false;

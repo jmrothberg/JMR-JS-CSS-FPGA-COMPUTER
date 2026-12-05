@@ -1,15 +1,5 @@
-# resources/system/
+# Finder resources
 
-| File | Purpose |
-|---|---|
-| `system.json` | Editable source of `SYSTEM.SYS`: system font, captions |
-| `defaults.json` | Source of the fallback built into the hardware. Do not edit for a card update |
-| `examples/` | Alternative source files |
-| `art/` | The Enterprise picture for Finder's About box. `tools/make_finder_about_art.py` builds it into `storage/FINDER-0.png` |
+`system.json` defines the fonts, labels, and dialog geometry packed into `storage/SYSTEM.SYS`. Run `python3 tools/build_system_resources.py` from the root after editing it. `defaults.json` supplies the hardware fallback.
 
-```sh
-python3 tools/build_system_resources.py --image card.img
-```
-
-Fields, limits and the binary format:
-[docs/SYSTEM_RESOURCES.md](../../docs/SYSTEM_RESOURCES.md).
+`macintosh-save.example.json` demonstrates an alternate Save dialog. `enterprise_source.webp` is the original About-box artwork and `enterprise_about.png` is its monochrome rendering.

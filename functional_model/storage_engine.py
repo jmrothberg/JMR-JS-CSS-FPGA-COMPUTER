@@ -14,7 +14,7 @@ from typing import List, Optional
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_STORAGE = ROOT / "storage"
-DEFAULT_CARD = ROOT / "card.img"
+DEFAULT_CARD = ROOT / "build" / "development.img"
 _HIDE_SUFFIX = {".JSH", ".JSB", ".ART", ".ARTX", ".ARTJS", ".ARJ", ".ICON", ".ICN"}
 # DIR is the catalog of TITLES. The self-hosted compiler's programs live on
 # the card as ordinary .HTML/.JSH pairs — that is what lets the machine one

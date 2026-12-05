@@ -23,11 +23,11 @@ SRAM_BYTES = 8 * 1024 * 1024  # 4M x 16
 
 class SramEngine:
     def __init__(self) -> None:
-        self.mem = bytearray(SRAM_BYTES)
+        self.mem = bytearray(64 * 1024 * 1024)
         self.loaded_bytes = 0  # last ASET payload size (MEM report / debug)
 
     def clear(self) -> None:
-        self.mem[:] = bytes(SRAM_BYTES)
+        self.mem[:SRAM_BYTES] = bytes(SRAM_BYTES)
         self.loaded_bytes = 0
 
     def load(self, payload: bytes, base: int = 0) -> None:

@@ -9,7 +9,7 @@
 <!-- Moves: blocking, endure, high-kick, high-punch, jumping, low-kick, low-punch, spin-kick, squating, stand, uppercut, walking, walking-backward -->
 <!-- Frames/move caps: {"blocking": 12, "endure": 12, "high-kick": 12, "high-punch": 12, "jumping": 12, "low-kick": 12, "low-punch": 12, "spin-kick": 3, "squating": 12, "stand": 12, "uppercut": 12, "walking": 12, "walking-backward": 12} -->
 <!-- ASET ~3825708 bytes, 3 sprites -->
-<canvas id="gameCanvas" width="640" height="480"></canvas>
+<canvas id="gameCanvas" width="800" height="600"></canvas>
 <script data-host="chrome" src="CBMKCA.ARTJS"></script>
 <script data-host="chrome">
 // Chrome-only. Maps the machine's sprite handles to the real PNGs.
@@ -41,7 +41,7 @@ var canvas = document.querySelector("canvas");
 var c = canvas.getContext("2d");
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(c,0,8);
-tbSessionProperty(c,1,1);
+tbSessionProperty(c,1,2);
 tbSessionProperty(c,2,"MK Big CPU|Fight the computer. W A S D move,|F punches, G kicks. Enter starts.");
 
 c.imageSmoothingEnabled = false;
@@ -530,10 +530,31 @@ var PIX=0,SCREEN=308000,SAVED=308064,cbOn=0,cbBox=0;
 
 
 
-function tbCopy(src,dst){return toolbox(6,src,dst,0);}
-function prepareMaps(){tbSurface(SCREEN,0,640,480,640,8);stgWrite(SCREEN+2,2);tbSurface(SAVED,PIX,640,480,640,8);}
-function savePlayfield(){tbRect(SCREEN,0,0,640,480);tbPlace(SAVED,0,0,1);tbRect(SAVED,0,0,640,480);return tbCopy(SCREEN,SAVED);}
-function restoreRect(x,y,w,h){x=Math.floor(x);y=Math.floor(y);w=Math.floor(w);h=Math.floor(h);if(x<0){w=w+x;x=0;}if(y<0){h=h+y;y=0;}if(x+w>640)w=640-x;if(y+h>480)h=480-y;if(w<1||h<1)return 0;tbRect(SAVED,x,y,w,h);tbPlace(SCREEN,x,y,1);tbRect(SCREEN,x,y,w,h);return tbCopy(SAVED,SCREEN);}
+// BEGIN shared game_cache_client.js
+// Physical bounds of the static portion of a 640x480 logical game.
+// The pixel buffer starts at arena byte zero and ends before its descriptors.
+var gameCacheBounds=[0,0,0,0];
+function gameCacheInit(screen,saved,x,y,right,bottom){
+ var left=Math.floor(x*1.25),top=Math.floor(y*tbGameScaleY);
+ var end=Math.min(800,Math.ceil(right*1.25)),base=Math.min(578,Math.ceil(bottom*tbGameScaleY));
+ gameCacheBounds=[left,top,end,base];
+ tbScreen(screen);tbSurface(saved,0,end-left,base-top,end-left,8);
+}
+function gameCacheCopy(screen,saved,restore,x,y,w,h){
+ var bounds=gameCacheBounds;
+ var left=Math.max(bounds[0],Math.floor(x*1.25)),top=Math.max(bounds[1],Math.floor(y*tbGameScaleY));
+ var right=Math.min(bounds[2],Math.ceil((x+w)*1.25)),bottom=Math.min(bounds[3],Math.ceil((y+h)*tbGameScaleY));
+ w=right-left;h=bottom-top;
+ if(w<=0||h<=0)return 0;
+ tbRect(screen,left,22+top,w,h);tbRect(saved,left-bounds[0],top-bounds[1],w,h);
+ if(restore){tbPlace(screen,left,22+top,1);return tbCopyBits(saved,screen);}
+ tbPlace(saved,left-bounds[0],top-bounds[1],1);return tbCopyBits(screen,saved);
+}
+// END shared game_cache_client.js
+
+function prepareMaps(){gameCacheInit(SCREEN,SAVED,0,130,640,430);}
+function savePlayfield(){return gameCacheCopy(SCREEN,SAVED,0,0,0,640,480);}
+function restoreRect(x,y,w,h){x=Math.floor(x);y=Math.floor(y);w=Math.floor(w);h=Math.floor(h);if(x<0){w=w+x;x=0;}if(y<0){h=h+y;y=0;}if(x+w>640)w=640-x;if(y+h>480)h=480-y;if(w<1||h<1)return 0;return gameCacheCopy(SCREEN,SAVED,1,x,y,w,h);}
 function cbBack(obj){if(obj._cb)restoreRect(obj._cx,obj._cy,obj._cw,obj._ch);}
 function cbKeep(obj,x,y,w,h){obj._cx=Math.floor(x);obj._cy=Math.floor(y);obj._cw=w;obj._ch=h;obj._cb=1;}
 function draw() {

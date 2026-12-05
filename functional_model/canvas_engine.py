@@ -1,7 +1,7 @@
-"""Canvas model — 640×480×8 indexed pixels and a256-entry RGB palette.
+"""Canvas model — 800×600×8 indexed pixels and a256-entry RGB palette.
 
 The FPGA uses one persistent BRAM draw bank (jmr_mini_fb), presented to a
-DDR3 front image for scanout. This Python model keeps draw and presentation
+dedicated UltraRAM front image for scanout. This Python model keeps draw and presentation
 images as bytearray subclasses; its legacy swap method is a model API, not
 a claim that the FPGA alternates two draw banks.
 """
@@ -12,24 +12,24 @@ from typing import List, Optional, Tuple
 
 from .font8 import CHAR_H, CHAR_W, glyph
 
-WIDTH = 640
-HEIGHT = 480
-FB_BYTES = WIDTH * HEIGHT  # 307_200
+WIDTH = 800
+HEIGHT = 600
+FB_BYTES = WIDTH * HEIGHT  # 480,000 bytes
 
 def game_viewport_y(y):
     """Center-sample the full logical game into screen rows 24..479."""
-    return max(0,min(HEIGHT-1,((2*(int(y)-24)+1)*HEIGHT)//(2*(HEIGHT-24))))
+    return max(0,min(479,((2*(int(y)-24)+1)*480)//912))
 
 # Dense 8×8 monitor grid (games overlay / host twin).
 COLS = WIDTH // CHAR_W  # 80
 ROWS = HEIGHT // CHAR_H  # 60
 # HDMI console truth — matches rtl/video/jmr_text_hdmi_scanout.sv
-# 64×16 cells, 8×16 pixels (glyph doubled vertically), letterboxed in 640×480.
+# 64×16 cells, 8×16 pixels (glyph doubled vertically), letterboxed in 800×600.
 CONSOLE_COLS = 64
 CONSOLE_ROWS = 16
 CONSOLE_CELL_H = 16
-CONSOLE_ORIGIN_X = 64
-CONSOLE_ORIGIN_Y = 112
+CONSOLE_ORIGIN_X = (WIDTH - CONSOLE_COLS * CHAR_W) // 2
+CONSOLE_ORIGIN_Y = (HEIGHT - CONSOLE_ROWS * CONSOLE_CELL_H) // 2
 CONSOLE_VISIBLE_LINES = 16  # last N console lines painted on glass
 
 
@@ -384,12 +384,12 @@ class CanvasEngine:
         oi = 0
         viewport=bool(getattr(self,'display_game_viewport',False))
         for y in range(HEIGHT):
-            if viewport and y<24:
+            if viewport and (y<24 or y>=480):
                 oi+=WIDTH*3
                 continue
             fi=(game_viewport_y(y) if viewport else y)*WIDTH
             for x in range(WIDTH):
-                r,g,b=pal[self.front[fi+x]]
+                r,g,b=(0,0,0) if viewport and x>=640 else pal[self.front[fi+x]]
                 out[oi]=r;out[oi+1]=g;out[oi+2]=b;oi+=3
         for x, y, width, height, rgba in getattr(self, "display_overlays", ()):
             for row in range(height):

@@ -540,6 +540,8 @@ module jmr_js_vm_exec64 (
     input  logic [7:0] p_vfe_i,
     input  logic [13:0] vfn_next,
     input  logic [31:0] vframe_no,
+    input  logic [63:0] frame_timestamp,
+    input  logic        frame_timestamp_ready,
     input  logic vfree_ok,
     input  logic [13:0] p_vgc_clear_i,
     input  logic p_vgc_halt_after,
@@ -752,7 +754,7 @@ module jmr_js_vm_exec64 (
                      (op == OP_DIV) || (op == OP_MOD) ||
                      (op == OP_LT)  || (op == OP_GT)  || (op == OP_EQ)  ||
                      (op == OP_NEG) || (op == OP_NOT) ||
-                     (op == OP_BIT_OR) || (op == OP_BIT_AND) ||
+                     (op == OP_BIT_OR) || (op == OP_BIT_AND) || (op == OP_BIT_XOR) || (op == OP_SHL) || (op == OP_SHR) || (op == OP_USHR) ||
                      (op == OP_POP) || (op == OP_DUP) ||
                      (op == OP_JUMP) || (op == OP_JIF);
     endfunction
@@ -762,7 +764,7 @@ module jmr_js_vm_exec64 (
                   (op == OP_ADD) || (op == OP_SUB) || (op == OP_MUL) ||
                   (op == OP_DIV) || (op == OP_LT)  || (op == OP_GT)  ||
                   (op == OP_EQ)  || (op == OP_MOD) || (op == OP_NEG) ||
-                  (op == OP_NOT) || (op == OP_BIT_OR) || (op == OP_BIT_AND) ||
+                  (op == OP_NOT) || (op == OP_BIT_OR) || (op == OP_BIT_AND) || (op == OP_BIT_XOR) || (op == OP_SHL) || (op == OP_SHR) || (op == OP_USHR) ||
                   (op == OP_POP) || (op == OP_DUP) ||
                   (op == OP_JUMP) || (op == OP_JIF);
     endfunction
@@ -1173,7 +1175,7 @@ module jmr_js_vm_exec64 (
     // acc + mcand*mplier while consuming sparse mantissas in fewer beats.
     // Fixed wiring avoids variable 106-bit and 53-bit barrel shifters. The
     // complete 106-bit product and existing rounding remain unchanged.
-    // Date.now (nwm_*) retains its independent, background 53-beat engine.
+    // Frame time comes from the parent VM.
     logic         fpm_busy, fpm_req, fpm_req_n;
     logic [5:0]   fpm_cnt;
     logic [105:0] fpm_acc, fpm_mcand;
@@ -1348,14 +1350,6 @@ module jmr_js_vm_exec64 (
         end
     end
     logic [52:0]  fpm_ma_n, fpm_mb_n;
-    logic         nwm_busy, nwm_pack;
-    logic [5:0]   nwm_cnt;
-    logic [105:0] nwm_acc, nwm_mcand;
-    logic [52:0]  nwm_mplier;
-    logic [10:0]  nwm_ea, nwm_eb;
-    logic         nwm_sign;
-    logic [63:0]  now_v64_q;
-    logic [31:0]  nwm_vf_q;
     // Method-lookup cache: 8 entries of (cls,key)->mip, misses (FFFF)
     // included — builtin calls (ctx.fillRect, arr.push) repeat the same
     // miss every frame. Hit answers in the same beat the CALL op runs, so
@@ -2022,8 +2016,7 @@ module jmr_js_vm_exec64 (
             cm_mip <= 16'hFFFF;
             cm_key <= 16'd0;
             lsv_scan <= 1'b0; lsv_op <= 2'd0;
-            fpm_busy <= 1'b0; fpm_req <= 1'b0; nwm_busy <= 1'b0; nwm_pack <= 1'b0;
-            now_v64_q <= 64'd0; nwm_vf_q <= 32'hFFFFFFFF;
+            fpm_busy <= 1'b0; fpm_req <= 1'b0;
             lsv_ev <= 64'd0; lsv_fn <= 64'd0; lsv_push <= 64'd0; lsv_base <= 12'd0;
             cm_cls <= 16'd0;
             cm_win <= 1'b0;
@@ -2096,39 +2089,6 @@ module jmr_js_vm_exec64 (
                     end
                 end
                 fpm_req <= fpm_req_n;
-                if (nwm_busy) begin
-                    if (nwm_pack) begin
-                        // The final 106-bit addition is already in nwm_acc.
-                        // Round/pack on the next beat; consumers still hold busy.
-                        now_v64_q <= v64_mul_pack(nwm_sign, nwm_ea, nwm_eb, nwm_acc);
-                        nwm_busy <= 1'b0;
-                        nwm_pack <= 1'b0;
-                    end else begin
-                        if (nwm_mplier[0]) nwm_acc <= nwm_acc + nwm_mcand;
-                        nwm_mcand <= nwm_mcand << 1;
-                        nwm_mplier <= nwm_mplier >> 1;
-                        nwm_cnt <= nwm_cnt + 6'd1;
-                        if (nwm_cnt == 6'd52) nwm_pack <= 1'b1;
-                    end
-                end else if (vframe_no != nwm_vf_q) begin
-                    // frame clock product: v64_int32_number(vframe_no) x 16.666...
-                    logic [63:0] nva;
-                    nva = v64_int32_number(vframe_no);
-                    nwm_vf_q <= vframe_no;
-                    if (nva[62:0] == 63'd0) begin
-                        now_v64_q <= {nva[63] ^ 1'b0, 63'd0};
-                    end else begin
-                        nwm_busy <= 1'b1;
-                        nwm_cnt <= 6'd0;
-                        nwm_pack <= 1'b0;
-                        nwm_acc <= 106'd0;
-                        nwm_mcand <= 106'({(nva[62:52] != 0), nva[51:0]});
-                        nwm_mplier <= {1'b1, 52'h0aaaaaaaaaab};
-                        nwm_sign <= nva[63];
-                        nwm_ea <= nva[62:52];
-                        nwm_eb <= 11'h403;
-                    end
-                end
                 lsv_scan <= lsv_scan_n;
                 lsv_op <= lsv_op_n;
                 lsv_ev <= lsv_ev_n;
@@ -2785,12 +2745,7 @@ module jmr_js_vm_exec64 (
     `define VST_REL(addr) (((((vsp_hs)>(addr)) && (((vsp_hs)-(addr)-12'd1)<12'd16))) ? 4'((vsp_hs)-(addr)-12'd1) : 4'd0)
     `define VST_AT(addr) vst_s[`VST_REL(addr)]
 
-    // Frame clock (performance.now / Date.now / getTime): all three
-    // opcode branches compute the SAME product, so one shared instance
-    // serves them — this removes two full 53x53 comb multipliers.
-    // now_v64 comes from the nwm engine (now_v64_q), recomputed over 54
-    // beats whenever vframe_no changes; consumers hold on nwm_busy.
-
+    // All clock reads use the timestamp computed once per frame in the parent.
     // Comb pack/normalize/round on a REGISTERED 106-bit product — the
     // 53x53 comb multiply itself (477 series CARRY4s, the -250ns path)
     // moved to 53-beat shift-add engines.
@@ -2858,7 +2813,7 @@ module jmr_js_vm_exec64 (
         end
     endfunction
     // v64_mul_task deleted: the comb 53x53 multiply moved to
-    // the fpm/nwm shift-add engines; packing lives in v64_mul_pack.
+    // the floating-point shift-add engine; packing lives in v64_mul_pack.
     // len<=65535 and scale<=15: exact width fits23bits. Balanced
     // shift/add avoids another multiplier beside the shared font product.
     // Intersect original signed geometry before narrowing to raster ports.
@@ -3958,7 +3913,7 @@ module jmr_js_vm_exec64 (
                                 if (vsp >= 12'(STACK_DEPTH)) begin
                                     machine_fault_n = 1'b1; fault_code_n = 8'd1; fault_site_n = 16'd3361;
                                     running_n = 1'b0; state_n = S_DONE;
-                                end else if (opw[23:17] != 0) begin
+                                end else if (opw[23:18] != 0) begin
                                     machine_fault_n = 1'b1; fault_code_n = 8'd5; fault_site_n = 16'd3364;
                                     running_n = 1'b0; state_n = S_DONE;
                                 end else if (this_ok &&
@@ -4074,7 +4029,7 @@ module jmr_js_vm_exec64 (
                                 if (vsp == 0) begin
                                     machine_fault_n = 1'b1; fault_code_n = 8'd1; fault_site_n = 16'd3423;
                                     running_n = 1'b0; state_n = S_DONE;
-                                end else if (opw[23:17] != 0) begin
+                                end else if (opw[23:18] != 0) begin
                                     machine_fault_n = 1'b1; fault_code_n = 8'd5; fault_site_n = 16'd3426;
                                     running_n = 1'b0; state_n = S_DONE;
                                 end else if (this_ok &&
@@ -4949,11 +4904,11 @@ module jmr_js_vm_exec64 (
                                         8'd35: begin // performance.now
                                             logic [63:0] frame_number;
                                             frame_number = v64_int32_number(vframe_no);
-                                            if (nwm_busy) begin
+                                            if (!frame_timestamp_ready) begin
                                                 opnd_n = 1'b1; opnd2_n = 1'b1; opnd3_n = 1'b1;
                                                 state_n = S_V64_EXEC;
                                             end else begin
-                                            result = now_v64_q;
+                                            result = frame_timestamp;
                                             vst_wr(base, result);
                                             vsp_n = base + 12'd1;
                                             ip_n = ip + 16'd1;
@@ -5435,11 +5390,11 @@ module jmr_js_vm_exec64 (
                                     logic [63:0] now_result;
                                     logic [11:0] now_base;
                                     now_base = vsp_hs - argc - 12'd1;
-                                    if (nwm_busy) begin
+                                    if (!frame_timestamp_ready) begin
                                         opnd_n = 1'b1; opnd2_n = 1'b1; opnd3_n = 1'b1;
                                         state_n = S_V64_EXEC;
                                     end else begin
-                                    now_result = now_v64_q;
+                                    now_result = frame_timestamp;
                                     vst_wr(now_base, now_result);
                                     vsp_n = now_base + 12'd1;
                                     ip_n = ip + 16'd1;
@@ -6070,9 +6025,9 @@ module jmr_js_vm_exec64 (
                                         // Primitive GET_PROP: canvas width/height
                                         // defaults. Not a live object/array.
                                         if (opw[23:8] == id_width)
-                                            result = v64_int32_number(32'd640);
+                                            result = v64_int32_number(32'd800);
                                         else if (opw[23:8] == id_height)
-                                            result = v64_int32_number(32'd480);
+                                            result = v64_int32_number(32'd600);
                                         else if (id_disp != 16'hFFFF &&
                                                  opw[23:8] == id_disp)
                                             // `if (document.dispatchEvent)`:
@@ -7801,11 +7756,11 @@ module jmr_js_vm_exec64 (
                                     // (exec32 obj_cls FFFD twin).
                                     begin
                                         logic [63:0] ts;
-                                        if (nwm_busy) begin
+                                        if (!frame_timestamp_ready) begin
                                             opnd_n = 1'b1; opnd2_n = 1'b1; opnd3_n = 1'b1;
                                             state_n = S_V64_EXEC;
                                         end else begin
-                                        ts = now_v64_q;
+                                        ts = frame_timestamp;
                                         vst_wr(base, ts);
                                         vsp_n = base + 12'd1;
                                         ip_n = ip + 16'd1;
@@ -8191,7 +8146,7 @@ module jmr_js_vm_exec64 (
                                     end
                                 end
                             end
-                            OP_BIT_OR, OP_BIT_AND: begin
+                            OP_BIT_OR, OP_BIT_AND, OP_BIT_XOR, OP_SHL, OP_SHR, OP_USHR: begin
                                 `ifndef SYNTHESIS
                                 alu_window_check = (vsp >= 12'd2);
                                 `endif
@@ -8203,10 +8158,18 @@ module jmr_js_vm_exec64 (
                                     // ToInt32: BOOL true|false, not a Number-only fault
                                     left_int = v64_to_int32(vst_s[1]);
                                     right_int = v64_to_int32(vst_s[0]);
-                                    bit_result = (opw[7:0] == OP_BIT_OR)
-                                               ? left_int | right_int
-                                               : left_int & right_int;
-                                    vst_simple_wr(vsp - 12'd2, v64_int32_number(bit_result));
+                                    case (opw[7:0])
+                                        OP_BIT_OR: bit_result = left_int | right_int;
+                                        OP_BIT_AND: bit_result = left_int & right_int;
+                                        OP_BIT_XOR: bit_result = left_int ^ right_int;
+                                        OP_SHL: bit_result = left_int << right_int[4:0];
+                                        OP_SHR: bit_result = $signed(left_int) >>> right_int[4:0];
+                                        default: bit_result = left_int >> right_int[4:0];
+                                    endcase
+                                    if (opw[7:0] == OP_USHR && bit_result[31])
+                                        vst_simple_wr(vsp - 12'd2, {1'b0,11'd1054,bit_result[30:0],21'b0});
+                                    else
+                                        vst_simple_wr(vsp - 12'd2, v64_int32_number(bit_result));
                                     vsp_n = vsp - 12'd1;
                                     ip_n = ip + 16'd1;
                                     code_raddr_n = 16'(ops_base + ip + 16'd1);

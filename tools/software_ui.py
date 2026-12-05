@@ -52,7 +52,7 @@ def lower(source):
             start=t.start()
             if i>=2 and tokens[i-1].group()=='.' and tokens[i-2].lastgroup=='ID':start=tokens[i-2].start()
             edits.append((start,t.end(),'tbSessionListen' if name=='addEventListener' else 'tbSessionFrame'))
-        if name=='setTransform' and i>=2 and tokens[i-1].group()=='.' and tokens[i-2].lastgroup=='ID':
+        if name=='setTransform' and i>=2 and tokens[i-2].group()!='_ku_native' and tokens[i-1].group()=='.' and tokens[i-2].lastgroup=='ID':
             edits.append((tokens[i-2].start(),t.end(),'tbSessionTransform'))
         i+=1
     for start,end,replacement in sorted(edits,reverse=True):

@@ -10,8 +10,8 @@ from .canvas_engine import CanvasEngine
 from .desktop_icons import GENERIC_PROGRAM_ICON
 
 ROOT = Path(__file__).resolve().parents[1]
-FONT = json.loads((ROOT / 'assets/desktop/chicago-12.json').read_text())['glyphs']
-ARROW = json.loads((ROOT / 'assets/desktop/mac-arrow.json').read_text())
+FONT = json.loads((ROOT / 'desktop/chicago-12.json').read_text())['glyphs']
+ARROW = json.loads((ROOT / 'desktop/mac-arrow.json').read_text())
 # 16x16 watch. Shown while a compile is running, until the next real screen.
 WATCH = {'data':[0,2016,3120,4104,8580,8580,16770,16578,17346,16392,8208,8224,4160,3456,1920,0],
          'mask':[0,2016,4080,8184,16380,16380,32766,32766,32766,32766,16380,16380,8184,4080,2016,0]}
@@ -165,7 +165,7 @@ def rgb332(value):
 # Coordinates are relative to the disk window unless absolute=True.
 # Each record: x,y,width,height,colour,condition,absolute.
 RECTS = [
-    (0,0,640,22,255,'always',True), (0,21,640,1,0,'always',True),
+    (0,0,800,22,255,'always',True), (0,21,800,1,0,'always',True),
     (0,0,548,354,0,'window',False), (1,1,546,352,255,'window',False),
     (2,2,544,22,0x77,'window',False),
     (2,24,544,1,0,'window',False), (2,47,544,1,0,'window',False),
@@ -290,8 +290,8 @@ class Desktop:
 
     def render(self):
         back=self.canvas.back
-        for y in range(22,480):
-            back[y*640:(y+1)*640]=bytes([0x5b,0x7b] if y&1 else [0x7b,0x5b])*320
+        for y in range(22,600):
+            back[y*800:(y+1)*800]=bytes([0x5b,0x7b] if y&1 else [0x7b,0x5b])*400
         for x,y,w,h,c,condition,absolute in RECTS:
             if condition=='window' and not self.window: continue
             self._rect(x+(0 if absolute else self.wx),y+(0 if absolute else self.wy),w,h,c)
@@ -338,7 +338,7 @@ class Desktop:
         self.canvas.present();self.dirty=False
 
     def pointer(self,x,y,buttons):
-        x,y=max(0,min(639,x)),max(0,min(479,y));down=bool(buttons&1 and not self.buttons&1)
+        x,y=max(0,min(799,x)),max(0,min(599,y));down=bool(buttons&1 and not self.buttons&1)
         self.x,self.y,self.buttons=x,y,buttons
         if self.drag is not None:
             if buttons&1:

@@ -43,7 +43,7 @@
   181 NOT 182 STEP 183-193 + - * / ^ AND OR > = < MOD, 194.. functions.
   Reserved session bytes are untouched.
 -->
-<canvas id="gameCanvas" width="640" height="480"></canvas>
+<canvas id="gameCanvas" width="800" height="600"></canvas>
 <script>
 var G=[" ","!","\"","#","$","%","&","'","(",")","*","+",",","-",".","/",
 "0","1","2","3","4","5","6","7","8","9",":",";","<","=",">","?",
@@ -116,35 +116,51 @@ function pint(v){NBN=0;wint(v);pbuf(NBN);}
 function pname(a){var c=stgRead(a);while(c!=0){putc(c);a=a+1;c=stgRead(a);}}
 function pstr(k){var d=TD[k],a=Math.floor(d/256),n=d-a*256,i=0;while(i<n){putc(stgRead(a+i));i=i+1;}}
 function cls(){tbFill(4096,32,1024);cur=0;full=1;}
+// One cell always represents the same TRS-80 byte, including its 2x3 graphics.
+var cellW=8,cellH=18,gridX=24,gridY=88;
+function sizeScreen(){
+ var win=tbWindowBounds(),w=win[2]-36,h=win[3]-76;
+ var cw=Math.max(8,Math.floor(w/64)),ch=Math.max(18,Math.floor(h/16));
+ var x=24+Math.max(0,Math.floor((w-64*cw)/2)),y=88+Math.max(0,Math.floor((h-16*ch)/2));
+ if(cw!=cellW||ch!=cellH||x!=gridX||y!=gridY)full=1;
+ cellW=cw;cellH=ch;gridX=x;gridY=y;
+}
 function dcell(x,y,c){
- var b=0;
- ctx.fillStyle="#000000";ctx.fillRect(x,y,8,18);
+ var b=0,l,t,r,h;
+ ctx.fillStyle="#000000";ctx.fillRect(x,y,cellW,cellH);
  if(c>=128&&c<192){
   c=c-128;ctx.fillStyle="#33FF33";
-  while(b<6){if((c&P2[b])!=0)ctx.fillRect(x+(b%2)*4,y+Math.floor(b/2)*6,4,6);b=b+1;}
- }else if(c>32&&c<128){ctx.fillStyle="#33FF33";ctx.fillText(G[c-32],x,y+13);}
+  while(b<6){
+   if((c&P2[b])!=0){
+    l=Math.floor((b%2)*cellW/2);r=Math.floor((b%2+1)*cellW/2);
+    t=Math.floor(Math.floor(b/2)*cellH/3);h=Math.floor((Math.floor(b/2)+1)*cellH/3);
+    ctx.fillRect(x+l,y+t,r-l,h-t);
+   }b=b+1;
+  }
+ }else if(c>32&&c<128){ctx.fillStyle="#33FF33";ctx.fillText(G[c-32],x+Math.floor((cellW-8)/2),y+Math.floor((cellH+8)/2));}
 }
 function pxs(n){
- var p=tbPortBounds(),h=n*18,x=56+p[4],y=116+p[5];
- if(p[0]>x||p[1]>y||p[2]<x+512||p[3]<y+288||x<0||y<22||x+512>640||y+288>480)return -1;
+ var p=tbPortBounds(),h=n*cellH,x=gridX+p[4],y=gridY+p[5],w=64*cellW,rows=16*cellH;
+ if(p[0]>x||p[1]>y||p[2]<x+w||p[3]<y+rows)return -1;
  tbScreen(800);tbScreen(864);
- tbRect(800,x,y+h,512,288-h);tbRect(864,0,0,512,288-h);tbPlaceScreen(864,56,116,1);
+ tbRect(800,x,y+h,w,rows-h);tbRect(864,0,0,w,rows-h);tbPlaceScreen(864,gridX,gridY,1);
  return tbCopyBits(800,864);
 }
 function flush(){
  var r=0,i,c,x,y,e,p;
+ sizeScreen();
  if(scrollN){
   if(full||scrollN>=16||pxs(scrollN)<0)full=1;
   else{
    i=scrollN*64;tbMove(5120+i,5120,1024-i);tbFill(5120+1024-i,32,i);
-   ctx.fillStyle="#000000";ctx.fillRect(56,116+(16-scrollN)*18,512,scrollN*18);
+   ctx.fillStyle="#000000";ctx.fillRect(gridX,gridY+(16-scrollN)*cellH,64*cellW,scrollN*cellH);
    while(r<16){RD[r]=1;r=r+1;}
    if(curShown>=0){curShown=curShown-scrollN*64;if(curShown<0)curShown=-1;}
   }
   scrollN=0;
  }
  if(full){
-  full=0;ctx.fillStyle="#000000";ctx.fillRect(56-8,116-8,528,16*18+16);
+  full=0;ctx.fillStyle="#000000";ctx.fillRect(24,88,tbWindowBounds()[2]-36,tbWindowBounds()[3]-76);
   tbFill(5120,32,1024);r=0;while(r<16){RD[r]=1;r=r+1;}curShown=-1;
  }
  p=(md==0||md==2)&&fc%32<20?cur:-1;
@@ -153,14 +169,14 @@ function flush(){
  r=0;
  while(r<16){
   if(RD[r]){
-   RD[r]=0;i=r*64;e=i+64;y=116+r*18;x=56;
-   while(i<e){c=stgRead(4096+i);if(c!=stgRead(5120+i)){stgWrite(5120+i,c);dcell(x,y,c);}i=i+1;x=x+8;}
+   RD[r]=0;i=r*64;e=i+64;y=gridY+r*cellH;x=gridX;
+   while(i<e){c=stgRead(4096+i);if(c!=stgRead(5120+i)){stgWrite(5120+i,c);dcell(x,y,c);}i=i+1;x=x+cellW;}
   }
   r=r+1;
  }
  if(p>=0&&stgRead(5120+p)!=255){
   stgWrite(5120+p,255);ctx.fillStyle="#33FF33";
-  ctx.fillRect(56+(p%64)*8,116+Math.floor(p/64)*18+14,8,3);
+  ctx.fillRect(gridX+(p%64)*cellW,gridY+(Math.floor(p/64)+1)*cellH-4,cellW,3);
  }
  curShown=p;
 }

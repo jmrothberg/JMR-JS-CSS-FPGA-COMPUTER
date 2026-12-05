@@ -1,5 +1,5 @@
 // Shared bounded draw emission. The result is temporary, reused storage.
-var tbClientClip=[0,0,640,480];
+var tbClientClip=[0,0,800,600];
 function tbDrawBounds(x,y,w,h){
  var p=tbPortBounds();
  tbClientClip[0]=Math.max(x,p[0]-p[4]);tbClientClip[1]=Math.max(y,p[1]-p[5]);

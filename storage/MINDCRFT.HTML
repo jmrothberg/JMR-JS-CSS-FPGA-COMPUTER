@@ -1,11 +1,11 @@
 <!-- jmr-clean-ui: session-v3-explicit -->
 <!-- jmr-toolbox: resident-v2 -->
 <!DOCTYPE html><html><head><title>Mindcraft 3D</title></head><body>
-<canvas id="c" width="640" height="480"></canvas><script>
+<canvas id="c" width="800" height="600"></canvas><script>
 // Software voxel DDA. Textured software renderer for run99; no WebGL or browser-only APIs.
 // 20x20x16 editable voxels; each row is a short array on the FPGA VM.
 var ctx=document.getElementById("c").getContext("2d");
-tbSessionProperty(ctx,0,8);tbSessionProperty(ctx,1,1);
+tbSessionProperty(ctx,0,8);tbSessionProperty(ctx,1,2);
 tbSessionProperty(ctx,2,"Mindcraft 3D|WASD walk. Arrows look. Space jump.|Move mouse to look; stop to hold view.|Left click mines; right click places.|1-8 select. E pack. C craft. P pause.");
 tbSessionMenus(ctx,"Game|New World=160|Pause=161|Help=162;World|Creative Flight=163|Walking=164|Morning=165|Night=166;View|Fast=167|Fine=168|Balanced=171;Player|Inventory=169|Craft=170");
 var world=[], inv=[], keys=[], palette=["#88BBEE","#5C9D3B","#8B623D","#929599","#6C7078","#765134","#39763D","#DCCA83","#C49558","#D8B68A","#52545C","#C4AA7D","#62DDE6","#353844","#F1DA62"];
@@ -14,7 +14,7 @@ var bar=[2,4,5,7,8,9,14,12];
 var px=10.5,py=9,pz=10.5,yaw=0,pitch=-0.15,fly=0,vel=0,ground=0;
 var sel=0,mode=0,night=0,quality=8,row=0,dirty=1,painting=0;
 var cx=0,cy=0,cz=0,ca=0,cp=0,cs=0,sn=0,pc=0,ps=0;
-var mx=320,my=236,mouseOn=0,lookX=0,lookY=0,dx=0,dy=0,dz=0;
+var mx=320,my=208,mouseOn=0,lookX=0,lookY=0,dx=0,dy=0,dz=0;
 var hx=-1,hy=-1,hz=-1,bx=0,by=0,bz=0,hit=0,face=0,dist=0;
 var msg="Left click: mine. Right click: place.",ttl=120,seed=1729,frames=0;
 function sine(a){var b;a=a%6.2831853;if(a>3.14159265)a=a-6.2831853;if(a<-3.14159265)a=a+6.2831853;b=a*a;return a*(1-b/6+b*b/120-b*b*b/5040+b*b*b*b/362880);}
@@ -112,14 +112,14 @@ function key(e){
 }
 function up(e){if(e.keyCode<90)keys[e.keyCode]=0;}
 function click(e){
- if(e.clientY<40)return;mx=320;my=236;mouseOn=0;
+ if(e.clientY<0)return;mx=320;my=208;mouseOn=0;
  if(e.clientY>=420){sel=Math.floor((e.clientX-112)/52);if(sel<0)sel=0;if(sel>7)sel=7;dirty=1;return;}
  if(mode!==0){mode=0;dirty=1;return;}
  if(e.button===2)place();else if(e.button===0)mine();
 }
 function mouse(e){
  var x,y,ax,ay;x=e.clientX;y=e.clientY;
- if(mode!==0||y<40||y>=416){mouseOn=0;return;}
+ if(mode!==0||y<0||y>=416){mouseOn=0;return;}
  if(mouseOn){ax=x-mx;ay=y-my;
  // Ignore re-entry/warp jumps. Only pointer displacement turns the view.
  if(Math.abs(ax)<100&&Math.abs(ay)<100){lookX=lookX+ax*0.005;lookY=lookY-ay*0.005;}}
@@ -148,7 +148,7 @@ function hud(){
  ctx.fillStyle="#20262D";ctx.fillRect(0,416,640,64);ctx.fillStyle="#FFFFFF";ctx.font="12px monospace";
  for(i=0;i<8;i=i+1){ctx.fillStyle="#59616D";if(i===sel)ctx.fillStyle="#EAC66C";ctx.fillRect(112+i*52,422,48,40);id=bar[i];ctx.fillStyle=palette[id];ctx.fillRect(118+i*52,428,16,16);ctx.fillStyle="#FFFFFF";text(i+1,138+i*52,439);text(inv[id],118+i*52,457);}
  ctx.fillStyle="#FFFFFF";text(names[bar[sel]],8,435);text("E:pack",8,451);text("C:craft",8,467);
- ctx.fillRect(313,235,14,2);ctx.fillRect(319,229,2,14);
+ ctx.fillRect(313,207,14,2);ctx.fillRect(319,201,2,14);
  if(ttl>0){ctx.fillStyle="#20262D";ctx.fillRect(0,394,640,22);ctx.fillStyle="#FFFFFF";text(msg,8,409);}
 }
 function panel(){
@@ -200,9 +200,9 @@ function surfaceColor(u,v,ry){
 function renderBand(){
  var x,y,u,v,rx,ry,rz,col,size;
  size=quality;
- if(painting===0){cx=px;cy=py;cz=pz;ca=yaw;cp=pitch;cs=cosine(ca);sn=sine(ca);pc=cosine(cp);ps=sine(cp);row=40;painting=1;dirty=0;}
+ if(painting===0){cx=px;cy=py;cz=pz;ca=yaw;cp=pitch;cs=cosine(ca);sn=sine(ca);pc=cosine(cp);ps=sine(cp);row=0;painting=1;dirty=0;}
  for(y=row;y<row+size*4&&y<416;y=y+size){for(x=0;x<640;x=x+size){
- u=(x+size*0.5-320)/360;v=(236-y-size*0.5)/360;
+ u=(x+size*0.5-320)/360;v=(208-y-size*0.5)/360;
  rx=sn*pc+u*cs-v*sn*ps;ry=ps+v*pc;rz=cs*pc-u*sn-v*cs*ps;
  cast(cx,cy,cz,rx,ry,rz,20);
  if(hit){

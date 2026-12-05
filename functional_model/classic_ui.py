@@ -340,7 +340,7 @@ class ClassicUI:
             x+=dx;y+=dy
             if w<=0 or h<=0:return
             row=bytes((*c,255))*w
-            for py in range(y,y+h):rgba[(py*640+x)*4:(py*640+x+w)*4]=row
+            for py in range(y,y+h):rgba[(py*800+x)*4:(py*800+x+w)*4]=row
         def rfill(x,y,w,h,c):
             # Round rectangle. Corner inset matches a Macintosh button.
             cut=(5,3,2,1,1) if not self.resources or self.resources.rounded else ()
@@ -350,9 +350,9 @@ class ClassicUI:
                 if inset*2<w:rect(x+inset,y+py,w-2*inset,1,c)
         def text(x,y,s,c=(0,0,0),literal=False):
             if self.resources and not literal:s=self.resources.translate(s)
-            paint_text(rgba,640,x+dx,y+dy,s,c)
+            paint_text(rgba,800,x+dx,y+dy,s,c)
         white=(255,255,255);black=(0,0,0)
-        rect(30,0,610,21,white)
+        rect(30,0,770,21,white)
         for i,(x,end,label) in enumerate(self.bar(),1):
             own=self.owned or label not in ('File','Edit','View','Special','Game')
             if self.menu==i:

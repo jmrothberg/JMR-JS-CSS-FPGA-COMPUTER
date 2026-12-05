@@ -7,6 +7,7 @@ from pathlib import Path
 import argparse
 ROOT=Path(__file__).resolve().parents[1]
 CLIENTS={
+ 'game_cache':['CBPACFAST', 'CBMRDOF', 'CBMKBA', 'CBMKCA', 'CBFLDF', 'CBCENTIPED'],
  'draw':['EDITOR','READ','UTILITY','FINDER'],
  'filename':['EDITOR','MACPAINT','UISESS'],
  'editor':['EDITOR'],

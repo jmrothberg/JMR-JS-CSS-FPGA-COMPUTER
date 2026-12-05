@@ -5,7 +5,7 @@ The native JavaScript VM remains the CPU. This module models its bounded
 """
 from .jsb_format import CSTG_WORDS
 
-VERSION = 0x00010FFF
+VERSION = 0x00017FFF
 DESCRIPTOR_BYTES = 64
 
 
@@ -19,8 +19,31 @@ def execute(machine, op, a, b, c):
     def write(p, v):
         machine._nat_stg_write(p, v)
 
+    if 16 <= op <= 27:
+        from .media import Media
+        if not hasattr(machine, "_media"):
+            machine._media = Media()
+        return machine._media.execute(machine,op,a,b,c)
     if op == 0:
         return VERSION
+    if op in (13,14,15):
+        word_count = 1 << 24
+        if not 0 <= a < word_count or not 0 <= b <= 65535:
+            return -1
+        offset = (word_count + a) * 2
+        bank = machine.sram.mem
+        if op == 13:
+            return int.from_bytes(bank[offset:offset+2], "little") if b == c == 0 else -1
+        if op == 14:
+            if c not in (1,2,3):
+                return -1
+            if c & 1: bank[offset] = b & 255
+            if c & 2: bank[offset+1] = b >> 8
+            return 1
+        if not 0 <= c <= word_count - a:
+            return -1
+        bank[offset:offset+2*c] = b.to_bytes(2,"little")*c
+        return c
     if op == 12:
         a, b, c = a & 0xffffffff, b & 0xffffffff, c & 0xffffffff
         if c == 1 and a == 0 and b == 0:
@@ -59,7 +82,7 @@ def execute(machine, op, a, b, c):
             screen = d[2] == 2
             if (d[:2] != bytes([1, 8]) or d[2] not in (0, 2) or d[3] != 1
                     or not width or not height or stride < width
-                    or (screen and (base, stride, width, height) != (0, 640, 640, 480))
+                    or (screen and (base, stride, width, height) != (0, 800, 800, 600))
                     or (not screen and not valid(base, stride*height))):
                 return None
             return dict(descriptor=d, base=base, stride=stride, width=width, height=height,
@@ -203,6 +226,6 @@ def execute(machine, op, a, b, c):
                 for zy in range(scale):
                     for zx in range(scale):
                         px, py = dx + x * scale + zx, dy + y * scale + zy
-                        if 0 <= px < 640 and 0 <= py < 480 and cx <= px < cx + cw and cy <= py < cy + ch:
-                            machine.canvas.back[py * 640 + px] = color
+                        if 0 <= px < 800 and 0 <= py < 600 and cx <= px < cx + cw and cy <= py < cy + ch:
+                            machine.canvas.back[py * 800 + px] = color
     return w * h

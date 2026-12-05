@@ -1,0 +1,250 @@
+diff --git a/README.md b/README.md
+index 2258af7..862115d 100644
+--- a/README.md
++++ b/README.md
+@@ -9,7 +9,7 @@ A Macintosh-style computer whose FPGA processor executes compiled JavaScript. It
+ | Where you run it | Where the programs come from | What runs |
+ |---|---|---|
+ | Custom A200T or Vision | [storage/](storage/) → `card.img` | The build 99 versions at 640 × 480. Both boards use the same disk and have their own bitstreams. |
+-| Single KU5P Rev C | [JS_KU5P/storage/](JS_KU5P/storage/) → `JS_KU5P/build/development.img` | The KU5P versions at 800 × 600. Finder and MacPaint use the extra space. Many games keep their 640 × 480 playfield. |
++| Single KU5P Rev C | [JS_KU5P/storage/](JS_KU5P/storage/) → `JS_KU5P/build/development.img` | The KU5P versions at 800 × 600. Games use the 800 × 578 area below the menu. [Per-game enhancements](JS_KU5P/README.md#game-enhancements). |
+ | [Native JavaScript in Chrome](https://jmrothberg.github.io/JMR-JS-CSS-FPGA-COMPUTER/web/native.html) | HTML on the root `card.img` first, then root `storage/` for missing source. Toolbox JS comes from root `resources/toolbox/`. | Chrome executes the A200T/Vision application source at 640 × 480. Finder, MacWrite, MacPaint, Pac-Man and Donkey Kong start. Space Invaders (`INVF`) currently fails at launch. [Full Chrome program list](web/README.md#native-chrome-program-catalog) |
+ | [Machine emulator in a browser](https://jmr-js-computer.jonathan-rothberg.chatgpt.site/) | A packaged copy of root `card.img` and the A200T/Vision Python model | Executes the board’s compiled `.JSH` instructions, including the on-machine compiler. Board limits apply. To run the KU5P model or RTL, use its [desktop simulator](JS_KU5P/README.md). |
+ 
+@@ -28,31 +28,34 @@ From the repository root, run the one line for your board.
+ 
+ ## Custom A200T and KU5P compared
+ 
++For a local game writer targeting **P800**, give it the [standalone KU5P game-writing instructions](JS_KU5P/P800.md). The [P640 programming guide](docs/GAME_DESIGN.md) covers the A200T and Vision.
++
+ | Category | Custom A200T · build 99 | Single KU5P · Rev C |
+ |---|---|---|
+ | Video and desktop | 640 × 480 VGA on the C3 motherboard | 800 × 600 HDMI, full-width Finder menu |
+ | Documents | MacPaint saves 576 × 320 pixels in 16 colors | 720 × 432 in 16 colors, 69% more drawing area. Opens earlier pictures. MacWrite has a larger window. |
+ | Clock rates | 33.33 MHz JavaScript CPU, 100 MHz fabric | 83.33 MHz JavaScript CPU, 166.67 MHz fabric. Video runs independently at 40 MHz. |
+-| FPGA resources used | 354.5/365 block RAM tiles, 70.3% of LUTs | 410/480 block RAM tiles, 19/64 UltraRAM blocks, 52.1% of LUTs |
++| FPGA resources used | 354.5/365 block RAM tiles, 70.3% of LUTs | 427/480 block RAM tiles, 19/64 UltraRAM blocks, 52.0% of LUTs |
+ | External RAM | 64 MiB installed, 8 MiB mapped for normal operation | 64 MiB installed, upper 32 MiB available to managed numeric storage and byte arrays |
+ | Program capacity | 29,696 code/metadata words, 512 globals, 32 KiB for names and strings | 49,152 words, 1,024 globals, 60 KiB for names and strings |
++| Sprite sheets per game | 16 sheets, 6,860,800 packed bytes including the shared palette and alignment | Same 16 sheets and 6,860,800 bytes. An 800 × 600 background takes 480,000 pixel bytes. |
+ | Arrays and objects | 16 live arrays can exceed 32 elements, up to 128 per array. 32 properties per object. | 128 live native arrays can exceed 32 elements. Extended JS adds sparse arrays, packed byte arrays and larger objects. |
+ | JavaScript | Function-scoped `let` and `const`. Exceptions do not transfer control to a handler. | Opt in with `"use ku5p 1";` for block scope, captured loop bindings, constant checks, default parameters and exceptions across calls. |
+ | Porting limits | 64 KiB on-machine source window. Runtime strings use the permanent name table. | Extended syntax needs host preprocessing for on-machine builds. Strings are byte-oriented. Discarded external allocations are reclaimed at the next launch. |
+ | Input | USB keyboard and mouse, wired joystick | USB keyboard and mouse. Physical joystick input is unimplemented. |
+ | Toolbox and hardware | 8,192-word Toolbox bank loaded from the A200T/Vision disk | Same bank size, linked to the KU5P disk. On both platforms, UI software can ship on microSD. New native hardware operations require a matching bitstream. |
+ 
+-The A200T installation is board-tested. The KU5P 83.33 MHz bitstream has closed routed timing and passed RTL functional tests. Physical-board testing is pending. [A200T installation](docs/A200T_VISION_GUIDE.md) · [KU5P release and verification](JS_KU5P/README.md)
++The A200T installation is board-tested. The KU5P 83.33 MHz bitstream has closed routed timing and passed RTL functional tests. The multimedia build adds affine Canvas drawing and four card-backed PCM voices. Physical acceptance of this build is pending. [A200T installation](docs/A200T_VISION_GUIDE.md) · [KU5P release and verification](JS_KU5P/README.md)
+ 
+ ### FPGA component use after routing
+ 
+ | Component | A200T used / total | KU5P used / total | KU5P remaining |
+ |---|---:|---:|---:|
+-| Logic LUTs | 94,069 / 133,800 (70.3%) | 113,068 / 216,960 (52.1%) | 103,892 |
+-| Registers | 41,217 / 267,600 (15.4%) | 42,120 / 433,920 (9.7%) | 391,800 |
+-| Block RAM tiles | 354.5 / 365 (97.1%) | 410 / 480 (85.4%) | 70 |
++| Logic LUTs | 94,069 / 133,800 (70.3%) | 112,777 / 216,960 (52.0%) | 104,183 |
++| Registers | 41,217 / 267,600 (15.4%) | 43,415 / 433,920 (10.0%) | 390,505 |
++| Block RAM tiles | 354.5 / 365 (97.1%) | 427 / 480 (89.0%) | 53 |
+ | UltraRAM blocks | None on device | 19 / 64 (29.7%) | 45 |
+-| DSP blocks | 127 / 740 (17.2%) | 127 / 1,824 (7.0%) | 1,697 |
++| DSP blocks | 127 / 740 (17.2%) | 130 / 1,824 (7.1%) | 1,694 |
+ | Bonded I/O pins | 52 / 285 (18.2%) | 46 / 280 (16.4%) | 234 |
+ 
+ The KU5P displays 56% more pixels than the A200T. [A200T utilization report](A200T_D2A1_BRINGUP/reports/utilization.rpt) · [KU5P utilization report](JS_KU5P/build/board/utilization.rpt)
+diff --git a/docs/GAME_DESIGN.md b/docs/GAME_DESIGN.md
+index 08c0c26..c6ccbca 100644
+--- a/docs/GAME_DESIGN.md
++++ b/docs/GAME_DESIGN.md
+@@ -1,4 +1,6 @@
+-# How to write a program for this machine
++# How to write a P640 program for the A200T or Vision
++
++For an 800 × 600 KU5P game, use the [P800 game-writing instructions](../JS_KU5P/P800.md).
+ 
+ A program is one HTML file with a 640×480 `<canvas>` and inline `<script>`
+ blocks. The card builder compiles it to a `.JSH` program image. Finder runs
+diff --git a/web/native.html b/web/native.html
+index 247b4b9..f9577a7 100644
+--- a/web/native.html
++++ b/web/native.html
+@@ -52,7 +52,7 @@
+ <body>
+   <header>
+     <b>JMR JS Computer</b>
+-    <span title="Programs run as ordinary JavaScript in Chrome. The machine's limits are not enforced; the machine emulator enforces them.">Native JavaScript · fast, no machine limits</span>
++    <span id="profile" title="Programs run as ordinary JavaScript in Chrome. The machine's limits are not enforced; the machine emulator enforces them.">Native JavaScript · fast, no machine limits</span>
+     <span id="status">Loading…</span>
+     <button id="keys" type="button" aria-controls="input-panel" aria-expanded="false">Show keyboard</button>
+     <button id="sound" type="button">Sound off</button>
+diff --git a/web/native.js b/web/native.js
+index 6eb8fc1..b0be19d 100644
+--- a/web/native.js
++++ b/web/native.js
+@@ -18,7 +18,11 @@
+ //   tools/toolbox_linker.py  library order
+ 'use strict';
+ 
+-const W = 640, H = 480;
++// An exported P800 game carries the matched program, system and resident sources.
++const bundleElement = document.getElementById('ku5p-bundle');
++const bundle = bundleElement ? JSON.parse(bundleElement.textContent) : null;
++const W = bundle ? 800 : 640, H = bundle ? 600 : 480;
++const managedWords = bundle ? new Uint16Array(1 << 24) : null;
+ const CSTG = 380928;        // jsb_format.CSTG_WORDS: flat arena bytes
+ const CSCR = 73728;         // jsb_format.CSCR_WORDS: the half a parked Finder keeps
+ const TB_VERSION = 0x00010FFF;
+@@ -345,7 +349,20 @@ function toolbox(op, a, b, c) {
+   op = I(op); a = I(a); b = I(b); c = I(c);
+   const A = M.arena;
+   const valid = (p, n) => p >= 0 && p <= CSTG && n >= 0 && n <= CSTG - p;
+-  if (op === 0) return TB_VERSION;
++  if (op === 0) return managedWords ? 0x00017fff : TB_VERSION;
++  if (managedWords && op >= 13 && op <= 15) {
++    if (a < 0 || a >= managedWords.length || b < 0 || b > 65535) return -1;
++    if (op === 13) return b === 0 && c === 0 ? managedWords[a] : -1;
++    if (op === 14) {
++      if (c < 1 || c > 3) return -1;
++      const mask = (c & 1 ? 255 : 0) | (c & 2 ? 65280 : 0);
++      managedWords[a] = (managedWords[a] & ~mask) | (b & mask);
++      return 1;
++    }
++    if (c < 0 || c > managedWords.length - a) return -1;
++    managedWords.fill(b, a, a + c);
++    return c;
++  }
+   if (op === 12) {
+     a >>>= 0; b >>>= 0; c >>>= 0;
+     if (c === 1 && a === 0 && b === 0) M.clip = [0, 0, W, H];
+@@ -572,17 +589,20 @@ class Ctx {
+     if (a.length >= 8) [sx, sy, sw, sh, dx, dy, dw, dh] = a.map(Number);
+     else if (a.length >= 4) [dx, dy, dw, dh] = a.map(Number);
+     else [dx, dy] = a.map(Number);
+-    const X0 = Math.floor(dx * this._sx + this._tx), Y0 = Math.floor(dy * this._sy + this._ty);
+-    const X1 = Math.floor((dx + dw) * this._sx + this._tx), Y1 = Math.floor((dy + dh) * this._sy + this._ty);
++    let X0 = Math.floor(dx * this._sx + this._tx), Y0 = Math.floor(dy * this._sy + this._ty);
++    let X1 = Math.floor((dx + dw) * this._sx + this._tx), Y1 = Math.floor((dy + dh) * this._sy + this._ty);
++    const flipX = bundle && X1 < X0, flipY = bundle && Y1 < Y0;
++    if (flipX) [X0, X1] = [X1, X0];
++    if (flipY) [Y0, Y1] = [Y1, Y0];
+     if (X1 <= X0 || Y1 <= Y0 || sw <= 0 || sh <= 0) return;
+     const k = this._clip(), xa = Math.max(X0, k[0]), xb = Math.min(X1, k[2]), ya = Math.max(Y0, k[1]), yb = Math.min(Y1, k[3]);
+     const fx = sw / (X1 - X0), fy = sh / (Y1 - Y0), pix = s.pix, b = this._b;
+     for (let y = ya; y < yb; y++) {
+-      const v = Math.floor(sy + (y - Y0) * fy);
++      const v = Math.floor(sy + (flipY ? Y1 - 1 - y : y - Y0) * fy);
+       if (v < 0 || v >= s.h) continue;
+       const row = v * s.w, out = y * this._w;
+       for (let x = xa; x < xb; x++) {
+-        const u = Math.floor(sx + (x - X0) * fx);
++        const u = Math.floor(sx + (flipX ? X1 - 1 - x : x - X0) * fx);
+         if (u < 0 || u >= s.w) continue;
+         const p = pix[row + u];
+         if (p) b[out + x] = p;
+@@ -759,6 +779,12 @@ class Program {
+     const win = frame.contentWindow, doc = win.document, self = this;
+     const canvas = makeCanvas(W, H, true);
+     this.ctx = canvas._ctx;
++    if (bundle) {
++      this.frameNumber = 0;
++      const now = () => this.frameNumber * (1000 / 60);
++      win.Date.now = now;
++      win.Date.prototype.getTime = now;
++    }
+     const natives = { stgRead, stgWrite, toolbox, strByte, srcLen, srcByte, srcWrite, srcSetLen, sysDocument,
+       fsList, fsRead, fsWrite, fsRemove, fsRename, sound, stringFromBytes, runtimeFault,
+       sysRun: (off, how) => sysRun(self, off, how),
+@@ -795,7 +821,10 @@ class Program {
+     doc.addEventListener = (t, f) => self.listen(t, f);
+     doc.removeEventListener = (t, f) => self.unlisten(t, f);
+     doc.dispatchEvent = win.dispatchEvent;
+-    try { win.eval(`${this.code}\n//# sourceURL=jmr/${this.name}`); } catch (e) { fault(this, e); }
++    try {
++      win.eval(`${this.code}\n//# sourceURL=jmr/${this.name}`);
++      if (bundle && !win.game && typeof win.reset === 'function') win.game = {reset: win.reset};
++    } catch (e) { fault(this, e); }
+   }
+   stop() { this.halted = true; if (this.frame) this.frame.remove(); this.frame = null; }
+ }
+@@ -870,12 +899,13 @@ async function programText(name) {
+   const f = disk.find(name);
+   if (f) return utf8.decode(f.data);
+   const stem = name.replace(/\.[^.]*$/, '');
++  if (bundle) return null;
+   const r = await fetch(`../storage/${stem}.HTML`);
+   return r.ok ? r.text() : null;
+ }
+ async function programArt(stem) {
+   let data = disk.find(`${stem}.ART`)?.data;
+-  if (!data) { const r = await fetch(`../storage/${stem}.ARTX`); if (r.ok) data = new Uint8Array(await r.arrayBuffer()); }
++  if (!data && !bundle) { const r = await fetch(`../storage/${stem}.ARTX`); if (r.ok) data = new Uint8Array(await r.arrayBuffer()); }
+   if (!data || data.length < 12 || latin.decode(data.subarray(0, 4)) !== 'ARTX') return null;
+   const dv = new DataView(data.buffer, data.byteOffset, data.byteLength), n = dv.getUint16(6, true);
+   const descs = [];
+@@ -959,6 +989,7 @@ function codeFor(e) {
+   const punctuation = { Semicolon: 186, Equal: 187, Comma: 188, Minus: 189, Period: 190, Slash: 191, Backquote: 192,
+     BracketLeft: 219, Backslash: 220, BracketRight: 221, Quote: 222, NumpadDecimal: 190 };
+   if (codes[e.key]) return codes[e.key];
++  if (bundle && codes[e.code]) return codes[e.code];
+   if (punctuation[e.code]) return punctuation[e.code];
+   if (/^F(?:[1-9]|1[0-2])$/.test(e.key)) return 111 + Number(e.key.slice(1));
+   if (/^Key[A-Z]$/.test(e.code)) return e.code.charCodeAt(3);
+@@ -1080,7 +1111,7 @@ keysButton.addEventListener('click', () => {
+   try { localStorage.setItem(KEYS_PREF, panel.hidden ? 'hidden' : 'shown'); } catch (_) {}
+ });
+ 
+-let mouseX = 320, mouseY = 240, mouseButtons = 0;
++let mouseX = W / 2, mouseY = H / 2, mouseButtons = 0;
+ function mouseEvent(type, x, y, buttons, button, mx = 0, my = 0) {
+   const p = M.prog;
+   if (!p || p.halted) return;
+@@ -1090,8 +1121,8 @@ function mouseEvent(type, x, y, buttons, button, mx = 0, my = 0) {
+ // input_engine.py set_mouse: move first, then button edges, click after a left release.
+ function pointer(e) {
+   const r = screen.getBoundingClientRect();
+-  const x = Math.max(0, Math.min(639, Math.floor((e.clientX - r.left) * W / r.width)));
+-  const y = Math.max(0, Math.min(479, Math.floor((e.clientY - r.top) * H / r.height)));
++  const x = Math.max(0, Math.min(W - 1, Math.floor((e.clientX - r.left) * W / r.width)));
++  const y = Math.max(0, Math.min(H - 1, Math.floor((e.clientY - r.top) * H / r.height)));
+   const buttons = e.buttons & 7, old = mouseButtons;
+   if (systemPointer(x, y, buttons)) { mouseX = x; mouseY = y; mouseButtons = buttons; return; }
+   if (x !== mouseX || y !== mouseY) mouseEvent('mousemove', x, y, old, 0, x - mouseX, y - mouseY);
+@@ -1166,7 +1197,7 @@ const soundButton = document.getElementById('sound');
+ soundButton.addEventListener('click', async () => {
+   if (!audio) {
+     audio = new AudioContext();
+-    await audio.audioWorklet.addModule('./psg.js');
++    await audio.audioWorklet.addModule(bundle ? 'data:text/javascript,' + encodeURIComponent(bundle.psg) : './psg.js');
+     psg = new AudioWorkletNode(audio, 'jmr-psg', { numberOfInputs: 0, outputChannelCount: [1] });
+     psg.connect(audio.destination);
+   } else if (audio.state === 'running') { await audio.suspend(); psg.port.postMessage({ clear: true }); }
+@@ -1189,7 +1220,8 @@ function loop(t) {
+   if (p && !p.halted) {
+     const q = p.raf;
+     p.raf = [];
+-    for (const r of q) p.call(r.fn, [t]);
++    const stamp = bundle ? ++p.frameNumber * (1000 / 60) : t;
++    for (const r of q) p.call(r.fn, [stamp]);
+   }
+   flushSound();
+   const lut = M.lut, fb = M.fb;
+@@ -1204,6 +1236,19 @@ function loop(t) {
+ }
+ 
+ async function boot() {
++  if (bundle) {
++    const profile = document.getElementById('profile');
++    profile.textContent = 'P800 · 800 × 600 · KU5P Toolbox';
++    profile.title = 'Runs game JavaScript directly in Chrome with the KU5P resident Toolbox.';
++    const bytes = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0));
++    for (const [name, data] of Object.entries(bundle.files)) disk.write(name, bytes(data), false);
++    M.sys = disk.find('SYSTEM.SYS').data.subarray(16);
++    M.library = bundle.library;
++    await runProgram(bundle.game);
++    requestAnimationFrame(loop);
++    screen.focus();
++    return;
++  }
+   const params = new URLSearchParams(location.search);
+   const cardUrl = params.get('card') || '../card.img';
+   status(`Loading ${cardUrl}…`);

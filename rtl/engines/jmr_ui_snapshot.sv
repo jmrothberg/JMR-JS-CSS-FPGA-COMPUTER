@@ -1,3 +1,11 @@
+// The board holds reset low through HyperRAM initialization. Each receiver
+// samples release twice before its local synchronous reset is removed.
+module ku5p_reset_sync(input wire destination_clk, reset_n, output wire local_reset_n);
+ (* ASYNC_REG="TRUE" *) reg [1:0] reset_pipe=0;
+ always @(posedge destination_clk) reset_pipe <= {reset_pipe[0],reset_n};
+ assign local_reset_n=reset_pipe[1];
+endmodule
+
 // Coherent bundled UI state between independent core and pixel clocks.
 // The source holds the entire bundle until the destination acknowledges it.
 module jmr_ui_snapshot #(parameter integer WIDTH=1)(
@@ -18,8 +26,10 @@ module jmr_ui_snapshot #(parameter integer WIDTH=1)(
    if(ack_sync[1]==request)begin holding<=source;request<=!request;end
   end
  end
+ wire pixel_reset_n;
+ ku5p_reset_sync pixel_release(pixel_clk,rst_n,pixel_reset_n);
  always_ff @(posedge pixel_clk)begin
-  if(!rst_n)begin pixels<=0;request_sync<=0;ack<=0;seen<=0;pending<=0;end
+  if(!pixel_reset_n)begin pixels<=0;request_sync<=0;ack<=0;seen<=0;pending<=0;end
   else begin
    request_sync<={request_sync[0],request};
    if(request_sync[1]!=seen)begin seen<=request_sync[1];pending<=1;end
@@ -51,8 +61,10 @@ module jmr_resource_bridge (
    if(write_valid && ready)begin holding<={write_addr,write_data};request<=!request;end
   end
  end
+ wire pixel_reset_n;
+ ku5p_reset_sync pixel_release(pixel_clk,rst_n,pixel_reset_n);
  always_ff @(posedge pixel_clk)begin
-  if(!rst_n)begin request_sync<=0;seen<=0;ack<=0;pending<=0;pixel_valid<=0;pixel_addr<=0;pixel_data<=0;end
+  if(!pixel_reset_n)begin request_sync<=0;seen<=0;ack<=0;pending<=0;pixel_valid<=0;pixel_addr<=0;pixel_data<=0;end
   else begin
    request_sync<={request_sync[0],request};pixel_valid<=0;
    if(request_sync[1]!=seen)begin

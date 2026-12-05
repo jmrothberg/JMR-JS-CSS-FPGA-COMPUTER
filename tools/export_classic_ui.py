@@ -88,7 +88,7 @@ for ident in (90,98,99,100,101):
 extra+=['default:;endcase end endfunction']
 # At most twelve popup rows are interactive. Bounded thresholds avoid a
 # divider and cannot wrap a click below the popup back onto a valid item.
-extra+=['function automatic logic [3:0] classic_click_row(input logic [8:0] y);begin']
+extra+=['function automatic logic [3:0] classic_click_row(input logic [9:0] y);begin']
 extra.append("if(y<9'd26 || y>=9'd278)classic_click_row=4'd15;")
 for row in range(11):extra.append(f"else if(y<9'd{26+(row+1)*21})classic_click_row=4'd{row};")
 extra+=["else classic_click_row=4'd11;end endfunction",'endpackage']

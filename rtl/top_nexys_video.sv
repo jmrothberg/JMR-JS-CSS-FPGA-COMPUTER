@@ -340,7 +340,7 @@ module top_nexys_video #(parameter bit USB_MOUSE=0, parameter bit JC_MOUSE=!USB_
 
     // At higher throughput a 16-bit debug tick would run games above their
     // intended rAF cadence. Keep their frame-based motion/timers at 60 Hz.
-    jmr_js_core #(.SRAM_INTERNAL(0), .FRAME_DIV(1666665)) u_core (
+    jmr_js_core #(.SRAM_INTERNAL(0), .FRAME_DIV(1666665)) u_core (.pcm_frame_clk(1'b0),.pcm_mix(),.pcm_toggle(),
         .clk(core_clk), .pixel_clk(pixel_clk), .rst_n(rst_n),
         .standalone_mode(1'b1),
         .sd_card_present(~sd_cd),
@@ -564,7 +564,7 @@ module top_nexys_video #(parameter bit USB_MOUSE=0, parameter bit JC_MOUSE=!USB_
         mute_sync <= {mute_sync[0], ~game_mode};
     end
 
-    jmr_psg u_psg (
+    jmr_psg u_psg (.pcm_mix(11'sd0),.pcm_toggle(1'b0),
         .mclk(mclk), .rst_n(mrst_n),
         .enable(acfg_sync[1]), .mute(mute_sync[1]),
         .snd_ack(snd_ack), .snd_tgl(snd_tgl), .snd_ch(snd_ch), .snd_freq(snd_freq),

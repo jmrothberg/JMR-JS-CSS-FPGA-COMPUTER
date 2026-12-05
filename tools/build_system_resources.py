@@ -22,7 +22,7 @@ def font_source(source):
  source=Path(source); spec=json.loads(source.read_text())
  if spec.get('format')!=1:raise ValueError('Expected resource source format 1')
  font=json.loads((source.parent/spec['font']).resolve().read_text())['glyphs']
- original=json.loads((ROOT/'assets/desktop/chicago-12.json').read_text())['glyphs']
+ original=json.loads((ROOT/'desktop/chicago-12.json').read_text())['glyphs']
  font=copy.deepcopy(font)
  for char, glyph in spec.get('glyph_overrides',{}).items():font[char].update(glyph)
  # V1 retains proportional advances so all native hit/text geometry agrees.

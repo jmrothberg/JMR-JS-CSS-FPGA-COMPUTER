@@ -1704,7 +1704,7 @@ function automatic logic [11:0] classic_direct_glyph(input logic [7:0] id,input 
 8'd100:begin if(pos>=12'sd0 && pos<12'sd6)classic_direct_glyph={1'b1,7'd60,4'(pos-12'sd0)}; end
 8'd101:begin if(pos>=12'sd0 && pos<12'sd6)classic_direct_glyph={1'b1,7'd62,4'(pos-12'sd0)}; end
 default:;endcase end endfunction
-function automatic logic [3:0] classic_click_row(input logic [8:0] y);begin
+function automatic logic [3:0] classic_click_row(input logic [9:0] y);begin
 if(y<9'd26 || y>=9'd278)classic_click_row=4'd15;
 else if(y<9'd47)classic_click_row=4'd0;
 else if(y<9'd68)classic_click_row=4'd1;

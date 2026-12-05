@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "font": "../../assets/desktop/chicago-12.json",
+  "font": "../../desktop/chicago-12.json",
   "glyph_overrides": {},
   "labels": {
     "81": "Editor",

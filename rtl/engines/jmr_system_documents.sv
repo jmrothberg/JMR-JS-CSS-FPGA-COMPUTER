@@ -12,7 +12,7 @@ module jmr_system_documents (
  input logic shortcut_save,
  input logic sample_valid,
  input logic [9:0] x,
- input logic [8:0] y,
+ input logic [9:0] y,
  input logic [2:0] buttons,
  input logic keyboard_open,key_stb,key_down,
  input logic [7:0] key_code,key_char,
@@ -60,7 +60,7 @@ module jmr_system_documents (
   dx=0;dy=0;
   if(dialog>=1 && dialog<=5)begin dx=12'(sys_config[(dialog-1)*32+:16]);dy=12'(sys_config[(dialog-1)*32+16+:16]);end
  end
- wire signed [11:0] dialog_x=12'({2'b0,x})-dx,dialog_y=12'({3'b0,y})-dy;
+ wire signed [11:0] dialog_x=12'({2'b0,x})-dx,dialog_y=12'({2'b0,y})-dy;
  logic [2:0] button_hit;
  always_comb begin
   button_hit=0;

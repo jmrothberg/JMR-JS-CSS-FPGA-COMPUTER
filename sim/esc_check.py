@@ -99,7 +99,7 @@ def dialog_up():
     """The Toolbox dialog frame: top edge of 136,112 black for 356 pixels."""
     reply = rpc("FB?")
     pixels = base64.b64decode(reply.split(" ", 3)[3])
-    return all(pixels[112 * 640 + x] == 0 for x in range(136, 492))
+    return all(pixels[112 * 800 + x] == 0 for x in range(136, 492))
 
 
 try:

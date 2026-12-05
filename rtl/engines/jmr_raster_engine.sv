@@ -34,8 +34,8 @@
 //    source index capped at FB_PIXELS.
 //  - FILL writes every in-bounds pixel including colour 0.
 module jmr_raster_engine #(
-    parameter int MW = 640,
-    parameter int MH = 480,
+    parameter int MW = 800,
+    parameter int MH = 600,
     parameter logic [21:0] SPR_SRAM_BASE  = 22'd3788800,
     parameter logic [21:0] IMGD_SRAM_BASE = 22'd3887104
 ) (

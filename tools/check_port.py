@@ -51,7 +51,7 @@ def check(path: Path) -> dict:
         'locals_per_function': 16,
         'live_objects': 960, 'properties_per_object': 32,
         'short_arrays': 1536, 'short_array_elements': 32,
-        'long_arrays': 12, 'long_array_elements': 128, 'environments': 384,
+        'long_arrays': 128, 'long_array_elements': 128, 'environments': 384,
     }
     if image.code_bram_overflow:
         report['errors'].append(
@@ -60,20 +60,20 @@ def check(path: Path) -> dict:
             'compiled size or qualify a larger program-memory design before use.')
     for ins in chunk.code:
         if ins[0] == Op.CALL_NATIVE and chunk.names[ins[1]] == 'Object.keys':
-            report['errors'].append('Object.keys / for-in compiles but lacks its FPGA execution path.')
+            report['errors'].append('Place object enumeration in a versioned script beginning with "use ku5p 1" and use Object.keys() or Object.entries().')
             break
-    # STORE_VAR / LET_VAR / LOAD_VAR carry a 9-bit variable slot in the RTL
+    # STORE_VAR / LET_VAR / LOAD_VAR carry a 10-bit variable slot in the RTL
     # (jmr_js_vm_exec64.sv faults 5 above it), so every variable a program
-    # touches, the resident Toolbox's included, must sit in slots 0..511.
+    # touches, the resident Toolbox's included, must sit in slots 0..1023.
     slot = {n: i for i, n in enumerate(image.var_names)}
     used = [slot.get(chunk.names[ins[1]], -1) for ins in chunk.code
             if ins[0] in (Op.STORE_VAR, Op.LET_VAR, Op.LOAD_VAR)]
     top = max(used, default=-1)
     report['usage']['variable_slots'] = top + 1
-    report['limits']['variable_slots'] = 512
-    if top >= 512:
+    report['limits']['variable_slots'] = 1024
+    if top >= 1024:
         report['errors'].append(
-            f'Global variables need {top + 1} slots; the VM has 512 (with the Toolbox\'s '
+            f'Global variables need {top + 1} slots; the VM has 1024 (with the Toolbox\'s '
             'own). Fault 5 when the program starts: merge or localize globals.')
     if len(chunk.sprites or []) > PROGRAM_MAX_SPRITES:
         report['errors'].append('More than 16 image sheets: combine related poses into atlases.')

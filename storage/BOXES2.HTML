@@ -5,13 +5,13 @@
 <head><meta charset="utf-8"><title>Sixteen boxes — JMR</title></head>
 <body style="margin:0;background:#000">
 <!-- LOAD "BOXES2.HTML" then RUN. 4x4 fillRect grid; hex literals only (FSTY). -->
-<canvas id="gameCanvas" width="640" height="480"></canvas>
+<canvas id="gameCanvas" width="800" height="600"></canvas>
 <script>
 var canvas = document.querySelector("canvas");
 var c = canvas.getContext("2d");
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(c,0,8);
-tbSessionProperty(c,1,1);
+tbSessionProperty(c,1,2);
 tbSessionProperty(c,2,"Sixteen Boxes|Sixteen boxes bounce at once:|a test of drawing speed.");
 
 c.imageSmoothingEnabled = false;

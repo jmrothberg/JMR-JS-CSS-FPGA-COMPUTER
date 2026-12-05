@@ -712,7 +712,7 @@ class HtmlJsHost:
                 err += dx
                 y0 += sy
 
-    def load_html(self, html: str, base_dir=None, width: int = 640, height: int = 480) -> None:
+    def load_html(self, html: str, base_dir=None, width: int = 800, height: int = 600) -> None:
         js, w, h, cid = extract_html_program(html, base_dir)
         if w:
             width = w

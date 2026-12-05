@@ -12,7 +12,7 @@
 </style>
 </head>
 <body>
-<div id="wrap"><canvas id="c" width="640" height="480"></canvas></div>
+<div id="wrap"><canvas id="c" width="800" height="600"></canvas></div>
 <script data-host="chrome" src="BOMBFAST.ARTJS"></script>
 <script data-host="chrome">
 window.JMR_SPR = ["BOMBERMA-0.png", "BOMBERMA-1.png", "BOMBERMA-2.png", "BOMBERMA-3.png", "BOMBERMA-4.png", "BOMBERMA-5.png", "BOMBERMA-6.png", "BOMBERMA-7.png", "BOMBERMA-8.png", "BOMBERMA-9.png", "BOMBERMA-10.png", "BOMBERMA-11.png", "BOMBERMA-12.png", "BOMBERMA-13.png"];
@@ -42,7 +42,7 @@ var cvs=document.getElementById("c");
 var ctx=cvs.getContext("2d");
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(ctx,0,8);
-tbSessionProperty(ctx,1,1);
+tbSessionProperty(ctx,1,2);
 tbSessionProperty(ctx,2,"Bomberman|Bomb a way through the maze, and keep|clear of the blast. Arrows move,|Space drops a bomb.");
 
 ctx.imageSmoothingEnabled=false;
@@ -462,14 +462,21 @@ function update(){
 
 function blit(idx,x,y,w,h){ctx.drawImage(IMG[idx],0,0,64,64,x|0,y|0,w,h);}
 
+// The rasterizer rounds the origin and size separately. Use the distance
+// between adjacent scaled tile edges when restoring a maze row.
+var mazeRowH=[];
+for(var mazeRow=0;mazeRow<ROWS;mazeRow++){
+  var tileTop=mazeRow*TILE;
+  mazeRowH.push(TILE+Math.floor((tileTop+TILE)*tbGameScaleY)-Math.floor(tileTop*tbGameScaleY)-Math.floor(TILE*tbGameScaleY));
+}
 function drawTile(c,r){
   var x,y,v;
   x=c*TILE;y=r*TILE;
-  blit(13,x,y,TILE,TILE);
+  blit(13,x,y,TILE,mazeRowH[r]);
   v=state.maze[r][c];
-  if(v===1)blit(9,x,y,TILE,TILE);
-  else if(v===2)blit(8,x,y,TILE,TILE);
-  if(c===state.exitX&&r===state.exitY)blit(12,x,y,TILE,TILE);
+  if(v===1)blit(9,x,y,TILE,mazeRowH[r]);
+  else if(v===2)blit(8,x,y,TILE,mazeRowH[r]);
+  if(c===state.exitX&&r===state.exitY)blit(12,x,y,TILE,mazeRowH[r]);
 }
 
 function drawMazeFull(){
@@ -502,7 +509,7 @@ function flushDrawTiles(){
   ctx.fillStyle="#000000";
   for(i=0;i<F.dn;i++){
     c=F.dc[i];r=F.dr[i];
-    ctx.fillRect(c*TILE,r*TILE,TILE,TILE);
+    ctx.fillRect(c*TILE,r*TILE,TILE,mazeRowH[r]);
     drawTile(c,r);
   }
   F.dn=0;

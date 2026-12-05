@@ -15,8 +15,8 @@ THREADS ?=
 VTHREADS := $(if $(THREADS),--threads $(THREADS),)
 # Only the cosmetic splash delay is scaled to the software simulator's clock
 # throughput. VM, SPI, memory handshakes and rendering still execute real RTL.
-# Use JMR_SIM_PARAMS=BOOT_CLOCK_HZ=100000000 for board-duration timer tests.
-JMR_SIM_PARAMS ?= BOOT_CLOCK_HZ=1000000
+# Use JMR_SIM_PARAMS=BOOT_CLOCK_HZ=166666667 with the same dividers for board-duration timer tests.
+JMR_SIM_PARAMS ?= BOOT_CLOCK_HZ=1000000 VM_CLK_DIV=2 SD_INIT_DIV=213 SD_RUN_DIV=4 FRAME_DIV=2777777
 FONT := $(ROOT)/vectors/font_rom.hex
 UI_ROMS := $(wildcard $(ROOT)/vectors/desktop_*.hex $(ROOT)/vectors/system_*.hex $(ROOT)/vectors/classic_*.hex)
 
@@ -100,7 +100,7 @@ $(BUILD)/tb_ps2_typing: tb_ps2_typing.cpp tb_ps2_typing_top.sv \
 
 font: $(FONT)
 $(FONT): $(ROOT)/tools/export_font_rom_hex.py $(ROOT)/functional_model/font8.py
-	$(ROOT)/.venv/bin/python $(ROOT)/tools/export_font_rom_hex.py
+	python3 $(ROOT)/tools/export_font_rom_hex.py
 	cp -f $(FONT) $(RTL)/video/font_rom.hex
 
 sim_server_synth: $(BUILD)/jmr_js_sim_server
@@ -123,11 +123,13 @@ CORE_SRCS := \
 	$(RTL)/engines/jmr_mini_fb.sv \
 	$(RTL)/engines/jmr_fb_present.sv \
 	$(RTL)/engines/jmr_raster_engine.sv \
+	$(RTL)/engines/ku5p_display_store.sv \
 	$(RTL)/engines/jmr_fb_scanout.sv \
 	$(RTL)/engines/jmr_rectdemo_engine.sv \
 	$(RTL)/engines/jmr_value.sv \
 	$(RTL)/engines/jmr_finder_fs.sv \
 	$(RTL)/engines/jmr_toolbox.sv \
+	$(RTL)/engines/jmr_media_span.sv $(RTL)/engines/jmr_pcm_clips.sv \
 	$(RTL)/engines/jmr_toolbox_rom_pkg.sv \
 	$(RTL)/engines/jmr_js_vm_exec64.sv \
 	$(RTL)/engines/jmr_js_vm.sv \

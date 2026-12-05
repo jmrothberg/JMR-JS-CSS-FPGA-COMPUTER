@@ -1,12 +1,12 @@
 #! /usr/bin/env python3
-"""Graphical host for the JMR JS Computer — single 640×480 glass.
+"""Graphical host for the JMR JS Computer — single 800×600 glass.
 
 Pattern cite: JMR-BASIC-FPGA-COMPUTER/gui_jmr.py — one phosphor for console+program.
 Monitor text and Canvas games share the same framebuffer. No separate Text console.
 
   python3 gui_jmr_js.py
 
-F9 cycles PYTHON → FPGA-SIM → BOARD → (ASIC-SIM later).load 
+F9 switches between the Python model and the Verilated KU5P processor. 
 F10 toggles the Architecture Monitor (JS schematic). Arrows + Space = play.
 """
 
@@ -154,30 +154,10 @@ def _try_sim_backend():
         return None
 
 
-def _try_board_backend():
-    if os.environ.get("JMR_PYTHON_ONLY")=="1":return None
-    try:
-        from runtime.board_backend import BoardBackend
-
-        return BoardBackend()
-    except Exception:
-        return None
-
-
-def _try_asic_backend():
-    if os.environ.get("JMR_PYTHON_ONLY")=="1":return None
-    try:
-        from runtime.asic_sim_backend import AsicSimBackend
-
-        return AsicSimBackend()
-    except Exception:
-        return None
-
-
 class App:
     def __init__(self) -> None:
         self.root = tk.Tk()
-        self.root.title("JMR JS Computer")
+        self.root.title("JS KU5P — 800 × 600")
         self.root.configure(bg="#1a1a1a")
         self._alive = True
         self._after_id: str | None = None
@@ -189,12 +169,6 @@ class App:
         sim = _try_sim_backend()
         if sim is not None and sim.available:
             self.backends.append(sim)
-        board = _try_board_backend()
-        if board is not None and board.available:
-            self.backends.append(board)
-        asic = _try_asic_backend()
-        if asic is not None and asic.available:
-            self.backends.append(asic)
         self.backend_index = 0
         self.backend = self.backends[0]
 
@@ -280,7 +254,7 @@ class App:
         self.canvas_label.focus_set()
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         # Size once. Status/log text must never grow the window or the
-        # 640×480 glass (Enter / F9 / LOADING used to widen the alleys).
+        # 800×600 glass (Enter / F9 / LOADING used to widen the alleys).
         self.root.update_idletasks()
         gw = self.root.winfo_reqwidth()
         gh = self.root.winfo_reqheight()
@@ -359,7 +333,7 @@ class App:
         self._update_arch_monitor()
 
     def _place_arch_window(self) -> None:
-        """Put the monitor to the right of the locked 640×480 glass."""
+        """Put the monitor to the right of the locked 800×600 glass."""
         try:
             self.root.update_idletasks()
             self.arch_window.update_idletasks()
@@ -695,14 +669,20 @@ class App:
         return "break"
 
     def _ask_put_source(self) -> str | None:
-        """F8: host file vs card.img. Returns 'host', 'card', or None."""
+        """Choose the transfer destination and source."""
         win = tk.Toplevel(self.root)
-        win.title("Send to card")
+        win.title("Send files")
         win.transient(self.root)
         win.resizable(False, False)
         result: dict = {"v": None}
 
+        destination = tk.StringVar(value=getattr(self, "_put_destination", "local"))
+        tk.Label(win, text="Destination").pack(pady=(8, 0))
+        tk.Radiobutton(win, text="Local disk image", variable=destination, value="local").pack(anchor="w", padx=12)
+        tk.Radiobutton(win, text="KU5P microSD over FT2232 JTAG", variable=destination, value="jtag").pack(anchor="w", padx=12)
         def pick(v: str | None) -> None:
+            if v:
+                self._put_destination = destination.get()
             result["v"] = v
             win.destroy()
 
@@ -766,19 +746,58 @@ class App:
         available = getattr(self.backend, "can_transfer_files", None)
         return bool(available()) if callable(available) else not self._is_running()
 
+    def _send_to_ku5p(self, selection, host):
+        from concurrent.futures import ThreadPoolExecutor
+        from queue import Empty, SimpleQueue
+        from tkinter import messagebox
+        from tools.send_to_board import send
+
+        messages = SimpleQueue()
+        pool = ThreadPoolExecutor(max_workers=1)
+        job = pool.submit(send, selection, host=host, progress=messages.put)
+        self._board_put = job
+        self._set_status("Connecting to KU5P microSD over JTAG…")
+
+        def poll():
+            try:
+                while True:
+                    self._set_status(messages.get_nowait())
+            except Empty:
+                pass
+            if not job.done():
+                self.root.after(120, poll)
+                return
+            pool.shutdown(wait=False)
+            try:
+                verified = job.result()
+                self._set_status("Verified on KU5P microSD: " + ", ".join(verified))
+            except Exception as error:
+                self._set_status("KU5P transfer failed")
+                messagebox.showerror("KU5P microSD", str(error), parent=self.root)
+        self.root.after(120, poll)
+
     def on_put_file(self, _event: tk.Event | None = None) -> str:
-        """F8: pick storage/ or card.img files → host card.img (+ BOARD SAVE)."""
+        """Send selected files to the local image or the physical KU5P over JTAG."""
         from tkinter import filedialog, messagebox
 
-        if not self._can_send_files():
+        previous = getattr(self, "_board_put", None)
+        if previous and not previous.done():
+            self._set_status("KU5P microSD transfer in progress")
             return "break"
         src = self._ask_put_source()
         if not src:
+            return "break"
+        board = self._put_destination == "jtag"
+        if not board and not self._can_send_files():
+            self._set_status("Stop the simulator before updating its disk")
             return "break"
         try:
             if src == "card":
                 names_in = self._ask_card_names()
                 if not names_in:
+                    return "break"
+                if board:
+                    self._send_to_ku5p(names_in, host=False)
                     return "break"
                 putc = getattr(self.backend, "put_card_names", None)
                 names = putc(names_in) if callable(putc) else ""
@@ -788,11 +807,14 @@ class App:
                     title="Send host file to card",
                     initialdir=str(ROOT / "storage"),
                     filetypes=[
-                        ("Programs and documents", "*.HTML *.HTM *.JS *.JSH *.ARTX *.ART *.MD *.md *.TXT *.txt *.ICN"),
+                        ("Programs and documents", "*.HTML *.HTM *.JS *.JSH *.ARTX *.ART *.WAV *.wav *.MD *.md *.TXT *.txt *.ICN"),
                         ("All files", "*"),
                     ],
                 )
                 if not paths:
+                    return "break"
+                if board:
+                    self._send_to_ku5p(list(paths), host=True)
                     return "break"
                 put = getattr(self.backend, "put_files_on_card", None)
                 names = put(list(paths)) if callable(put) else ""
@@ -1173,7 +1195,7 @@ class App:
             pass
 
     def _queue_mouse(self, x, y, *, edge=False):
-        sample = (max(0, min(639, int(x))), max(0, min(479, int(y))), self._mouse_buttons, edge)
+        sample = (max(0, min(799, int(x))), max(0, min(599, int(y))), self._mouse_buttons, edge)
         self._mouse_position = sample[:2]
         if (not edge and self._mouse_samples and
                 not self._mouse_samples[-1][3] and self._mouse_samples[-1][2] == sample[2]):

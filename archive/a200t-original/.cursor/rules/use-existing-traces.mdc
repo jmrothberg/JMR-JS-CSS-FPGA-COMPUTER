@@ -1,0 +1,22 @@
+---
+description: Diagnose JS/SIM/FPGA glass from traces/ first — do not relaunch the GUI to rediscover a blank screen.
+alwaysApply: true
+---
+
+# Use existing traces first
+
+Words: [README.md — Words used](../../README.md#words-used-in-this-project).
+This is **copy 1** of “read traces first” (copy 2:
+[docs/SESSION_HANDOFF.md](../../docs/SESSION_HANDOFF.md) § FPGA-SIM glass).
+
+When **glass** is wrong (READY with no error, TRAP, black/dark, hung GUI):
+
+1. Newest files under `traces/` (`*_FPGA-SIM.log` and matching host `.log`).
+2. Start at the **end**: fault / trap / note / typed lines, then µop tail.
+3. Diagnose from that. Do not re-run heavy demos or the GUI unless the user
+   asks or the trace is missing.
+4. Offline reads of sources / microcode / the log are fine.
+
+Live status: [docs/SESSION_HANDOFF.md](../../docs/SESSION_HANDOFF.md).
+SRAM writes: `.cursor/rules/never-fake-fpga-sim.mdc`. This is the T200
+NLISC-JS machine — not NLISC-BASIC / A7-100T.

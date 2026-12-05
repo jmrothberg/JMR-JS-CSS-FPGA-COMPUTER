@@ -7,7 +7,7 @@ from functional_model.jsb_format import CSTG_WORDS
 def descriptor(m, ptr, *, screen=False, base=2000, stride=8, width=8,
                height=4, sx=0, sy=0, w=4, h=2, dx=0, dy=0, clip=None):
     if screen:
-        base, stride, width, height = 0, 640, 640, 480
+        base, stride, width, height = 0, 800, 800, 600
     d = bytearray(64)
     d[:4] = bytes([1, 8, 2 if screen else 0, 1])
     d[4:8] = base.to_bytes(4, 'little')
@@ -31,13 +31,13 @@ def test_all_directions_clipping_and_palette_indices(src_screen, dst_screen):
         for x in range(8):
             value = 128+y*8+x
             if src_screen:
-                m.canvas.back[y*640+x] = value
+                m.canvas.back[y*800+x] = value
             else:
                 m._nat_stg_write(2000+y*8+x, value)
     before = bytes(m.canvas.back) if dst_screen else bytes(int(m._nat_stg_read(73724+i)) for i in range(32))
     expected = bytearray(before)
     for x in range(2):
-        expected[2*(640 if dst_screen else 8)+x] = 128+2*8+(x+2)
+        expected[2*(800 if dst_screen else 8)+x] = 128+2*8+(x+2)
     assert m._nat_toolbox(6,100,164,0) == 8
     actual = bytes(m.canvas.back) if dst_screen else bytes(int(m._nat_stg_read(73724+i)) for i in range(32))
     assert actual == expected
@@ -49,7 +49,7 @@ def test_overlapping_rows_have_snapshot_semantics(screen,sx,sy,dx,dy):
     m = Machine()
     descriptor(m,100,screen=screen,sx=sx,sy=sy,w=6,h=3)
     descriptor(m,164,screen=screen,dx=dx,dy=dy,w=6,h=3)
-    stride = 640 if screen else 8
+    stride = 800 if screen else 8
     for y in range(4):
         for x in range(8):
             if screen:

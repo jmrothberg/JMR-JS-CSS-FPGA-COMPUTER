@@ -82,7 +82,7 @@ FSINFO_SECTOR = 1
 # browser-preview art) stays on the host since build 96: every program runs
 # from the Finder on the board, and nothing there reads .ARJ.
 _SKIP_SUFFIX = {".JSH", ".JSB", ".MDC", ".JSON", ".PNG", ".ARTJS"}
-_KEEP_SUFFIX = {".SYS", ".ROM", ".LNK", ".RSC", ".HTML", ".HTM", ".JS", ".DAT", ".BAS", ".BIN", ".ARTX", ".ARTTX", ".TXT", ".MD"}
+_KEEP_SUFFIX = {".WAV", ".SYS", ".ROM", ".LNK", ".RSC", ".HTML", ".HTM", ".JS", ".DAT", ".BAS", ".BIN", ".ARTX", ".ARTTX", ".TXT", ".MD"}
 
 
 def compile_sidecars(
@@ -521,20 +521,32 @@ def patch_card_file(
     img_path.write_bytes(bytes(card.image))
 
 
-def put_host_files_on_card(
-    paths: list[Path],
-    img_path: Path | None = None,
-    *,
-    mint_jsh: bool = True,
-) -> list[str]:
-    """GUI put: copy host files onto card.img (and mint HTML→.JSH).
+def audio_files_in_html(data):
+    """Literal FAT-root WAV assets referenced by the game's Audio constructor."""
+    import ast
+    import re
+    names=[]
+    html=data.decode("utf-8","replace")
+    for attrs, body in re.findall(r"<script([^>]*)>(.*?)</script>",html,re.I|re.S):
+        if re.search(r'data-host\s*=\s*["\']chrome',attrs,re.I):
+            continue
+        # This pass also accepts versioned syntax that the ordinary lexer
+        # does not consume, so match only literal card names at token boundaries.
+        from functional_model.compiler import _TOKEN
+        words=[m.group() for m in _TOKEN.finditer(body) if m.lastgroup not in {"WS","LINE_COMMENT","BLOCK_COMMENT"}]
+        for i in range(len(words)-3):
+            constructor = words[i:i+3] == ["new", "Audio", "("]
+            assigned_source = words[i:i+3] == [".", "src", "="]
+            if not (constructor or assigned_source) or words[i+3][:1] not in ("'", '"'):
+                continue
+            name = ast.literal_eval(words[i+3]).upper()
+            if re.fullmatch(r"[A-Z0-9_~-]{1,8}\.WAV", name) and name not in names:
+                names.append(name)
+    return names
 
-    PYTHON / FPGA-SIM play this image. BOARD F8 also SAVE-s each
-    file that fits SOURCE (64K) onto the live µSD. Returns the 8.3 names written.
-    """
-    card = Path(img_path) if img_path is not None else (ROOT / "card.img")
-    if not card.is_file():
-        raise FileNotFoundError(f"no card.img at {card}")
+
+def prepare_host_files(paths, *, mint_jsh=True):
+    """Compile the selected sources and collect their board sidecars before writing."""
     pairs: list[tuple[str, bytes]] = []
     mtimes: dict[str, float] = {}
     for p in paths:
@@ -547,6 +559,13 @@ def put_host_files_on_card(
         pairs.append((name, data))
         # ARTX sidecar next to an HTML title (8.3 → .ART on the card)
         if src.suffix.upper() in (".HTML", ".HTM"):
+            wavs=audio_files_in_html(data)
+            if wavs:
+                siblings={f.name.upper():f for f in src.parent.iterdir() if f.is_file()}
+                for filename in wavs:
+                    if filename not in siblings:
+                        raise FileNotFoundError(f"{src.name} needs {filename} alongside its source")
+                    pairs.append((filename,siblings[filename].read_bytes()))
             for art_ext in (".ARTX", ".ART"):
                 art = src.with_suffix(art_ext)
                 if art.is_file():
@@ -563,6 +582,24 @@ def put_host_files_on_card(
         pairs.extend((n, d) for n, d in compile_sidecars(pairs, strict=True)
                      if not any(h.upper() == n[:-4].upper() + ".HTM" and SOURCE_ONLY_MARK in hd
                                 for h, hd in pairs))
+    return pairs, mtimes
+
+
+def put_host_files_on_card(
+    paths: list[Path],
+    img_path: Path | None = None,
+    *,
+    mint_jsh: bool = True,
+) -> list[str]:
+    """GUI put: copy host files onto card.img (and mint HTML→.JSH).
+
+    PYTHON / FPGA-SIM play this image. BOARD F8 also SAVE-s each
+    file that fits SOURCE (64K) onto the live µSD. Returns the 8.3 names written.
+    """
+    card = Path(img_path) if img_path is not None else Path(os.environ.get("JMR_CARD_IMG") or ROOT / "build/development.img")
+    if not card.is_file():
+        raise FileNotFoundError(f"no card.img at {card}")
+    pairs, mtimes = prepare_host_files(paths, mint_jsh=mint_jsh)
     written: list[str] = []
     for name, data in pairs:
         patch_card_file(card, name, data, mtimes.get(name.rsplit(".", 1)[0]))
@@ -570,12 +607,12 @@ def put_host_files_on_card(
     return written
 
 
-_PUT_EXTS = {".SYS", ".ROM", ".LNK", ".RSC", ".HTM", ".HTML", ".JS", ".JSH", ".JSB", ".ART", ".ARTX", ".MD", ".TXT", ".BAS", ".DAT", ".ICN", ".ARJ"}
+_PUT_EXTS = {".WAV", ".SYS", ".ROM", ".LNK", ".RSC", ".HTM", ".HTML", ".JS", ".JSH", ".JSB", ".ART", ".ARTX", ".MD", ".TXT", ".BAS", ".DAT", ".ICN", ".ARJ"}
 
 
 def list_card_put_files(img_path: Path | None = None) -> list[tuple[str, int]]:
     """card.img files F8 can send (HTML, JSH, ART)."""
-    card = Path(img_path) if img_path is not None else (ROOT / "card.img")
+    card = Path(img_path) if img_path is not None else Path(os.environ.get("JMR_CARD_IMG") or ROOT / "build/development.img")
     if not card.is_file():
         return []
     out: list[tuple[str, int]] = []
@@ -600,7 +637,7 @@ def card_html_sidecars(name: str, available: set[str]) -> list[str]:
 
 
 def read_card_file(name: str, img_path: Path | None = None) -> bytes:
-    card = Path(img_path) if img_path is not None else (ROOT / "card.img")
+    card = Path(img_path) if img_path is not None else Path(os.environ.get("JMR_CARD_IMG") or ROOT / "build/development.img")
     return open_volume(card).read_file(name)
 
 
@@ -702,21 +739,8 @@ def create_image(
 
 
 def build_label() -> bytes:
-    """The bit this card was made for and when, after CARD.SYS's 8 bytes:
-    Finder's About shows it ("Build 98  Nov 12 22:40"), NUL-ended. The build
-    is the runNN of CURRENT_SET.json's set_id. Every card carries it: a set_id
-    without a run number stops the card build, so About always names the bit."""
-    import json, re
-    try:
-        set_id = json.loads((ROOT / "CURRENT_SET.json").read_text()).get("set_id", "")
-    except (OSError, ValueError):
-        set_id = ""
-    m = re.match(r"run(\d+)", set_id)
-    if not m:
-        raise SystemExit(f"CURRENT_SET.json set_id {set_id!r} has no run number; record the bit with "
-                         "python3 tools/update_current_set.py --set-id runNN-current-source ...")
-    label = f"Build {m.group(1)}  " + time.strftime("%b %d %H:%M")
-    return label.encode("ascii")[:31] + b"\0"
+    """Development target identifier shown by Finder in simulator-built images."""
+    return b"KU5P development RTL\0"
 
 
 def card_info(image: bytes | bytearray, part_lba: int = PART_LBA) -> bytes:
@@ -1012,16 +1036,12 @@ def main(argv: list[str] | None = None) -> int:
         names = vol.catalog()
         print(f"wrote {args.image} ({args.image.stat().st_size} bytes)")
         print(f"{len(names)} file(s): {', '.join(names) if names else '(empty)'}")
-        # The project card.img built the standard way: record the new set in
-        # CURRENT_SET.json so the GUI accepts it (tools/update_current_set.py).
-        root = Path(__file__).resolve().parents[1]
         standard = not (args.files or args.no_storage or args.soundoff or args.nojsh)
-        if Path(args.image).resolve() == root / "card.img" and (root / "CURRENT_SET.json").is_file():
-            if standard:
-                from tools.update_current_set import update
-                update(root)
-            else:
-                print("CURRENT_SET.json not updated: this is not a standard card build")
+        if standard and args.image.resolve() == ROOT / "build/development.img":
+            for published in sorted(STORAGE_DIR.glob("*.JSH")):
+                minted = vol.read_file(published.name)
+                if published.read_bytes() != minted:
+                    published.write_bytes(minted)
         return 0
     if args.cmd == "check":
         errors, warns = check_storage(collect_storage_files(), note_names=True)

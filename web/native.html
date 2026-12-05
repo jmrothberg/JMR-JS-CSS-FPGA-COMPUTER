@@ -23,7 +23,7 @@
     button { font: inherit; padding: 3px 10px; }
     main { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
     /* native.js fit() sizes the screen to what the header and keys leave. */
-    #screen { image-rendering: pixelated; width: 640px; height: 480px; background: #000; touch-action: none; outline: none; }
+    #screen { image-rendering: pixelated; width: 800px; height: 600px; background: #000; touch-action: none; outline: none; }
     /* On-screen keys: same layout as web/index.html + web/style.css. */
     [hidden] { display: none !important; }
     .input-panel { display: flex; gap: 12px; align-items: stretch; padding: 8px 12px 12px; max-width: 760px; width: 100%; box-sizing: border-box; align-self: center; }
@@ -51,13 +51,13 @@
 </head>
 <body>
   <header>
-    <b>JMR JS Computer</b>
-    <span title="Programs run as ordinary JavaScript in Chrome. The machine's limits are not enforced; the machine emulator enforces them.">Native JavaScript · fast, no machine limits</span>
+    <b>JMR JS Computer · KU5P</b>
+    <span id="profile" title="Programs run as ordinary JavaScript in Chrome. The machine's limits are not enforced; the machine emulator enforces them.">Native JavaScript · fast, no machine limits</span>
     <span id="status">Loading…</span>
     <button id="keys" type="button" aria-controls="input-panel" aria-expanded="false">Show keyboard</button>
     <button id="sound" type="button">Sound off</button>
   </header>
-  <main><canvas id="screen" width="640" height="480" tabindex="0"></canvas></main>
+  <main><canvas id="screen" width="800" height="600" tabindex="0"></canvas></main>
   <!-- On-screen keys for iPad and iPhone; native.js builds the typing rows. -->
   <div class="input-panel" id="input-panel" hidden>
     <div class="gamepad">

@@ -44,8 +44,7 @@ if(n>0&&fsWrite(1016,4096,n,0)==n&&fsRename(1016,1032)==0)cdone(0,0,0);else cdon
 shutil.rmtree(WORK, ignore_errors=True)
 WORK.mkdir(parents=True)
 CARD = WORK / "card.img"
-subprocess.run([sys.executable, str(ROOT / "tools/make_sd_image.py"), "create", str(CARD)],
-               check=True, stdout=subprocess.DEVNULL)
+shutil.copyfile(ROOT / "build/development.img", str(CARD))
 sys.path.insert(0, str(ROOT))
 from hardware_model.fat32 import Fat32Volume  # noqa: E402
 from hardware_model.sd_spi import SdSpiCard  # noqa: E402
@@ -118,14 +117,14 @@ def tap(code, char=None):
 
 def picture():
     reply = rpc("FB?")
-    return base64.b64decode(reply.split(" ", 3)[3]) if reply.startswith("FB 640 480 ") else None
+    return base64.b64decode(reply.split(" ", 3)[3]) if reply.startswith("FB 800 600 ") else None
 
 
 def title_is(text):
     pixels = picture()
     if pixels is None:
         return False
-    xs = [x for y in range(36, 56) for x in range(30, 600) if pixels[y * 640 + x] == 0]
+    xs = [x for y in range(36, 56) for x in range(30, 600) if pixels[y * 800 + x] == 0]
     width = sum(ord(ADVANCES[ord(c) - 32]) - 64 for c in text)
     left = 8 + (612 - width) // 2
     return bool(xs) and abs(min(xs) - left) <= 2 and abs(max(xs) - (left + width)) <= 3
@@ -134,12 +133,12 @@ def title_is(text):
 def dialog_up():
     """The Toolbox dialog frame: top edge of 136,112 black for 356 pixels."""
     pixels = picture()
-    return pixels is not None and all(pixels[112 * 640 + x] == 0 for x in range(136, 492))
+    return pixels is not None and all(pixels[112 * 800 + x] == 0 for x in range(136, 492))
 
 
 def alert_up(pixels):
     x, y, w, h = BOX
-    row = lambda yy: pixels[yy * 640 + x:yy * 640 + x + w]
+    row = lambda yy: pixels[yy * 800 + x:yy * 800 + x + w]
     return all(p == BLACK for p in row(y)) and all(p == BLACK for p in row(y + h - 1))
 
 

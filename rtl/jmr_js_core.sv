@@ -12,7 +12,7 @@ module jmr_js_core #(
     parameter int unsigned BOOT_CLOCK_HZ = 100000000,
     // u_vm runs on clk/VM_CLK_DIV; 1 = passthrough. Everything else stays on
     // clk: jmr_fb_scanout needs one SRAM fetch per 100 ns to sustain 640x480.
-    parameter int unsigned VM_CLK_DIV = 3
+    parameter int unsigned VM_CLK_DIV = 2
 ) (
     input  logic        clk,
     input  logic        pixel_clk,   // mini-FB read domain (board HDMI)
@@ -29,6 +29,7 @@ module jmr_js_core #(
     input  logic [7:0]  analog_x,
     input  logic [7:0]  analog_y,
     input  logic [4:0]  joy_btn,
+    output logic        maintenance_ready_o,
     output logic [6:0]  stor_dbg_state_o,
     output logic [15:0] stor_dbg_op_clk_o,
     output logic [6:0]  cons_dbg_state_o,
@@ -41,6 +42,9 @@ module jmr_js_core #(
     output logic [127:0] vm_ftrace,
     output logic [47:0]  vm_gdbg,
     // sound-native poke (core clock; PSG leaf + CDC live in the top)
+    input logic pcm_frame_clk,
+    output logic signed [10:0] pcm_mix,
+    output logic pcm_toggle,
     input  logic        snd_ack, // destination captured the held sound packet
     output logic        snd_tgl,
     output logic [1:0]  snd_ch,
@@ -59,7 +63,7 @@ module jmr_js_core #(
     input logic [7:0] key_evt_char = 8'd0,
     input  logic        mouse_stb = 1'b0,
     input  logic [9:0]  mouse_x = 10'd320,
-    input  logic [8:0]  mouse_y = 9'd240,
+    input  logic [9:0]  mouse_y = 9'd240,
     input  logic [2:0]  mouse_buttons = 3'd0,
     output logic        mouse_ready,
     input logic desktop_control_stb = 1'b0,
@@ -72,7 +76,7 @@ module jmr_js_core #(
     output logic [2:0] desktop_menu_o,
     output logic desktop_keyboard_mode_o,
     output logic [9:0] pointer_x_o,
-    output logic [8:0] pointer_y_o,
+    output logic [9:0] pointer_y_o,
     output logic pointer_toggle_o,
     output logic overlay_opaque_o,
     output logic [23:0] overlay_rgb_o,
@@ -145,7 +149,7 @@ module jmr_js_core #(
     // the board top. This separates FIFO read/clamp from the 100MHz UI logic.
     logic input_mouse_stb;
     logic [9:0] input_mouse_x;
-    logic [8:0] input_mouse_y;
+    logic [9:0] input_mouse_y;
     logic [8:0] input_game_mouse_y;
     logic [2:0] input_mouse_buttons;
     logic [3:0] input_mouse_row;
@@ -153,7 +157,7 @@ module jmr_js_core #(
     logic mouse_inflight;
     logic report_mouse_stb;
     logic [9:0] report_mouse_x;
-    logic [8:0] report_mouse_y;
+    logic [9:0] report_mouse_y;
     logic [2:0] report_mouse_buttons;
     always_ff @(posedge clk)begin
         if(!rst_n)begin
@@ -166,7 +170,7 @@ module jmr_js_core #(
             input_mouse_stb<=report_mouse_stb;
             if(report_mouse_stb)begin
                 input_mouse_x<=report_mouse_x;input_mouse_y<=report_mouse_y;input_mouse_buttons<=report_mouse_buttons;
-                input_game_mouse_y<=jmr_classic_ui_pkg::classic_game_y({1'b0,report_mouse_y});
+                input_game_mouse_y<=jmr_classic_ui_pkg::classic_game_y(report_mouse_y);
                 input_mouse_row<=jmr_classic_ui_pkg::classic_click_row(report_mouse_y);
                 input_key_hit<=jmr_system_menu_pkg::system_key_hit(report_mouse_x,report_mouse_y);
             end
@@ -186,26 +190,26 @@ module jmr_js_core #(
     always_ff @(posedge clk) begin
         if(!rst_n) begin pointer_x_o<=320;pointer_y_o<=240;pointer_toggle_o<=0;end
         else if(input_mouse_stb) begin
-            pointer_x_o<=input_mouse_x>639?10'd639:input_mouse_x;
-            pointer_y_o<=input_mouse_y>479?9'd479:input_mouse_y;
+            pointer_x_o<=input_mouse_x>799?10'd799:input_mouse_x;
+            pointer_y_o<=input_mouse_y>599?10'd599:input_mouse_y;
             pointer_toggle_o<=~pointer_toggle_o;
         end
     end
     jmr_mouse_overlay u_mouse_overlay (
         .x(fb_x),.y(fb_y),.mouse_x(pointer_x_o),.mouse_y(pointer_y_o),
         .watch(ui_pixels.window_state[7:0]==3),
-        .ibeam(ui_pixels.dialog==2 && $signed({2'b0,pointer_x_o})>=12'sd154+$signed(pixel_sys_config[47:32]) && $signed({2'b0,pointer_x_o})<12'sd364+$signed(pixel_sys_config[47:32]) && $signed({3'b0,pointer_y_o})>=12'sd150+$signed(pixel_sys_config[63:48]) && $signed({3'b0,pointer_y_o})<12'sd172+$signed(pixel_sys_config[63:48])),
+        .ibeam(ui_pixels.dialog==2 && $signed({2'b0,pointer_x_o})>=12'sd154+$signed(pixel_sys_config[47:32]) && $signed({2'b0,pointer_x_o})<12'sd364+$signed(pixel_sys_config[47:32]) && $signed({2'b0,pointer_y_o})>=12'sd150+$signed(pixel_sys_config[63:48]) && $signed({2'b0,pointer_y_o})<12'sd172+$signed(pixel_sys_config[63:48])),
         .show_pointer(ui_pixels.window_state[7:0]!=10),.opaque(overlay_opaque_o),.rgb(overlay_rgb_o)
     );
     logic mouse_queue_ready, mouse_event_valid, mouse_event_pop;
     logic vm_key_evt_ready,vm_key_evt_taken;
-    logic [47:0] mouse_event_data;
+    logic [48:0] mouse_event_data;
     // The system menu remains responsive even if a program stops draining
     // input. Normal reports use the event FIFO; an overloaded VM gets the
     // latest pending absolute position/button state after it catches up.
     logic mouse_pending;
     logic [9:0] pending_mouse_x;
-    logic [8:0] pending_mouse_y;
+    logic [9:0] pending_mouse_y;
     logic [2:0] pending_mouse_buttons;
     logic ui_consume,ui_quit,ui_key_stb,ui_key_down,ui_ascii_stb;
     logic [7:0] ui_key_code,ui_key_char,ui_ascii_data;
@@ -264,9 +268,11 @@ module jmr_js_core #(
     jmr_resource_bridge u_resource_bridge(.clk(clk),.pixel_clk(pixel_clk),.rst_n(rst_n),
         .write_valid(sys_we),.write_addr(sys_addr),.write_data(sys_data),.ready(sys_ready),
         .pixel_valid(pixel_sys_we),.pixel_addr(pixel_sys_addr),.pixel_data(pixel_sys_data));
+    wire pixel_reset_n;
+    ku5p_reset_sync pixel_release(pixel_clk,rst_n,pixel_reset_n);
     // Fixed boot resources do not belong in the continuously copied UI state.
     always_ff @(posedge pixel_clk)begin
-        if(!rst_n)pixel_sys_config<=SYS_CONFIG_DEFAULT;
+        if(!pixel_reset_n)pixel_sys_config<=SYS_CONFIG_DEFAULT;
         else if(pixel_sys_we && pixel_sys_addr>=4672 && pixel_sys_addr<4729)
             pixel_sys_config[(pixel_sys_addr-4672)*16+:16]<=pixel_sys_data;
     end
@@ -309,7 +315,7 @@ module jmr_js_core #(
         if(!rst_n)pointer_game_q<=0;
         else pointer_game_q<=system_viewport_o && system_window_o[7:0]==8;
     end
-    wire [8:0] pointer_source_y=pointer_game_q?input_game_mouse_y:input_mouse_y;
+    wire [9:0] pointer_source_y=pointer_game_q?input_game_mouse_y:input_mouse_y;
     function automatic logic [8:0] map_game_y(input logic [9:0] py);
         map_game_y=jmr_classic_ui_pkg::classic_game_y(py);
     endfunction
@@ -450,7 +456,7 @@ module jmr_js_core #(
     jmr_ui_snapshot #(.WIDTH($bits(ui_snapshot_t))) u_ui_snapshot(.clk(clk),.rst_n(rst_n),.pixel_clk(pixel_clk),.source(ui_source),.pixels(ui_pixels));
     jmr_classic_overlay u_classic_overlay (
         .clk(pixel_clk),.sys_we(pixel_sys_we),.sys_addr(pixel_sys_addr),.sys_data(pixel_sys_data),.sys_config(pixel_sys_config),
-        .rst_n(rst_n),
+        .rst_n(pixel_reset_n),
         .pixel_clk(pixel_clk),.x(fb_x),.y(fb_y),.window_state(ui_pixels.window_state[7:0]==10?ui_pixels.window_state:ui_pixels.window_state[7:0]==7?32'd7:32'd0),
         .active_menu(ui_pixels.menu),.popup_count(ui_pixels.count),.popup_left(ui_pixels.left_edge),.popup_row(classic_popup_row),
         .active_left(ui_pixels.active_left),.active_right(ui_pixels.active_right),.hover_row(ui_pixels.hover_row),.popup_checked_rows(ui_pixels.checked_rows),
@@ -496,6 +502,7 @@ module jmr_js_core #(
     // 8 MiB external asset SRAM (jmr_sram_port) — console writes the ASET
     // payload during RUN load; the VM blitter reads sprite pixels while running.
     // The two masters never overlap (load completes before vm_start).
+    logic stor_write_open;
     logic [6:0]  stor_dbg_state;
     logic [15:0] stor_dbg_op_clk;
     logic [17:0] vm_src_setlen;
@@ -871,7 +878,7 @@ module jmr_js_core #(
         .start_rename_i(fs_busy && fs_rename),.not_found_o(stor_missing),.dir_date_o(stor_date),.dir_attr_o(stor_attr),.dir_show_all_i(stor_dir_all), .dir_show_system_i(fs_busy || disk_busy || host_hold), .dir_raw_names_i(fs_busy || disk_busy || host_hold), .file_size_o(stor_file_size),.dir_size_o(stor_dir_size),
         .start_delete_i(stor_delete),
         .card_present(sd_card_present),
-        .dbg_state(stor_dbg_state), .dbg_op_clk(stor_dbg_op_clk),
+        .write_open_o(stor_write_open),.dbg_state(stor_dbg_state), .dbg_op_clk(stor_dbg_op_clk),
         .line_len(stor_line_len), .eof(stor_eof), .err(stor_err),
         .done(stor_done), .busy(stor_busy),
         .sink_wr_en(1'b0), .sink_wr_char(8'h0), .sink_busy(),
@@ -883,8 +890,8 @@ module jmr_js_core #(
     // Session-1: single persistent draw bank; present engine
     // streams it to the DDR3 front; scanout prefetches lines back.
     logic [18:0] fbp_copy_raddr;
-    logic [7:0]  fbp_copy_rdata;
-    logic [1199:0] fb_dirty_blocks;
+    logic [15:0] fbp_copy_rdata;
+    logic [1874:0] fb_dirty_blocks;
     logic fb_dirty_clear;
     logic        fb_present_busy /*verilator public_flat_rd*/;
     logic        fbp_sram_req, fbp_sram_we;
@@ -957,6 +964,10 @@ module jmr_js_core #(
     // change. Register only its byte at 100 MHz; Toolbox/tether retain the
     // original one-clock Port-A interface and acknowledgement discipline.
     always_ff @(posedge clk) dump_back_rdata <= dump_fb_rdata;
+    // A file system operation may span several idle gaps on the SPI pins.
+    // Do not hand a live writer or a program with unsaved state to F8.
+    assign maintenance_ready_o = !stor_busy && !disk_busy && !fs_busy && !desk_busy &&
+        !stor_write_open && (app_window[7:0]==9 || (!vm_busy && (ready_lit || boot_intro)));
     assign stor_dbg_state_o = stor_dbg_state;
     assign stor_dbg_op_clk_o = stor_dbg_op_clk;
     assign game_view_o = game_view || desk_visible;
@@ -989,22 +1000,27 @@ module jmr_js_core #(
         else if(shell_monitor_visible)game_view<=0;
         else if(canvas_program_mode && frame_presented)game_view<=1;
     end
+    wire front_we, front_re, front_ack;
+    wire [24:0] front_waddr, front_raddr;
+    wire [15:0] front_rd;
+    assign fbp_sram_req=0, fbp_sram_addr=0, scan_sram_req=0, scan_sram_addr=0;
+    ku5p_display_store front(.clk, .rst_n, .write_valid(front_we),
+        .write_address(front_waddr[17:0]), .write_pixels(fbp_sram_wdata),
+        .read_request(front_re), .read_address(front_raddr[17:0]),
+        .read_pixels(front_rd), .read_ack(front_ack));
     jmr_fb_present u_fbpres (
-        .clk(clk), .rst_n(rst_n),
-        .clear_go(1'b0),
-        .refresh_all(app_clear), // first real frame copies the whole canvas
-        .swap(fb_swap), .busy(fb_present_busy),
+        .clk, .rst_n, .swap(fb_swap), .refresh_all(app_clear), .busy(fb_present_busy),
         .dirty_blocks(fb_dirty_blocks), .dirty_clear(fb_dirty_clear),
-        .copy_raddr(fbp_copy_raddr), .copy_rdata(fbp_copy_rdata),
-        .sram_req(fbp_sram_req), .sram_we(fbp_sram_we),
-        .sram_addr(fbp_sram_addr), .sram_wdata(fbp_sram_wdata),
-        .sram_ack(sram_ack && (sram_owner_q == 3'd4))
+        .copy_raddr(fbp_copy_raddr), .write_valid(front_we), .write_address(front_waddr[17:0])
     );
-    jmr_fb_scanout u_fbscan (
+    assign fbp_sram_wdata=fbp_copy_rdata;
+    assign fbp_sram_we=front_we;
+    assign front_waddr[24:18]=0;
+    jmr_fb_scanout #(.FB_SRAM_BASE(0)) u_fbscan (
         .clk(clk), .rst_n(rst_n),
-        .sram_req(scan_sram_req), .sram_addr(scan_sram_addr),
-        .sram_rdata(sram_rdata),
-        .sram_ack(sram_ack && (sram_owner_q == 3'd1)),
+        .sram_req(front_re), .sram_addr(front_raddr),
+        .sram_rdata(front_rd),
+        .sram_ack(front_ack),
         .game_viewport(system_viewport_o && system_window_o[7:0]==8),.pixel_clk(pixel_clk),
         .fb_x(fb_x), .fb_y(fb_y),
         .fb_rdata(fb_rdata)
@@ -1077,6 +1093,13 @@ module jmr_js_core #(
     always_ff @(posedge vm_clk or negedge rst_n)begin
         if(!rst_n)vm_reset_release<=0;
         else vm_reset_release<={vm_reset_release[0],1'b1};
+    end
+
+    // Keep synchronizer flops together; replicate only the distribution stage.
+    (* max_fanout = 128 *) logic vm_reset_local_n;
+    always_ff @(posedge vm_clk or negedge rst_n) begin
+        if (!rst_n) vm_reset_local_n <= 1'b0;
+        else vm_reset_local_n <= vm_reset_release[1];
     end
 
     // 100 MHz strobes last one clk cycle; the VM samples only on vm_ce
@@ -1160,7 +1183,7 @@ module jmr_js_core #(
     logic [6:0]  vm_cmp_msglen;
 
     jmr_js_vm #(.CODE_HEX("invaders_jsb.hex")) u_vm (
-        .clk(vm_clk), .clk_code_w(clk), .rst_n(vm_reset_release[1]),
+        .clk(vm_clk), .clk_code_w(clk), .rst_n(vm_reset_local_n),
         .start(vm_start_lat),
         // V1.5 standalone compile: source length in, exit report out.
         .src_len_i(cons_src_len),
@@ -1361,9 +1384,11 @@ module jmr_js_core #(
 
     // Per-title 256-entry palette (loaded from the ASET section on RUN)
     logic [23:0] title_pal_rdata, desktop_pal_rdata;
-    logic [1:0] desk_visible_pix;
+    logic desktop_palette;
+    always_ff @(posedge clk) desktop_palette <= desk_visible || front_is_finder;
+    (* ASYNC_REG="TRUE" *) logic [1:0] desk_visible_pix;
     always_ff @(posedge pixel_clk) begin
-        desk_visible_pix <= {desk_visible_pix[0],desk_visible || front_is_finder};
+        desk_visible_pix <= {desk_visible_pix[0],desktop_palette};
         desktop_pal_rdata <= {{pal_raddr[7:5],pal_raddr[7:5],pal_raddr[7:6]},
                              {pal_raddr[4:2],pal_raddr[4:2],pal_raddr[4:3]},
                              {pal_raddr[1:0],pal_raddr[1:0],pal_raddr[1:0],pal_raddr[1:0]}};
@@ -1466,16 +1491,47 @@ module jmr_js_core #(
       .exit_status(shell_exit_status),
       .request(shell_request),.request_name(shell_name),.request_len(shell_len),.request_how(shell_how),
       .monitor_visible(shell_monitor_visible),.dismiss_failure(shell_dismiss_failure),.loading(shell_loading),.busy(desk_busy));
+    wire media_sel=vm_fs_args[31:0]>=16 && vm_fs_args[31:0]<=27;
+    logic media_busy,media_reply,media_fb_we,media_fb_read,media_mem_req;
+    logic [31:0] media_result,base_result;
+    logic [18:0] media_fb_addr,base_fb_addr,base_fb_raddr;
+    logic [7:0] media_fb_color,base_fb_data;
+    logic [24:0] media_mem_addr,base_sram_addr;
+    logic [15:0] base_sram_data;
+    logic base_busy,base_reply,base_fb_we,base_fb_req,base_fb_clip_in,base_sram_req,base_sram_we;
+    assign tb_busy=base_busy || media_busy;
+    assign tb_reply=base_reply || media_reply;
+    assign tb_result=media_sel ? media_result : base_result;
+    assign tb_fb_we=base_fb_we || media_fb_we;
+    assign tb_fb_addr=media_busy ? media_fb_addr : base_fb_addr;
+    assign tb_fb_data=media_busy ? media_fb_color : base_fb_data;
+    assign tb_fb_clip_in=media_busy || base_fb_clip_in;
+    assign tb_fb_req=media_fb_read || base_fb_req;
+    assign tb_fb_raddr=media_busy ? media_fb_addr : base_fb_raddr;
+    assign tb_sram_req=base_sram_req || media_mem_req;
+    assign tb_sram_we=base_sram_we;
+    assign tb_sram_addr=media_busy ? media_mem_addr : base_sram_addr;
+    assign tb_sram_data=base_sram_data;
+    (* ASYNC_REG="TRUE" *) logic [2:0] pcm_frame_sync;
+    always_ff @(posedge clk) pcm_frame_sync<={pcm_frame_sync[1:0],pcm_frame_clk};
+    jmr_media_span media(.clk,.rst_n,.req(fs_req_sync[1] && vm_fs_cmd==7 && !disk_busy && media_sel),
+        .op(vm_fs_args[4:0]),.a(vm_fs_args[63:32]),.b(vm_fs_args[95:64]),.c(vm_fs_args[127:96]),
+        .abort_draw(clip_reset),.pal_we,.pal_addr(pal_waddr),.pal_rgb(pal_wdata),
+        .clip(clip_enabled),.x0(clip_x0),.x1(clip_x1),.y0(clip_y0),.y1(clip_y1),
+        .busy(media_busy),.reply(media_reply),.result(media_result),.fb_we(media_fb_we),
+        .fb_read(media_fb_read),.fb_addr(media_fb_addr),.fb_color(media_fb_color),.fb_ack(tb_fb_ack),.fb_old(dump_fb_rdata),
+        .mem_req(media_mem_req),.mem_addr(media_mem_addr),.mem_ack(sram_ack && sram_owner_q==3'd7 && media_busy),
+        .mem_value(sram_rdata),.frame_tick(pcm_frame_sync[1] && !pcm_frame_sync[2]),.pcm_mix,.pcm_toggle);
     jmr_toolbox u_toolbox(.clk(clk),.rst_n(rst_n),.sys_valid(sys_status==1),
-      .req(fs_req_sync[1] && vm_fs_cmd==7 && !disk_busy),
+      .req(fs_req_sync[1] && vm_fs_cmd==7 && !disk_busy && !media_sel),
       .op(vm_fs_args[31:0]),.a(vm_fs_args[63:32]),.b(vm_fs_args[95:64]),.c(vm_fs_args[127:96]),
-      .busy(tb_busy),.reply(tb_reply),.result(tb_result),
-      .sram_req(tb_sram_req),.sram_we(tb_sram_we),.sram_addr(tb_sram_addr),.sram_wdata(tb_sram_data),
+      .busy(base_busy),.reply(base_reply),.result(base_result),
+      .sram_req(base_sram_req),.sram_we(base_sram_we),.sram_addr(base_sram_addr),.sram_wdata(base_sram_data),
       .sram_ack(sram_ack && sram_owner_q==3'd7 && tb_busy),.sram_rdata(sram_rdata),
       .clip_reset(clip_reset),.clip_enabled(clip_enabled),
       .clip_x0(clip_x0),.clip_y0(clip_y0),.clip_x1(clip_x1),.clip_y1(clip_y1),
-      .fb_x(tb_fb_x),.fb_y(tb_fb_y),.fb_we(tb_fb_we),.fb_addr(tb_fb_addr),.fb_data(tb_fb_data),.fb_clip_in(tb_fb_clip_in),
-      .fb_req(tb_fb_req),.fb_raddr(tb_fb_raddr),.fb_ack(tb_fb_ack),.fb_rdata(dump_fb_rdata));
+      .fb_x(tb_fb_x),.fb_y(tb_fb_y),.fb_we(base_fb_we),.fb_addr(base_fb_addr),.fb_data(base_fb_data),.fb_clip_in(base_fb_clip_in),
+      .fb_req(base_fb_req),.fb_raddr(base_fb_raddr),.fb_ack(tb_fb_ack),.fb_rdata(dump_fb_rdata));
     logic document_set_name,document_new;
     logic [95:0] document_new_name;
     logic [3:0] document_new_len;

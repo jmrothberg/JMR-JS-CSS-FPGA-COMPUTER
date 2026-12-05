@@ -105,7 +105,7 @@ for axis,values in [('x',xs),('y',ys)]:
 lines+=['endpackage']
 lines=[re.sub(r'\b[xy]>=0 && ', '', line) for line in lines]
 (ROOT/'rtl/engines/jmr_desktop_layout_pkg.sv').write_text('\n'.join(lines)+'\n')
-f=json.loads((ROOT/'assets/desktop/chicago-12.json').read_text())['glyphs'];rows=[];widths=[]
+f=json.loads((ROOT/'desktop/chicago-12.json').read_text())['glyphs'];rows=[];widths=[]
 for c in range(128):
  g=f.get(chr(c),f['?']);widths.append(g['advance'])
  for y in range(16):

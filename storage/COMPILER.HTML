@@ -37,12 +37,12 @@ var CRC_LO=[];var CRC_HI=[];var CRC_TYPED=0;
 var JSON_OFF=352256;
 var JSON_LEN=0;
 var NEED_RUNTIME=0;
-var SOP=0;var SOPLEN=9473;var SOPCRC=379749577;
-var SOP_H=["_jmr_sop_indexOf","_jmr_sop_includes","_jmr_sop_lastIndexOf","_jmr_sop_slice","_jmr_sop_substr","_jmr_sop_substring","_jmr_sop_trim","_jmr_sop_replace","_jmr_sop_join","_jmr_sop_charAt","_jmr_sop_charCodeAt","_jmr_sop_startsWith","_jmr_sop_endsWith","_jmr_sop_toUpperCase","_jmr_sop_toLowerCase","_jmr_sop_split","_jmr_sop_localeCompare","_jmr_sop_parseInt","_jmr_sop_parseFloat","_jmr_sop_Number","_jmr_sop_trunc","_jmr_sop_sign","_jmr_sop_isInteger"];
+var SOP=0;var SOPLEN=10462;var SOPCRC=2536932921;
+var SOP_H=["_jmr_sop_indexOf","_jmr_sop_includes","_jmr_sop_lastIndexOf","_jmr_sop_slice","_jmr_sop_substr","_jmr_sop_substring","_jmr_sop_trim","_jmr_sop_replace","_jmr_sop_join","_jmr_sop_charAt","_jmr_sop_charCodeAt","_jmr_sop_startsWith","_jmr_sop_endsWith","_jmr_sop_toUpperCase","_jmr_sop_toLowerCase","_jmr_sop_split","_jmr_sop_localeCompare","_jmr_sop_parseInt","_jmr_sop_parseFloat","_jmr_sop_Number","_jmr_sop_trunc","_jmr_sop_sign","_jmr_sop_imul","_jmr_sop_clz32","_jmr_sop_isInteger","_jmr_sop_isFinite","_jmr_sop_isNaN","_jmr_sop_isSafeInteger"];
 function rtLen(b){var n=b&1?(b&2?20308:18459):(b&2?10927:0);if(b&4)n=n+13018;if(b&8)n=n+SOPLEN;return n;}
 function rtBits(n){for(var b=0;b<16;b++)if((b&6)!==4&&rtLen(b)===n)return b;return -1;}
 function sopFind(i,a,z){if(tKind(i)!==K_ID)return -1;var n=tLen(i),o=tOff(i),k,j,t;for(k=a;k<z;k++){t=SOP_H[k];if(t.length-9!==n)continue;j=0;while(j<n&&_sb(o+j)===strByte(t,j+9))j++;if(j===n)return k;}return -1;}
-function sopDot(i){if(!isOp(i+1,33)||!isOp(i+3,26))return -1;if(jsonTokenEq(i,"Math"))return sopFind(i+2,20,22);if(jsonTokenEq(i,"Number"))return sopFind(i+2,22,23);return -1;}
+function sopDot(i){if(!isOp(i+1,33)||!isOp(i+3,26))return -1;if(jsonTokenEq(i,"Math"))return sopFind(i+2,20,24);if(jsonTokenEq(i,"Number"))return sopFind(i+2,24,28);return -1;}
 var spanN = 0;
 var vLen = 0;
 var cSpan = -1;
@@ -450,11 +450,13 @@ function scanStr(vp, quote) {
   return p + 1;
 }
 function op3(a, b, c) {
+  if(a===62&&b===62&&c===62)return 43;
   if (a === 61 && b === 61 && c === 61) { return 0; }  // ===
   if (a === 33 && b === 61 && c === 61) { return 1; }  // !==
   return -1;
 }
 function op2(a, b) {
+  if(a===60&&b===60)return 41; if(a===62&&b===62)return 42;
   if (a === 61 && b === 61) { return 2; }   // ==
   if (a === 33 && b === 61) { return 3; }   // !=
   if (a === 60 && b === 61) { return 4; }   // <=
@@ -473,6 +475,7 @@ function op2(a, b) {
   return -1;
 }
 function op1(a) {
+  if(a===94)return 39; if(a===126)return 40;
   if (a === 43) { return 17; }
   if (a === 45) { return 18; }
   if (a === 42) { return 19; }
@@ -1308,6 +1311,7 @@ else if (st === ST_ERR_REGEX) { _fail(st, 82, 69, 71, 69, 88, 0, 0); }   // REGE
 else if (st === 10) { _fail(st, 76, 79, 67, 65, 76, 83, 0); }            // LOCALS
 else if (st === 11) { _fail(st, 66, 73, 71, 0, 0, 0, 0); }               // BIG
 else if (st === 12) { _fail(st, 83, 89, 78, 84, 65, 88, 0); }            // SYNTAX
+else if(st===17){_fail(12,76,79,87,69,82,74,83);}
 else if(st===16){_fail(15,83,84,65,71,69,50,0);}else if (st === 15) { _fail(st,82,79,77,76,73,78,75); }
 else if (st !== 0) { _fail(st, 67, 72, 65, 82, 0, 0, 0); }               // CHAR
 }if(phase!==3783279628 || retry){
@@ -1328,6 +1332,13 @@ if (vLen < 0 || vLen > 65536) { dgFail(0 - 3); }
 stageScratch=131072;if(!stageManifest()||!stageFile(1)||stageSize!==stage1Bytes||stageCrc!==stage1Crc||!stageFile(0)||stageSize!==stage2Bytes||stageCrc!==stage2Crc){_fail(15,83,84,65,71,69,50,0);}else{
 kwInit();
 st = tokenize();
+// Versioned source is lowered before the standalone compiler. Refuse the raw
+// directive here so legacy catch/let handling cannot change its behavior.
+if(st===0 && tokN>0 && tKind(0)===K_STR && tLen(0)===10){
+ var edition=1,epos=0;
+ for(epos=0;epos<10;epos++)if(_sb(tOff(0)+epos)!==strByte("use ku5p 1",epos))edition=0;
+ if(edition)st=17;
+}
 if(st===0){var jsonNeeded=jsonDetect();if(jsonNeeded<0)st=12;else if((jsonNeeded&25) && !JSON_LEN){if(!jsonLoad((jsonNeeded&9)|(jsonNeeded&16?2:0)))st=15;else{measure();if(vLen>65536)st=11;else{tokN=0;tokOver=0;cSpan=-1;st=tokenize();}}}}
 _w32(HDR_TOK_N, tokN);
 if (st === 0 && _gr(HDR_PHASE) === 1) {
@@ -1341,6 +1352,7 @@ else if (st === ST_ERR_REGEX) { _fail(st, 82, 69, 71, 69, 88, 0, 0); }   // REGE
 else if (st === 10) { _fail(st, 76, 79, 67, 65, 76, 83, 0); }            // LOCALS
 else if (st === 11) { _fail(st, 66, 73, 71, 0, 0, 0, 0); }               // BIG
 else if (st === 12) { _fail(st, 83, 89, 78, 84, 65, 88, 0); }            // SYNTAX
+else if(st===17){_fail(12,76,79,87,69,82,74,83);}
 else if(st===16){_fail(15,83,84,65,71,69,50,0);}else if (st === 15) { _fail(st,82,79,77,76,73,78,75); }
 else if (st !== 0) { _fail(st, 67, 72, 65, 82, 0, 0, 0); }               // CHAR
 }

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Optional
 
 ROOT = Path(__file__).resolve().parents[1]
-CARD_IMG = ROOT / "card.img"
+CARD_IMG = ROOT / "build" / "development.img"
 STORAGE_DIR = ROOT / "storage"
 
 
