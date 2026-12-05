@@ -1,7 +1,7 @@
 `timescale 1ps/1ps
-module tb_memory_port;
+module tb_memory_port #(parameter integer FABRIC_HALF_PERIOD_PS=3000);
   bit clk=0, ramclk=0, ckphase=0, sample_clk=0, rst_n=0;
-  always #4000 clk=!clk;
+  always #(FABRIC_HALF_PERIOD_PS) clk=!clk;
   always #12000 ramclk=!ramclk;
   initial begin #7625;forever #12000 ckphase=!ckphase;end
   initial begin #18500;forever #12000 sample_clk=!sample_clk;end

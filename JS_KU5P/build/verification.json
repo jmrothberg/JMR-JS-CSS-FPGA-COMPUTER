@@ -1,19 +1,19 @@
 {
   "candidate": "JS_KU5P Rev C single-module motherboard",
   "device": "xcku5p-ffvb676-2-i",
-  "disk_sha256": "2a8616ab7cff441b7036eca72fceccbd30906ee3fafbd82b19a7dedbf1ca03ab",
-  "bitstream_sha256": "8934ed8a91ea1b49454a982cbcefccebd3204a7ef565d4f2648e03716e9bc1ac",
+  "disk_sha256": "637625ab125d47eec06058d999f09966624f0572875440c84ab13accf4577ed9",
+  "bitstream_sha256": "693291f09927021d340dd2dd1b231355ccbbd7d9ff6d3cf4002f5f61ccfbf26e",
   "resident_id": "2ac67cbc",
   "disk_programs": 41,
   "resident_programs": 38,
-  "fabric_mhz": 125,
-  "vm_clock_period_ns": 24,
+  "fabric_mhz": 166.666667,
+  "vm_clock_period_ns": 12.0,
   "pixel_mhz": 40,
-  "wns_ns": 0.208,
+  "wns_ns": 0.249,
   "whs_ns": 0.01,
-  "routed_nets": 165827,
-  "previous_disk_sha256": "655026ffffe7456844ec157eddf8e9397e2c32586c75fe1f85f4123c747956a4",
-  "board_boot": "User confirmed Finder boots on the previous disk with this bitstream. Updated disk tested in simulation.",
+  "routed_nets": 162105,
+  "previous_disk_sha256": "2a8616ab7cff441b7036eca72fceccbd30906ee3fafbd82b19a7dedbf1ca03ab",
+  "board_boot": "Earlier 41.67 MHz hardware boot was confirmed. This bitstream is tested in RTL and routed static timing only.",
   "baseline_checks": {
     "vm_python_rtl": [
       "PASS native shifts, XOR, NOT and precedence",
@@ -101,6 +101,79 @@
     ]
   },
   "checks": {
+    "language_python_rtl": [
+      "PASS caught, cleanup, finalValue",
+      "PASS outer, inner, locked, tdz, loose, strict",
+      "PASS last, large, extent, collisions, hole",
+      "PASS byteValue, zero, n, lastChar, text",
+      "PASS found, idx, count, result, arr",
+      "PASS first, last, changed, shared",
+      "PASS first, second, third, last",
+      "PASS a, b, c, d",
+      "PASS identical numeric-loop bytecode in both language versions",
+      "PASS completed",
+      "PASS test262 S12.14_A1.js",
+      "PASS completed",
+      "PASS test262 S12.14_A10_T1.js",
+      "PASS completed",
+      "PASS test262 S12.14_A10_T2.js",
+      "PASS high, replaced, props, extent, nameHit, coerced, read",
+      "PASS far, cleared, bytes"
+    ],
+    "desktop_rtl": [
+      "PASS Finder boot",
+      "PASS Finder launches updated Pac-Man"
+    ],
+    "branch_target_equivalence": "1271 redirected branch sites across 31 programs",
+    "release_audit": "41 programs, matching resident Toolbox",
+    "clock_revision": {
+      "vm_mhz": 83.333333,
+      "vm_reset_distribution_registers": 42,
+      "worst_reported_distribution_data_delay_ns": 6.391,
+      "rtl_language": [
+        "PASS caught, cleanup, finalValue",
+        "PASS outer, inner, locked, tdz, loose, strict",
+        "PASS last, large, extent, collisions, hole",
+        "PASS byteValue, zero, n, lastChar, text",
+        "PASS found, idx, count, result, arr",
+        "PASS first, last, changed, shared",
+        "PASS first, second, third, last",
+        "PASS a, b, c, d",
+        "PASS identical numeric-loop bytecode in both language versions",
+        "PASS completed",
+        "PASS test262 S12.14_A1.js",
+        "PASS completed",
+        "PASS test262 S12.14_A10_T1.js",
+        "PASS completed",
+        "PASS test262 S12.14_A10_T2.js",
+        "PASS high, replaced, props, extent, nameHit, coerced, read",
+        "PASS far, cleared, bytes"
+      ],
+      "rtl_vm": [
+        "PASS native shifts, XOR, NOT and precedence",
+        "PASS Number predicates",
+        "PASS instruction fetch above the A200T program limit",
+        "PASS twenty simultaneously live promoted arrays",
+        "PASS 32-bit multiplication and leading zero count",
+        "PASS all 128 live promoted arrays",
+        "PASS name byte lookup beyond 32 KiB",
+        "PASS load and store of globals through slot 1023",
+        "PASS masked bytes, fill, physical last word and invalid heap spans"
+      ],
+      "rtl_games": [
+        "PASS CBPACFAS: 12 RTL frames, 10 colors, 3 distinct sampled images",
+        "PASS CBDNKF: 12 RTL frames, 18 colors, 3 distinct sampled images"
+      ],
+      "board_input": "CH9350 keyboard, mouse and buttons at 115200 baud passed in RTL with 125 MHz and 166.667 MHz fabric.",
+      "rtl_reset": "PASS four asynchronous reset assertion phases; release on third VM edge; VM rises on every second fabric edge",
+      "memory_rtl": "S80KS5122 model passed bus protocol and CPU port read/write tests with 166.667 MHz fabric and 41.667 MHz HyperRAM.",
+      "rtl_games_board_dividers": [
+        "PASS CBPACFAS: 12 RTL frames, 10 colors, 4 distinct sampled images",
+        "PASS CBDNKF: 12 RTL frames, 18 colors, 3 distinct sampled images"
+      ]
+    }
+  },
+  "previous_disk_checks": {
     "release_audit": [
       "PASS 41 disk programs; 38 resident clients; ROM 2ac67cbc"
     ],
@@ -129,5 +202,7 @@
     "paint_file_compatibility": [
       "PASS PNT1/2/3 import and full-page copy, undo, paste, save and reopen through final pixel"
     ]
-  }
+  },
+  "prior_bitstream_sha256": "8934ed8a91ea1b49454a982cbcefccebd3204a7ef565d4f2648e03716e9bc1ac",
+  "wpws_ns": 1.6
 }

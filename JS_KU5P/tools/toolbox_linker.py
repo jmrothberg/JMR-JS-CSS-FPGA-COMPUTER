@@ -76,7 +76,23 @@ def compile_linked(source):
         raise ValueError('Application redefines a Toolbox function')
     c.tokens=_isolate_iife_modules(_tokenize(source));c.i=0;c.optimize=True
     c._require_concat_helper=True
-    return mark_linked(c.compile(),c)
+    chunk = mark_linked(c.compile(), c)
+    # Redirect application branches past unconditional jumps. Keep all word
+    # positions so function entries, source locations and the ROM stay valid.
+    for ip in range(WORDS, len(chunk.code)):
+        instruction = chunk.code[ip]
+        if instruction[0] not in (Op.JUMP, Op.JUMP_IF_FALSE):
+            continue
+        target = instruction[1]
+        seen = set()
+        while WORDS <= target < len(chunk.code) and chunk.code[target][0] == Op.JUMP:
+            if target in seen:
+                break
+            seen.add(target)
+            target = chunk.code[target][1]
+        if target != instruction[1]:
+            chunk.code[ip] = (instruction[0], target)
+    return chunk
 
 def prefix_bytes(image):
     off=(16 if image.flags&FLAG_ASET else 12)+image.n_consts*8

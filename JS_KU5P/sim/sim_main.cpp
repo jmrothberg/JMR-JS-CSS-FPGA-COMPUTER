@@ -746,8 +746,7 @@ static void audio_environment_step() {
 }
 
 // OPPROF: clocks per instruction by opcode (OPPROFCLR / OPPROF?).
-// Sampled once per core clock; the VM clock is core/VM_CLK_DIV (3), so the
-// reply divides by 3. Idle states (S_IDLE, S_DONE, S_WAIT_FRAME) are not
+// Count only core edges on which the gated VM clock actually rises. Idle states (S_IDLE, S_DONE, S_WAIT_FRAME) are not
 // counted. Each busy clock is charged to the op word exec64 holds (opw_q);
 // one instruction = one change of the VM's ip, charged to the op that held
 // the word just before the change (the op that retired).
@@ -837,7 +836,7 @@ static void btrace_tick() {
 static void opprof_tick() {
     itrace_tick();
     btrace_tick();
-    if (!opprof_on) return;
+    if (!opprof_on || !top->rootp->jmr_js_core__DOT__vm_clk) return;
     auto* r = top->rootp;
     unsigned st = unsigned(r->jmr_js_core__DOT__u_vm__DOT__state) & 127;
     uint32_t w = r->jmr_js_core__DOT__u_vm__DOT__u_exec64__DOT__opw_q;
@@ -3585,18 +3584,18 @@ int main(int argc, char** argv) {
             continue;
         }
         if (line == "OPPROF?") {
-            // VM clocks (core/3). insn busy idle, then op:n:clk for every op,
+            // VM clocks. insn busy idle, then op:n:clk for every op,
             // then | op.arg:n:clk for CALL/CALL_METH/CALL_VAL.
             std::ostringstream oss;
-            oss << "OPPROF insn=" << opprof_insn << " busy=" << opprof_busy / 3
-                << " idle=" << opprof_idle / 3;
+            oss << "OPPROF insn=" << opprof_insn << " busy=" << opprof_busy
+                << " idle=" << opprof_idle;
             for (int i = 0; i < 256; i++)
                 if (opprof_n[i] || opprof_cyc[i])
-                    oss << " " << i << ":" << opprof_n[i] << ":" << opprof_cyc[i] / 3;
+                    oss << " " << i << ":" << opprof_n[i] << ":" << opprof_cyc[i];
             oss << " |";
             for (auto& kv : opprof_sub)
                 oss << " " << (kv.first >> 16) << "." << (kv.first & 0xffff) << ":"
-                    << kv.second.first << ":" << kv.second.second / 3;
+                    << kv.second.first << ":" << kv.second.second;
             std::cout << oss.str() << std::endl;
             continue;
         }

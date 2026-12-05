@@ -67,6 +67,34 @@ if __name__ == "__main__":
     """,
         {"found": True, "idx": 3, "count": 2, "result": 42, "arr": True},
     )
+    check("""
+        var readers=[], writers=[];
+        for(let i=0;i<3;i++){readers.push(()=>i);writers.push(()=>++i);}
+        var first=readers[0](),last=readers[2](),changed=writers[0](),shared=readers[0]();
+    """, {"first":0,"last":2,"changed":1,"shared":1})
+    check("""
+        function collect(){
+            var saved=[];
+            for(let i=0;i<3;i++){
+                if(i===1)continue;
+                for(let j=0;j<2;j++){
+                    const value=i*10+j;
+                    saved.push(()=>value+i+j);
+                    if(j===1)break;
+                }
+            }
+            return saved;
+        }
+        var callbacks=collect();
+        var first=callbacks[0](),second=callbacks[1](),third=callbacks[2](),last=callbacks[3]();
+    """, {"first":0,"second":2,"third":22,"last":24})
+    check("""
+        var init,body,step,shadow;
+        for(let i=0, f=()=>i;i<1;step=()=>i){
+            init=f;body=()=>i;shadow=()=>{let i=9;return i;};i++;
+        }
+        var a=init(),b=body(),c=step(),d=shadow();
+    """, {"a":0,"b":1,"c":1,"d":9})
     from pathlib import Path
     from functional_model.compiler import compile_source
     from functional_model.jsb_format import ProgramImage

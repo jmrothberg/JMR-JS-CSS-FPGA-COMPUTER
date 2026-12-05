@@ -15,8 +15,8 @@ THREADS ?=
 VTHREADS := $(if $(THREADS),--threads $(THREADS),)
 # Only the cosmetic splash delay is scaled to the software simulator's clock
 # throughput. VM, SPI, memory handshakes and rendering still execute real RTL.
-# Use JMR_SIM_PARAMS=BOOT_CLOCK_HZ=100000000 for board-duration timer tests.
-JMR_SIM_PARAMS ?= BOOT_CLOCK_HZ=1000000
+# Use JMR_SIM_PARAMS=BOOT_CLOCK_HZ=166666667 with the same dividers for board-duration timer tests.
+JMR_SIM_PARAMS ?= BOOT_CLOCK_HZ=1000000 VM_CLK_DIV=2 SD_INIT_DIV=213 SD_RUN_DIV=4 FRAME_DIV=2777777
 FONT := $(ROOT)/vectors/font_rom.hex
 UI_ROMS := $(wildcard $(ROOT)/vectors/desktop_*.hex $(ROOT)/vectors/system_*.hex $(ROOT)/vectors/classic_*.hex)
 

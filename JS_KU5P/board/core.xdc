@@ -5,7 +5,7 @@ set_property -quiet BLOCK_SYNTH.STRATEGY {PERFORMANCE_OPTIMIZED} [get_cells -qui
 
 # Generated VM clock and held-audio constraints must be visible DURING
 # synthesis, matching Vision, rather than only after netlist generation.
-create_generated_clock -name vm_clk -edges {1 2 7} -source [get_pins u_core/g_vmclk_div.u_vm_bufgce/I] [get_pins u_core/g_vmclk_div.u_vm_bufgce/O]
+create_generated_clock -name vm_clk -edges {1 2 5} -source [get_pins u_core/g_vmclk_div.u_vm_bufgce/I] [get_pins u_core/g_vmclk_div.u_vm_bufgce/O]
 # Audio uses the unchanged held-payload request/acknowledgement protocol.
 set_false_path -to [get_pins -hier -regexp {sound/tgl_sync_reg\[0\]/D}]
 set_false_path -to [get_pins -hier -regexp {.*u_exec64/snd_ack_sync_reg\[0\]/D}]

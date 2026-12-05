@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
 ---------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2026.1 (lin64) Build 6511674 Tue Jun 16 11:01:26 MDT 2026
-| Date         : Thu Dec  3 17:15:32 2026
+| Date         : Fri Dec  4 15:19:17 2026
 | Host         : LittleBoy running 64-bit Ubuntu 26.04.1 LTS
 | Command      : report_drc -file drc.rpt
 | Design       : js_ku5p
@@ -24,11 +24,11 @@ Table of Contents
       Design limits: <entire design considered>
            Ruledeck: default
              Max checks: <unlimited>
-             Checks found: 331
+             Checks found: 327
 +-----------+----------+------------------------+--------+
 | Rule      | Severity | Description            | Checks |
 +-----------+----------+------------------------+--------+
-| DPIP-2    | Warning  | Input pipelining       | 118    |
+| DPIP-2    | Warning  | Input pipelining       | 114    |
 | DPOP-3    | Warning  | PREG Output pipelining | 98     |
 | DPOP-4    | Warning  | MREG Output pipelining | 114    |
 | RTSTAT-10 | Warning  | No routable loads      | 1      |
@@ -398,230 +398,210 @@ Related violations: <none>
 
 DPIP-2#73 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dhs1__3 input u_core/u_vm/u_exec64/dhs1__3/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dhs1__4 input u_core/u_vm/u_exec64/dhs1__4/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#74 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dhs1__4 input u_core/u_vm/u_exec64/dhs1__4/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dhs1__4 input u_core/u_vm/u_exec64/dhs1__4/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#75 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dhs1__4 input u_core/u_vm/u_exec64/dhs1__4/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dhs1__5 input u_core/u_vm/u_exec64/dhs1__5/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#76 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dhs1__5 input u_core/u_vm/u_exec64/dhs1__5/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dhs1__5 input u_core/u_vm/u_exec64/dhs1__5/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#77 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dhs1__5 input u_core/u_vm/u_exec64/dhs1__5/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dws1 input u_core/u_vm/u_exec64/dws1/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#78 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dws1 input u_core/u_vm/u_exec64/dws1/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dws1 input u_core/u_vm/u_exec64/dws1/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#79 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dws1 input u_core/u_vm/u_exec64/dws1/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dws1__0 input u_core/u_vm/u_exec64/dws1__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#80 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dws1__0 input u_core/u_vm/u_exec64/dws1__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dws1__0 input u_core/u_vm/u_exec64/dws1__0/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#81 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dws1__0 input u_core/u_vm/u_exec64/dws1__0/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dws1__0__0 input u_core/u_vm/u_exec64/dws1__0__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#82 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dws1__0__0 input u_core/u_vm/u_exec64/dws1__0__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dws1__1__0 input u_core/u_vm/u_exec64/dws1__1__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#83 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dws1__1__0 input u_core/u_vm/u_exec64/dws1__1__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dws1__1__0 input u_core/u_vm/u_exec64/dws1__1__0/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#84 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dws1__1__0 input u_core/u_vm/u_exec64/dws1__1__0/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dws1__2 input u_core/u_vm/u_exec64/dws1__2/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#85 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dws1__2 input u_core/u_vm/u_exec64/dws1__2/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dws1__2 input u_core/u_vm/u_exec64/dws1__2/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#86 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dws1__2 input u_core/u_vm/u_exec64/dws1__2/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dws1__2__0 input u_core/u_vm/u_exec64/dws1__2__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#87 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dws1__2__0 input u_core/u_vm/u_exec64/dws1__2__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dws1__2__0 input u_core/u_vm/u_exec64/dws1__2__0/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#88 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dws1__2__0 input u_core/u_vm/u_exec64/dws1__2__0/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dxs2 input u_core/u_vm/u_exec64/dxs2/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#89 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dws1__3 input u_core/u_vm/u_exec64/dws1__3/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dxs2 input u_core/u_vm/u_exec64/dxs2/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#90 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dxs2 input u_core/u_vm/u_exec64/dxs2/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dxs2__0 input u_core/u_vm/u_exec64/dxs2__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#91 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dxs2 input u_core/u_vm/u_exec64/dxs2/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dxs2__0 input u_core/u_vm/u_exec64/dxs2__0/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#92 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dxs2__0 input u_core/u_vm/u_exec64/dxs2__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dxs2__0__0 input u_core/u_vm/u_exec64/dxs2__0__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#93 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dxs2__0 input u_core/u_vm/u_exec64/dxs2__0/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dxs2__0__0 input u_core/u_vm/u_exec64/dxs2__0__0/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#94 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dxs2__0__0 input u_core/u_vm/u_exec64/dxs2__0__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dxs2__1 input u_core/u_vm/u_exec64/dxs2__1/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#95 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dxs2__0__0 input u_core/u_vm/u_exec64/dxs2__0__0/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dxs2__2 input u_core/u_vm/u_exec64/dxs2__2/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#96 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dxs2__1 input u_core/u_vm/u_exec64/dxs2__1/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dxs2__2 input u_core/u_vm/u_exec64/dxs2__2/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#97 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dxs2__1__0 input u_core/u_vm/u_exec64/dxs2__1__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dys2 input u_core/u_vm/u_exec64/dys2/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#98 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dxs2__2 input u_core/u_vm/u_exec64/dxs2__2/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dys2 input u_core/u_vm/u_exec64/dys2/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#99 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dxs2__2 input u_core/u_vm/u_exec64/dxs2__2/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dys2__0 input u_core/u_vm/u_exec64/dys2__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#100 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dys2 input u_core/u_vm/u_exec64/dys2/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dys2__0 input u_core/u_vm/u_exec64/dys2__0/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#101 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dys2 input u_core/u_vm/u_exec64/dys2/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dys2__2 input u_core/u_vm/u_exec64/dys2__2/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#102 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dys2__0 input u_core/u_vm/u_exec64/dys2__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dys2__2 input u_core/u_vm/u_exec64/dys2__2/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#103 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dys2__0 input u_core/u_vm/u_exec64/dys2__0/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dys2__3 input u_core/u_vm/u_exec64/dys2__3/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#104 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dys2__1 input u_core/u_vm/u_exec64/dys2__1/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/dys2__3 input u_core/u_vm/u_exec64/dys2__3/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#105 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dys2__2 input u_core/u_vm/u_exec64/dys2__2/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/fb_dump_addr_n0 input u_core/u_vm/u_exec64/fb_dump_addr_n0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#106 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dys2__2 input u_core/u_vm/u_exec64/dys2__2/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/fb_dump_addr_n0 input u_core/u_vm/u_exec64/fb_dump_addr_n0/C[47:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#107 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dys2__3 input u_core/u_vm/u_exec64/dys2__3/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/imgd_n_n3 input u_core/u_vm/u_exec64/imgd_n_n3/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#108 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/dys2__3 input u_core/u_vm/u_exec64/dys2__3/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/imgd_n_n3 input u_core/u_vm/u_exec64/imgd_n_n3/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#109 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/fb_dump_addr_n0 input u_core/u_vm/u_exec64/fb_dump_addr_n0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/raw0 input u_core/u_vm/u_exec64/raw0/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#110 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/fb_dump_addr_n0 input u_core/u_vm/u_exec64/fb_dump_addr_n0/C[47:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/u_exec64/raw0__0 input u_core/u_vm/u_exec64/raw0__0/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#111 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/imgd_n_n3 input u_core/u_vm/u_exec64/imgd_n_n3/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/xfp_h0__0 input u_core/u_vm/xfp_h0__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#112 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/imgd_n_n3 input u_core/u_vm/u_exec64/imgd_n_n3/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
+DSP u_core/u_vm/xfp_w0__0 input u_core/u_vm/xfp_w0__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
 DPIP-2#113 Warning
 Input pipelining  
-DSP u_core/u_vm/u_exec64/raw0 input u_core/u_vm/u_exec64/raw0/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
-Related violations: <none>
-
-DPIP-2#114 Warning
-Input pipelining  
-DSP u_core/u_vm/u_exec64/raw0__0 input u_core/u_vm/u_exec64/raw0__0/B[17:0] is not pipelined. Pipelining DSP48 input will improve performance.
-Related violations: <none>
-
-DPIP-2#115 Warning
-Input pipelining  
-DSP u_core/u_vm/xfp_h0__0 input u_core/u_vm/xfp_h0__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
-Related violations: <none>
-
-DPIP-2#116 Warning
-Input pipelining  
-DSP u_core/u_vm/xfp_w0__0 input u_core/u_vm/xfp_w0__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
-Related violations: <none>
-
-DPIP-2#117 Warning
-Input pipelining  
 DSP u_core/u_vm/xfp_x0__0 input u_core/u_vm/xfp_x0__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
 
-DPIP-2#118 Warning
+DPIP-2#114 Warning
 Input pipelining  
 DSP u_core/u_vm/xfp_y0__0 input u_core/u_vm/xfp_y0__0/A[29:0] is not pipelined. Pipelining DSP48 input will improve performance.
 Related violations: <none>
@@ -1688,8 +1668,9 @@ Related violations: <none>
 
 RTSTAT-10#1 Warning
 No routable loads  
-12 net(s) have no routable loads. The problem bus(es) and/or net(s) are u_core/u_cons/request_same_active_words[5:0]
-u_core/u_cons/request_same_last_words[5:0].
+13 net(s) have no routable loads. The problem bus(es) and/or net(s) are u_core/u_cons/request_same_active_words[5:0],
+u_core/u_cons/request_same_last_words[5:0]
+u_core/u_vm/u_exec64/call_arg_q_reg_n_0_[0][54].
 Related violations: <none>
 
 

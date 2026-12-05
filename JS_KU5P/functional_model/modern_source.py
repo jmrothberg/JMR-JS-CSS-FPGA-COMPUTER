@@ -20,6 +20,7 @@ class Lowerer:
         self.temp_count = 0
         self.loops = 0
         self.arities = {}
+        self.loop_refs = []
 
     def unique(self, kind):
         self.serial += 1
@@ -45,6 +46,18 @@ class Lowerer:
             return name, "var"
         return name, "unknown"
 
+    @staticmethod
+    def identifiers(node, callbacks_only=False):
+        def walk(n, active):
+            active = active or n.type in ("FunctionExpression", "ArrowFunctionExpression")
+            if active and n.type == "Identifier":
+                yield n.name
+            for field in vars(n).values():
+                for child in field if isinstance(field, list) else [field]:
+                    if getattr(child, "type", None):
+                        yield from walk(child, active)
+        return set(walk(node, not callbacks_only))
+
     def prepare(self, statements):
         scope = self.scopes[-1]
         code = []
@@ -60,6 +73,11 @@ class Lowerer:
                     if name in scope:
                         self.fail(decl, "Duplicate lexical declaration")
                     unique = self.unique("binding")
+                    if any(name in refs for refs in self.loop_refs):
+                        code.append(f"{unique}={{value:_ku_tdz}};")
+                        scope[name] = unique + ".value", node.kind
+                        self.locals.add(unique)
+                        continue
                     scope[name] = unique, node.kind
                     self.locals.add(unique)
                     code.append(f"{unique}=_ku_tdz;")
@@ -76,12 +94,18 @@ class Lowerer:
     def expr(self, n, out):
         t = n.type
         if t in ("FunctionExpression", "ArrowFunctionExpression"):
-            if n.id or self.loops:
-                self.fail(
-                    n,
-                    "Named function expressions and per-iteration closures are unavailable",
-                )
-            self.scopes.append({})
+            if n.id:
+                self.fail(n, "Named function expressions are unavailable")
+            # Capture the cell identity. Sibling callbacks share writes to it.
+            aliases = {}
+            args = []
+            for ident in sorted(self.identifiers(n)):
+                name, kind = self.binding(ident)
+                if name.endswith(".value"):
+                    param = self.unique("cell")
+                    aliases[ident] = (param + ".value", kind)
+                    args.append((param, name.removesuffix(".value")))
+            self.scopes.extend((aliases, {}))
             if n.body.type == "BlockStatement":
                 nodes = n.body.body
             else:
@@ -89,12 +113,18 @@ class Lowerer:
 
                 nodes = [SimpleNamespace(type="ReturnStatement", argument=n.body)]
             body = self.unit(nodes, n.params)
-            self.scopes.pop()
+            del self.scopes[-2:]
             params = [
                 p.left.name if p.type == "AssignmentPattern" else p.name
                 for p in n.params
             ]
-            return "function(" + ",".join(params) + "){" + body + "}"
+            fn = "function(" + ",".join(params) + "){" + body + "}"
+            if not args:
+                return fn
+            factory = self.temp()
+            params, values = zip(*args)
+            out.append(f"{factory}=function({','.join(params)}){{return {fn};}};")
+            return f"{factory}({','.join(values)})"
         if t == "Literal":
             if hasattr(n, "regex") and n.regex:
                 self.fail(n, "Regular expression literals require the legacy frontend")
@@ -306,6 +336,10 @@ class Lowerer:
                 args = [self.capture(a, out) for a in n.arguments]
                 args += ["undefined"] * max(0, self.arities.get(target, 0) - len(args))
                 return target + "(" + ",".join(args) + ")"
+            if callee.type == "MemberExpression" and callee.computed:
+                target = self.capture(callee, out)
+                args = [self.capture(a, out) for a in n.arguments]
+                return target + "(" + ",".join(args) + ")"
             if callee.type == "MemberExpression" and not callee.computed:
                 meth = callee.property.name
                 if (
@@ -403,11 +437,20 @@ class Lowerer:
             )
         elif t in ("WhileStatement", "ForStatement"):
             self.scopes.append({})
+            self.loop_refs.append(self.identifiers(n, callbacks_only=True))
             if t == "ForStatement" and n.init:
                 if n.init.type == "VariableDeclaration":
                     out += [self.prepare([n.init]), self.statement(n.init)]
                 else:
                     out.append(self.expr(n.init, out) + ";")
+            # Initializer closures retain the initial environment. The test and
+            # body use its copy; the update runs in the next iteration's copy.
+            clones = "".join(
+                f"{name.removesuffix('.value')}={{value:{name}}};"
+                for name, kind in self.scopes[-1].values()
+                if name.endswith(".value") and kind == "let"
+            )
+            out.append(clones)
             body = []
             if n.test:
                 cond = self.capture(n.test, body)
@@ -416,6 +459,8 @@ class Lowerer:
             body.append(self.statement(n.body))
             self.loops -= 1
             body.append("if(_ku_flow===3)_ku_flow=0;")
+            if clones:
+                body.append("if(!_ku_pending && !_ku_flow){" + clones + "}")
             if t == "ForStatement" and n.update:
                 step = []
                 val = self.expr(n.update, step)
@@ -428,6 +473,7 @@ class Lowerer:
                 + "}if(_ku_flow===2)_ku_flow=0;"
             )
             self.scopes.pop()
+            self.loop_refs.pop()
         elif t in ("BreakStatement", "ContinueStatement"):
             if not self.loops or n.label:
                 self.fail(n, "Labelled completion is unavailable")

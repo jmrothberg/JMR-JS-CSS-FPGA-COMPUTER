@@ -1,5 +1,5 @@
 // Rev C KU5P module and single-module motherboard.
-module js_ku5p(
+module js_ku5p #(parameter integer CORE_DIVISOR = 6) (
     input wire GTREFCLK224_P,GTREFCLK224_N,SYSTEM_RESET_N,
     output wire LED_F1_READY,LED_COMPUTE_ACTIVE,LED_SYSTEM_FAULT,
     output wire HRAM_CK,HRAM_CS_N,HRAM_RESET_N,SD_CS_N,SD_SCK,SD_MOSI,CONSOLE_TX,
@@ -9,13 +9,21 @@ module js_ku5p(
     output wire VGA_R3,VGA_R2,VGA_R1,VGA_R0,VGA_G3,VGA_G2,VGA_G1,VGA_G0,
     output wire VGA_B3,VGA_B2,VGA_B1,VGA_B0,VGA_HSYNC,VGA_VSYNC,VGA_DE
 );
+// CLKOUT0 and the CPU change together. Other MMCM outputs keep their
+// frequencies and HyperRAM phases. Round the millisecond and UART timebase.
+localparam integer CORE_HZ = (1000000000 + CORE_DIVISOR / 2) / CORE_DIVISOR;
+localparam integer FRAME_LAST = (CORE_HZ + 30) / 60 - 1;
+// SPI half periods. Initialization stays below 400 kHz; transfers stay
+// within the card's default-speed limit.
+localparam integer SD_INIT_LAST = (CORE_HZ + 781249) / 781250 - 1;
+localparam integer SD_RUN_LAST = (CORE_HZ + 39999999) / 40000000 - 1;
 wire clk125, ref_div, core_clk, pixel_clk, ramclk, ckphase, sample_clk, initclk, mclk, locked;
 IBUFDS_GTE4 #(.REFCLK_HROW_CK_SEL(2'b00)) refbuf(
     .I(GTREFCLK224_P),.IB(GTREFCLK224_N),.CEB(1'b0),.ODIV2(ref_div),.O());
 BUFG_GT refglobal(.I(ref_div),.O(clk125),.CE(1'b1),.CEMASK(1'b0),.CLR(1'b0),.CLRMASK(1'b0),.DIV(3'b0));
 wire fb, raw_core, raw_pixel, raw_ram, raw_ck, raw_sample, raw_init, raw_audio;
 MMCME4_BASE #(.CLKIN1_PERIOD(8.0),.CLKFBOUT_MULT_F(8),.DIVCLK_DIVIDE(1),
-    .CLKOUT0_DIVIDE_F(8),.CLKOUT1_DIVIDE(25),.CLKOUT2_DIVIDE(24),
+    .CLKOUT0_DIVIDE_F(CORE_DIVISOR),.CLKOUT1_DIVIDE(25),.CLKOUT2_DIVIDE(24),
     .CLKOUT3_DIVIDE(24),.CLKOUT3_PHASE(114.375),.CLKOUT4_DIVIDE(24),.CLKOUT4_PHASE(277.5),
     .CLKOUT5_DIVIDE(40),.CLKOUT6_DIVIDE(82)) clocks(.CLKIN1(clk125),.CLKFBIN(fb),.CLKFBOUT(fb),
     .CLKOUT0(raw_core),.CLKOUT1(raw_pixel),.CLKOUT2(raw_ram),.CLKOUT3(raw_ck),
@@ -46,7 +54,7 @@ wire snd_tgl,snd_ack;wire [1:0] snd_ch;wire [15:0] snd_freq;
 wire [3:0] snd_vol;wire [7:0] snd_frames,snd_slide;
 wire kbd_push,kev_stb,kev_down,key_fault,mouse_sample_valid,mouse_core_ready;
 wire [7:0] kbd_ascii,kev_code;wire [9:0] mouse_x;wire [9:0] mouse_y;wire [2:0] mouse_buttons;
-jmr_c3_input #(.CLK_HZ(125000000)) input_devices(.clk(core_clk),.rst_n(rst_n),.rx(KB_HOST_RX),
+jmr_c3_input #(.CLK_HZ(CORE_HZ)) input_devices(.clk(core_clk),.rst_n(rst_n),.rx(KB_HOST_RX),
  .kbd_push(kbd_push),.kbd_ascii(kbd_ascii),.kev_stb(kev_stb),.kev_down(kev_down),.kev_code(kev_code),
  .mouse_valid(mouse_sample_valid),.mouse_ready(mouse_core_ready),
  .mouse_x(mouse_x),.mouse_y(mouse_y),.mouse_buttons(mouse_buttons),.fault(key_fault));
@@ -88,7 +96,7 @@ wire system_game_viewport,system_viewport_pixels,system_ui_opaque;wire [23:0] sy
         .clk(core_clk),.rst_n(rst_n),.pixel_clk(pixel_clk),
         .source({system_window,system_game_viewport,cursor,game_view}),
         .pixels({system_window_pixels,system_viewport_pixels,cursor_pixels,game_view_pixels}));
-    jmr_js_core #(.SRAM_INTERNAL(0), .FRAME_DIV(2083332), .BOOT_CLOCK_HZ(125000000), .SD_INIT_DIV(159)) u_core (
+    jmr_js_core #(.SRAM_INTERNAL(0), .FRAME_DIV(FRAME_LAST), .BOOT_CLOCK_HZ(CORE_HZ), .SD_INIT_DIV(SD_INIT_LAST), .SD_RUN_DIV(SD_RUN_LAST)) u_core (
         .clk(core_clk), .pixel_clk(pixel_clk), .rst_n(rst_n),
         .standalone_mode(1'b1),
         .sd_card_present(1'b1),

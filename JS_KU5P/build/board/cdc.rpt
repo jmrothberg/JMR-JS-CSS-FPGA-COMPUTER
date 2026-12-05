@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
 --------------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version      : Vivado v.2026.1 (lin64) Build 6511674 Tue Jun 16 11:01:26 MDT 2026
-| Date              : Thu Dec  3 17:15:28 2026
+| Date              : Fri Dec  4 15:19:10 2026
 | Host              : LittleBoy running 64-bit Ubuntu 26.04.1 LTS
 | Command           : report_cdc -file cdc.rpt
 | Design            : js_ku5p
@@ -23,12 +23,12 @@ Info      raw_core          raw_audio          User Ignored             False Pa
 Info      raw_ram           raw_ck             Safely Timed             None                             1      1       0        0             0  
 Info      input port clock  raw_core           No Common Primary Clock  False Path                       2      2       0        0             0  
 Info      raw_ram           raw_core           Safely Timed             None                           643    643       0        0             0  
-Info      vm_clk            raw_core           Safely Timed             None                         10429  10429       0        0             0  
+Info      vm_clk            raw_core           Safely Timed             None                         10440  10440       0        0             0  
 Info      raw_core          raw_ram            Safely Timed             None                           898    898       0        0             0  
 Info      raw_sample        raw_ram            Safely Timed             None                           514    514       0        0             0  
 Info      hram_forward      raw_sample         Safely Timed             None                             9      9       0        0             0  
 Info      raw_core          raw_sample         User Ignored             False Path                       1      1       0        0             0  
 Info      raw_ram           raw_sample         Safely Timed             None                           518    518       0        0             0  
 Info      raw_audio         vm_clk             User Ignored             False Path                       1      1       0        0             0  
-Info      raw_core          vm_clk             Safely Timed             None                          1912   1912       0        0             0  
+Info      raw_core          vm_clk             Safely Timed             None                          1933   1933       0        0             0  
 

@@ -12,7 +12,7 @@ module jmr_js_core #(
     parameter int unsigned BOOT_CLOCK_HZ = 100000000,
     // u_vm runs on clk/VM_CLK_DIV; 1 = passthrough. Everything else stays on
     // clk: jmr_fb_scanout needs one SRAM fetch per 100 ns to sustain 640x480.
-    parameter int unsigned VM_CLK_DIV = 3
+    parameter int unsigned VM_CLK_DIV = 2
 ) (
     input  logic        clk,
     input  logic        pixel_clk,   // mini-FB read domain (board HDMI)
@@ -1086,6 +1086,13 @@ module jmr_js_core #(
         else vm_reset_release<={vm_reset_release[0],1'b1};
     end
 
+    // Keep synchronizer flops together; replicate only the distribution stage.
+    (* max_fanout = 128 *) logic vm_reset_local_n;
+    always_ff @(posedge vm_clk or negedge rst_n) begin
+        if (!rst_n) vm_reset_local_n <= 1'b0;
+        else vm_reset_local_n <= vm_reset_release[1];
+    end
+
     // 100 MHz strobes last one clk cycle; the VM samples only on vm_ce
     // beats. Latch each until the beat that consumes it. Set wins over
     // clear: a strobe landing ON a beat is held for the next one (the
@@ -1167,7 +1174,7 @@ module jmr_js_core #(
     logic [6:0]  vm_cmp_msglen;
 
     jmr_js_vm #(.CODE_HEX("invaders_jsb.hex")) u_vm (
-        .clk(vm_clk), .clk_code_w(clk), .rst_n(vm_reset_release[1]),
+        .clk(vm_clk), .clk_code_w(clk), .rst_n(vm_reset_local_n),
         .start(vm_start_lat),
         // V1.5 standalone compile: source length in, exit report out.
         .src_len_i(cons_src_len),

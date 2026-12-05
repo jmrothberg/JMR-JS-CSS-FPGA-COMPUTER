@@ -8,6 +8,9 @@ add_files -fileset sim_1 [list $model $root/rtl/engines/jmr_ui_snapshot.sv $boar
     $root/tests/tb_hyperram.sv $root/tests/tb_memory_port.sv]
 foreach {top marker} {tb_hyperram HYPERRAM_BUS_PASS tb_memory_port HYPERRAM_PORT_PASS} {
     set_property top $top [get_filesets sim_1]
+    if {$top eq "tb_memory_port" && [info exists ::env(KU5P_TEST_HALF_PERIOD_PS)]} {
+        set_property generic "FABRIC_HALF_PERIOD_PS=$::env(KU5P_TEST_HALF_PERIOD_PS)" [get_filesets sim_1]
+    }
     set_property xsim.simulate.runtime 1ms [get_filesets sim_1]
     launch_simulation
     close_sim

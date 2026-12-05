@@ -32,17 +32,52 @@ From the repository root, run the one line for your board.
 |---|---|---|
 | Video and desktop | 640 × 480 VGA on the C3 motherboard | 800 × 600 HDMI, full-width Finder menu |
 | Documents | MacPaint saves 576 × 320 pixels in 16 colors | 720 × 432 in 16 colors, 69% more drawing area. Opens earlier pictures. MacWrite has a larger window. |
-| Processor and display speed | 33.33 MHz JS CPU. Integer loop 8.040 ms, full-frame present 3.072 ms. | 41.67 MHz JS CPU. Same loop 6.432 ms, larger frame 1.936 ms. Both columns use RTL cycle counts at routed clocks. |
-| FPGA resources used | 354.5/365 block RAM tiles, 70.3% of LUTs | 395.5/480 block RAM tiles, 19/64 UltraRAM blocks, 52.6% of LUTs |
+| Clock rates | 33.33 MHz JavaScript CPU, 100 MHz fabric | 83.33 MHz JavaScript CPU, 166.67 MHz fabric. Video runs independently at 40 MHz. |
+| FPGA resources used | 354.5/365 block RAM tiles, 70.3% of LUTs | 410/480 block RAM tiles, 19/64 UltraRAM blocks, 52.1% of LUTs |
 | External RAM | 64 MiB installed, 8 MiB mapped for normal operation | 64 MiB installed, upper 32 MiB available to managed numeric storage and byte arrays |
 | Program capacity | 29,696 code/metadata words, 512 globals, 32 KiB for names and strings | 49,152 words, 1,024 globals, 60 KiB for names and strings |
 | Arrays and objects | 16 live arrays can exceed 32 elements, up to 128 per array. 32 properties per object. | 128 live native arrays can exceed 32 elements. Extended JS adds sparse arrays, packed byte arrays and larger objects. |
-| JavaScript | Function-scoped `let` and `const`. Exceptions do not transfer control to a handler. | Opt in with `"use ku5p 1";` for block scope, constant checks, default parameters and exceptions across calls. |
+| JavaScript | Function-scoped `let` and `const`. Exceptions do not transfer control to a handler. | Opt in with `"use ku5p 1";` for block scope, captured loop bindings, constant checks, default parameters and exceptions across calls. |
 | Porting limits | 64 KiB on-machine source window. Runtime strings use the permanent name table. | Extended syntax needs host preprocessing for on-machine builds. Strings are byte-oriented. Discarded external allocations are reclaimed at the next launch. |
 | Input | USB keyboard and mouse, wired joystick | USB keyboard and mouse. Physical joystick input is unimplemented. |
 | Toolbox and hardware | 8,192-word Toolbox bank loaded from the A200T/Vision disk | Same bank size, linked to the KU5P disk. On both platforms, UI software can ship on microSD. New native hardware operations require a matching bitstream. |
 
-Both custom boards have booted Finder on hardware. The latest KU5P desktop, MacPaint and Donkey Kong updates, and the Pac-Man fixes on both boards, were tested in RTL simulation. [A200T implementation reports](docs/BOARD_BUILDS.md) · [KU5P measurements, language coverage and test results](JS_KU5P/README.md)
+The A200T installation is board-tested. The KU5P 83.33 MHz bitstream has closed routed timing and passed RTL functional tests. Physical-board testing is pending. [A200T installation](docs/A200T_VISION_GUIDE.md) · [KU5P release and verification](JS_KU5P/README.md)
+
+### FPGA component use after routing
+
+| Component | A200T used / total | KU5P used / total | KU5P remaining |
+|---|---:|---:|---:|
+| Logic LUTs | 94,069 / 133,800 (70.3%) | 113,068 / 216,960 (52.1%) | 103,892 |
+| Registers | 41,217 / 267,600 (15.4%) | 42,120 / 433,920 (9.7%) | 391,800 |
+| Block RAM tiles | 354.5 / 365 (97.1%) | 410 / 480 (85.4%) | 70 |
+| UltraRAM blocks | None on device | 19 / 64 (29.7%) | 45 |
+| DSP blocks | 127 / 740 (17.2%) | 127 / 1,824 (7.0%) | 1,697 |
+| Bonded I/O pins | 52 / 285 (18.2%) | 46 / 280 (16.4%) | 234 |
+
+The KU5P displays 56% more pixels than the A200T. [A200T utilization report](A200T_D2A1_BRINGUP/reports/utilization.rpt) · [KU5P utilization report](JS_KU5P/build/board/utilization.rpt)
+
+### JavaScript the KU5P executes directly
+
+The compiler turns JavaScript into 32-bit instructions. The table groups the 38 operations in the KU5P compiler’s bytecode enum. A JavaScript expression can require several instructions or invoke a hardware engine. [KU5P opcode definitions](JS_KU5P/functional_model/bytecode.py) · [Compiler](JS_KU5P/functional_model/compiler.py)
+
+| JavaScript you write | FPGA VM instructions | What happens |
+|---|---|---|
+| Literals, variable reads, declarations and assignments | `LOAD_CONST`, `LOAD_VAR`, `LET_VAR`, `STORE_VAR` | Load a value or update a variable slot. |
+| `a+b`, `a-b`, `a*b`, `a/b`, `a%b`, `-a` | `ADD`, `SUB`, `MUL`, `DIV`, `MOD`, `NEG` | Arithmetic. Operand types affect the execution path, including string addition. |
+| Less than, greater than, equality, logical negation | `LT`, `GT`, `EQ`, `NOT` | Primitive comparisons and truth tests. Extended-mode loose equality can invoke a coercion helper. |
+| Bitwise OR, AND, XOR, left shift, signed and unsigned right shifts | `BIT_OR`, `BIT_AND`, `BIT_XOR`, `SHL`, `SHR`, `USHR` | Integer operations. The compiler emits XOR with −1 for `~x`. |
+| `if`, loops, short-circuit expressions | `JUMP`, `JUMP_IF_FALSE`, `DUP`, `POP` | Branch and manage intermediate values. |
+| `[a,b]`, `a[i]`, `a[i]=v` | `MAKE_ARRAY`, `ARRAY_GET`, `ARRAY_SET` | Construct and index ordinary arrays. Extended sparse arrays use additional software. |
+| `{}`, `o.x`, `o.x=v`, `new C()` | `MAKE_OBJ`, `GET_PROP`, `SET_PROP`, `NEW_OBJ` | Create objects and access named properties. |
+| Functions, callbacks, methods and returns | `MAKE_FN`, `CALL_USER`, `CALL_VAL`, `CALL_METHOD`, `RET_VAL`, `RETURN` | Call by entry address or function value, dispatch a method, or return. The compiler normally emits `RET_VAL`. |
+| Recognized built-ins such as `Math.floor(x)` | `CALL_NATIVE` | The native ID selects the implementation. Multiple built-ins share this instruction. |
+
+The KU5P also runs block-scoped bindings, default parameters, exception handling and packed byte arrays in its extended language mode. The compiler and runtime implement these features using VM instructions and native operations. [KU5P language coverage](JS_KU5P/README.md)
+
+The KU5P linker skips redundant jumps in compiled applications. This optimization ships on disk. The 83.33 MHz processor clock is set by the bitstream. [Routed timing report](JS_KU5P/build/board/timing.rpt)
+
+Accept a speed change on wall-time gains across JS loops, Finder, drawing and games, with Python/RTL output parity, compatible disks and full-chip timing closure. A language change should run previously unsupported JS and preserve existing performance. One candidate is per-iteration lexical bindings for captured loop variables, so callbacks created in a loop each retain the correct value of `i`.
 
 ## Repository map
 

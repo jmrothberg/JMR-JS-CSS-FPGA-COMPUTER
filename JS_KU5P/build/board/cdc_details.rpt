@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
 --------------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version      : Vivado v.2026.1 (lin64) Build 6511674 Tue Jun 16 11:01:26 MDT 2026
-| Date              : Thu Dec  3 17:16:56 2026
+| Date              : Fri Dec  4 15:19:13 2026
 | Host              : LittleBoy running 64-bit Ubuntu 26.04.1 LTS
 | Command           : report_cdc -details -file cdc_details.rpt
 | Design            : js_ku5p
@@ -16,7 +16,7 @@ CDC Report
 ID      Severity  Count  Description
 ------  --------  -----  -------------------------------------------------------
 CDC-1   Critical    314  1-bit unknown CDC circuitry
-CDC-2   Warning       2  1-bit synchronized with missing ASYNC_REG property
+CDC-2   Warning       1  1-bit synchronized with missing ASYNC_REG property
 CDC-3   Info         17  1-bit synchronized with ASYNC_REG property
 CDC-6   Warning       1  Multi-bit synchronized with ASYNC_REG property
 CDC-9   Info          1  Asynchronous reset synchronized with ASYNC_REG property
@@ -36,492 +36,491 @@ Source Clock: vm_clk
 Destination Clock: raw_audio
 CDC Type: Safely Timed
 
-Row  ID      Severity  Description                                     Depth  Exception                Source (From)                            Destination (To)
----  ------  --------  ----------------------------------------------  -----  -----------------------  ---------------------------------------  --------------------------
-  1  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/ph23_q_reg[3]/D
-  2  CDC-3   Info      1-bit synchronized with ASYNC_REG property          2  False Path               u_core/u_vm/u_exec64/snd_tgl_reg/C       sound/tgl_sync_reg[0]/D
-  3  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[0][0]/CE
-  4  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[0][0]/D
-  5  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[0][1]/CE
-  6  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[0][1]/D
-  7  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[0][2]/CE
-  8  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[0][2]/D
-  9  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[0][3]/CE
- 10  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[0][3]/D
- 11  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[0][4]/CE
- 12  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[0][4]/D
- 13  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[0][5]/CE
- 14  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[0][5]/D
- 15  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[0][6]/CE
- 16  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[0][6]/D
- 17  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[0][7]/CE
- 18  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[0][7]/D
- 19  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[1][0]/CE
- 20  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[1][0]/D
- 21  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[1][1]/CE
- 22  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[1][1]/D
- 23  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[1][2]/CE
- 24  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[1][2]/D
- 25  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[1][3]/CE
- 26  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[1][3]/D
- 27  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[1][4]/CE
- 28  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[1][4]/D
- 29  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[1][5]/CE
- 30  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[1][5]/D
- 31  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[1][6]/CE
- 32  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[1][6]/D
- 33  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[1][7]/CE
- 34  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[1][7]/D
- 35  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[2][0]/CE
- 36  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[2][0]/D
- 37  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[2][1]/CE
- 38  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[2][1]/D
- 39  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[2][2]/CE
- 40  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[2][2]/D
- 41  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[2][3]/CE
- 42  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[2][3]/D
- 43  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[2][4]/CE
- 44  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[2][4]/D
- 45  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[2][5]/CE
- 46  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[2][5]/D
- 47  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[2][6]/CE
- 48  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[2][6]/D
- 49  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[2][7]/CE
- 50  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[2][7]/D
- 51  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[3][0]/CE
- 52  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[3][0]/D
- 53  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[3][1]/CE
- 54  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[3][1]/D
- 55  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[3][2]/CE
- 56  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[3][2]/D
- 57  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[3][3]/CE
- 58  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[3][3]/D
- 59  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[3][4]/CE
- 60  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[3][4]/D
- 61  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[3][5]/CE
- 62  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[3][5]/D
- 63  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[3][6]/CE
- 64  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[3][6]/D
- 65  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[3][7]/CE
- 66  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vframes_reg[3][7]/D
- 67  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][0]/CE
- 68  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][0]/D
- 69  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][1]/CE
- 70  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][1]/D
- 71  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][2]/CE
- 72  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][2]/D
- 73  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][3]/CE
- 74  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][3]/D
- 75  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][4]/CE
- 76  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][4]/D
- 77  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][5]/CE
- 78  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][5]/D
- 79  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][6]/CE
- 80  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][6]/D
- 81  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][7]/CE
- 82  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][7]/D
- 83  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][8]/CE
- 84  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][8]/D
- 85  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][9]/CE
- 86  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][9]/D
- 87  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][10]/CE
- 88  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][10]/D
- 89  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][11]/CE
- 90  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][11]/D
- 91  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][12]/CE
- 92  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][12]/D
- 93  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][13]/CE
- 94  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][13]/D
- 95  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][14]/CE
- 96  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][14]/D
- 97  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][15]/CE
- 98  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[0][15]/D
- 99  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][0]/CE
-100  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][0]/D
-101  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][1]/CE
-102  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][1]/D
-103  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][2]/CE
-104  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][2]/D
-105  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][3]/CE
-106  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][3]/D
-107  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][4]/CE
-108  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][4]/D
-109  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][5]/CE
-110  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][5]/D
-111  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][6]/CE
-112  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][6]/D
-113  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][7]/CE
-114  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][7]/D
-115  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][8]/CE
-116  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][8]/D
-117  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][9]/CE
-118  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][9]/D
-119  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][10]/CE
-120  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][10]/D
-121  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][11]/CE
-122  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][11]/D
-123  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][12]/CE
-124  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][12]/D
-125  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][13]/CE
-126  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][13]/D
-127  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][14]/CE
-128  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][14]/D
-129  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][15]/CE
-130  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[1][15]/D
-131  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][0]/CE
-132  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][0]/D
-133  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][1]/CE
-134  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][1]/D
-135  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][2]/CE
-136  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][2]/D
-137  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][3]/CE
-138  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][3]/D
-139  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][4]/CE
-140  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][4]/D
-141  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][5]/CE
-142  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][5]/D
-143  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][6]/CE
-144  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][6]/D
-145  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][7]/CE
-146  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][7]/D
-147  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][8]/CE
-148  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][8]/D
-149  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][9]/CE
-150  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][9]/D
-151  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][10]/CE
-152  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][10]/D
-153  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][11]/CE
-154  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][11]/D
-155  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][12]/CE
-156  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][12]/D
-157  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][13]/CE
-158  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][13]/D
-159  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][14]/CE
-160  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][14]/D
-161  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][15]/CE
-162  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[2][15]/D
-163  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][0]/CE
-164  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][0]/D
-165  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][1]/CE
-166  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][1]/D
-167  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][2]/CE
-168  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][2]/D
-169  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][3]/CE
-170  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][3]/D
-171  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][4]/CE
-172  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][4]/D
-173  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][5]/CE
-174  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][5]/D
-175  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][6]/CE
-176  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][6]/D
-177  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][7]/CE
-178  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][7]/D
-179  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][8]/CE
-180  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][8]/D
-181  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][9]/CE
-182  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][9]/D
-183  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][10]/CE
-184  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][10]/D
-185  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][11]/CE
-186  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][11]/D
-187  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][12]/CE
-188  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][12]/D
-189  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][13]/CE
-190  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][13]/D
-191  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][14]/CE
-192  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][14]/D
-193  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][15]/CE
-194  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vfreq_reg[3][15]/D
-195  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][1]/CE
-196  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][1]/D
-197  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][2]/CE
-198  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][2]/D
-199  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][3]/CE
-200  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][3]/D
-201  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][4]/CE
-202  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][4]/D
-203  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][5]/CE
-204  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][5]/D
-205  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][6]/CE
-206  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][6]/D
-207  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][7]/CE
-208  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][7]/D
-209  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][8]/CE
-210  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][8]/D
-211  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][9]/CE
-212  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][9]/D
-213  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][10]/CE
-214  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][10]/D
-215  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][11]/CE
-216  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][11]/D
-217  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][12]/CE
-218  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][12]/D
-219  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][13]/CE
-220  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][13]/D
-221  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][14]/CE
-222  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][14]/D
-223  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][15]/CE
-224  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][15]/D
-225  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][16]/CE
-226  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][16]/D
-227  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][17]/CE
-228  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][17]/D
-229  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][18]/CE
-230  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][18]/D
-231  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][19]/CE
-232  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][19]/D
-233  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][20]/CE
-234  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][20]/D
-235  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][21]/CE
-236  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][21]/D
-237  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][22]/CE
-238  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][22]/D
-239  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][23]/CE
-240  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[0][23]/D
-241  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][1]/CE
-242  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][1]/D
-243  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][2]/CE
-244  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][2]/D
-245  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][3]/CE
-246  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][3]/D
-247  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][4]/CE
-248  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][4]/D
-249  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][5]/CE
-250  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][5]/D
-251  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][6]/CE
-252  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][6]/D
-253  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][7]/CE
-254  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][7]/D
-255  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][8]/CE
-256  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][8]/D
-257  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][9]/CE
-258  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][9]/D
-259  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][10]/CE
-260  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C     sound/vphase_reg[1][10]/D
-261  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][11]/CE
-262  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][11]/D
-263  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][12]/CE
-264  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][12]/D
-265  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][13]/CE
-266  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][13]/D
-267  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][14]/CE
-268  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][14]/D
-269  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][15]/CE
-270  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][15]/D
-271  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][16]/CE
-272  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][16]/D
-273  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][17]/CE
-274  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][17]/D
-275  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][18]/CE
-276  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][18]/D
-277  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][19]/CE
-278  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][19]/D
-279  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][20]/CE
-280  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][20]/D
-281  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][21]/CE
-282  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][21]/D
-283  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][22]/CE
-284  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][22]/D
-285  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][23]/CE
-286  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[1][23]/D
-287  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][1]/CE
-288  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C     sound/vphase_reg[2][1]/D
-289  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][2]/CE
-290  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][2]/D
-291  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][3]/CE
-292  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][3]/D
-293  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][4]/CE
-294  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][4]/D
-295  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][5]/CE
-296  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C     sound/vphase_reg[2][5]/D
-297  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][6]/CE
-298  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][6]/D
-299  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][7]/CE
-300  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][7]/D
-301  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][8]/CE
-302  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][8]/D
-303  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][9]/CE
-304  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][9]/D
-305  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][10]/CE
-306  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][10]/D
-307  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][11]/CE
-308  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][11]/D
-309  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][12]/CE
-310  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][12]/D
-311  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][13]/CE
-312  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][13]/D
-313  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][14]/CE
-314  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C     sound/vphase_reg[2][14]/D
-315  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][15]/CE
-316  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][15]/D
-317  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][16]/CE
-318  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][16]/D
-319  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][17]/CE
-320  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][17]/D
-321  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][18]/CE
-322  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][18]/D
-323  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][19]/CE
-324  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][19]/D
-325  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][20]/CE
-326  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][20]/D
-327  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][21]/CE
-328  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][21]/D
-329  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][22]/CE
-330  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][22]/D
-331  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][23]/CE
-332  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[2][23]/D
-333  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][1]/CE
-334  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][1]/D
-335  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][2]/CE
-336  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][2]/D
-337  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][3]/CE
-338  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][3]/D
-339  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][4]/CE
-340  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][4]/D
-341  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][5]/CE
-342  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][5]/D
-343  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][6]/CE
-344  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][6]/D
-345  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][7]/CE
-346  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][7]/D
-347  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][8]/CE
-348  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][8]/D
-349  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][9]/CE
-350  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][9]/D
-351  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][10]/CE
-352  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][10]/D
-353  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][11]/CE
-354  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][11]/D
-355  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][12]/CE
-356  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][12]/D
-357  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][13]/CE
-358  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][13]/D
-359  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][14]/CE
-360  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][14]/D
-361  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][15]/CE
-362  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][15]/D
-363  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][16]/CE
-364  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][16]/D
-365  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][17]/CE
-366  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][17]/D
-367  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][18]/CE
-368  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][18]/D
-369  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][19]/CE
-370  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][19]/D
-371  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][20]/CE
-372  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][20]/D
-373  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][21]/CE
-374  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][21]/D
-375  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][22]/CE
-376  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][22]/D
-377  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][23]/CE
-378  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vphase_reg[3][23]/D
-379  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[0][0]/CE
-380  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[0]/C  sound/vslide_reg[0][0]/D
-381  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[0][1]/CE
-382  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[1]/C  sound/vslide_reg[0][1]/D
-383  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[0][2]/CE
-384  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[2]/C  sound/vslide_reg[0][2]/D
-385  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[0][3]/CE
-386  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[3]/C  sound/vslide_reg[0][3]/D
-387  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[0][4]/CE
-388  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[4]/C  sound/vslide_reg[0][4]/D
-389  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[0][5]/CE
-390  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[5]/C  sound/vslide_reg[0][5]/D
-391  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[0][6]/CE
-392  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[6]/C  sound/vslide_reg[0][6]/D
-393  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[0][7]/CE
-394  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[7]/C  sound/vslide_reg[0][7]/D
-395  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[1][0]/CE
-396  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[0]/C  sound/vslide_reg[1][0]/D
-397  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[1][1]/CE
-398  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[1]/C  sound/vslide_reg[1][1]/D
-399  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[1][2]/CE
-400  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[2]/C  sound/vslide_reg[1][2]/D
-401  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[1][3]/CE
-402  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[3]/C  sound/vslide_reg[1][3]/D
-403  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[1][4]/CE
-404  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[4]/C  sound/vslide_reg[1][4]/D
-405  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[1][5]/CE
-406  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[5]/C  sound/vslide_reg[1][5]/D
-407  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[1][6]/CE
-408  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[6]/C  sound/vslide_reg[1][6]/D
-409  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[1][7]/CE
-410  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[7]/C  sound/vslide_reg[1][7]/D
-411  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[2][0]/CE
-412  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[0]/C  sound/vslide_reg[2][0]/D
-413  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[2][1]/CE
-414  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[1]/C  sound/vslide_reg[2][1]/D
-415  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[2][2]/CE
-416  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[2]/C  sound/vslide_reg[2][2]/D
-417  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[2][3]/CE
-418  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[3]/C  sound/vslide_reg[2][3]/D
-419  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[2][4]/CE
-420  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[4]/C  sound/vslide_reg[2][4]/D
-421  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[2][5]/CE
-422  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[5]/C  sound/vslide_reg[2][5]/D
-423  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[2][6]/CE
-424  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[6]/C  sound/vslide_reg[2][6]/D
-425  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[2][7]/CE
-426  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[7]/C  sound/vslide_reg[2][7]/D
-427  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[3][0]/CE
-428  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[0]/C  sound/vslide_reg[3][0]/D
-429  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[3][1]/CE
-430  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[1]/C  sound/vslide_reg[3][1]/D
-431  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[3][2]/CE
-432  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[2]/C  sound/vslide_reg[3][2]/D
-433  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[3][3]/CE
-434  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[3]/C  sound/vslide_reg[3][3]/D
-435  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[3][4]/CE
-436  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[4]/C  sound/vslide_reg[3][4]/D
-437  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[3][5]/CE
-438  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[5]/C  sound/vslide_reg[3][5]/D
-439  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[3][6]/CE
-440  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[6]/C  sound/vslide_reg[3][6]/D
-441  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vslide_reg[3][7]/CE
-442  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[7]/C  sound/vslide_reg[3][7]/D
-443  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vvol_reg[0][0]/CE
-444  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[0]/C    sound/vvol_reg[0][0]/D
-445  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vvol_reg[0][1]/CE
-446  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[1]/C    sound/vvol_reg[0][1]/D
-447  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vvol_reg[0][2]/CE
-448  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[2]/C    sound/vvol_reg[0][2]/D
-449  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vvol_reg[0][3]/CE
-450  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[3]/C    sound/vvol_reg[0][3]/D
-451  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vvol_reg[1][0]/CE
-452  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[0]/C    sound/vvol_reg[1][0]/D
-453  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vvol_reg[1][1]/CE
-454  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[1]/C    sound/vvol_reg[1][1]/D
-455  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vvol_reg[1][2]/CE
-456  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[2]/C    sound/vvol_reg[1][2]/D
-457  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vvol_reg[1][3]/CE
-458  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[3]/C    sound/vvol_reg[1][3]/D
-459  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vvol_reg[2][0]/CE
-460  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[0]/C    sound/vvol_reg[2][0]/D
-461  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vvol_reg[2][1]/CE
-462  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[1]/C    sound/vvol_reg[2][1]/D
-463  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vvol_reg[2][2]/CE
-464  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[2]/C    sound/vvol_reg[2][2]/D
-465  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vvol_reg[2][3]/CE
-466  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[3]/C    sound/vvol_reg[2][3]/D
-467  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vvol_reg[3][0]/CE
-468  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[0]/C    sound/vvol_reg[3][0]/D
-469  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vvol_reg[3][1]/CE
-470  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[1]/C    sound/vvol_reg[3][1]/D
-471  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vvol_reg[3][2]/CE
-472  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[2]/C    sound/vvol_reg[3][2]/D
-473  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C     sound/vvol_reg[3][3]/CE
-474  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[3]/C    sound/vvol_reg[3][3]/D
+Row  ID      Severity  Description                                     Depth  Exception                Source (From)                             Destination (To)
+---  ------  --------  ----------------------------------------------  -----  -----------------------  ----------------------------------------  --------------------------
+  1  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/ph23_q_reg[3]/D
+  2  CDC-3   Info      1-bit synchronized with ASYNC_REG property          2  False Path               u_core/u_vm/u_exec64/snd_tgl_reg/C        sound/tgl_sync_reg[0]/D
+  3  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[0][0]/CE
+  4  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[0][0]/D
+  5  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[0][1]/CE
+  6  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_frames_reg[1]/C  sound/vframes_reg[0][1]/D
+  7  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[0][2]/CE
+  8  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[0][2]/D
+  9  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[0][3]/CE
+ 10  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[0][3]/D
+ 11  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[0][4]/CE
+ 12  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[0][4]/D
+ 13  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[0][5]/CE
+ 14  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[0][5]/D
+ 15  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[0][6]/CE
+ 16  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[0][6]/D
+ 17  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[0][7]/CE
+ 18  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_frames_reg[7]/C  sound/vframes_reg[0][7]/D
+ 19  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[1][0]/CE
+ 20  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[1][0]/D
+ 21  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[1][1]/CE
+ 22  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_frames_reg[1]/C  sound/vframes_reg[1][1]/D
+ 23  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[1][2]/CE
+ 24  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[1][2]/D
+ 25  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[1][3]/CE
+ 26  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[1][3]/D
+ 27  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[1][4]/CE
+ 28  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[1][4]/D
+ 29  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[1][5]/CE
+ 30  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[1][5]/D
+ 31  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[1][6]/CE
+ 32  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[1][6]/D
+ 33  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[1][7]/CE
+ 34  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_frames_reg[7]/C  sound/vframes_reg[1][7]/D
+ 35  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[2][0]/CE
+ 36  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[2][0]/D
+ 37  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[2][1]/CE
+ 38  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[2][1]/D
+ 39  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[2][2]/CE
+ 40  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[2][2]/D
+ 41  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[2][3]/CE
+ 42  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[2][3]/D
+ 43  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[2][4]/CE
+ 44  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[2][4]/D
+ 45  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[2][5]/CE
+ 46  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[2][5]/D
+ 47  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[2][6]/CE
+ 48  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[2][6]/D
+ 49  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[2][7]/CE
+ 50  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vframes_reg[2][7]/D
+ 51  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[3][0]/CE
+ 52  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[3][0]/D
+ 53  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[3][1]/CE
+ 54  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_frames_reg[1]/C  sound/vframes_reg[3][1]/D
+ 55  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[3][2]/CE
+ 56  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[3][2]/D
+ 57  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[3][3]/CE
+ 58  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[3][3]/D
+ 59  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[3][4]/CE
+ 60  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[3][4]/D
+ 61  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[3][5]/CE
+ 62  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[3][5]/D
+ 63  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[3][6]/CE
+ 64  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[3][6]/D
+ 65  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vframes_reg[3][7]/CE
+ 66  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_frames_reg[7]/C  sound/vframes_reg[3][7]/D
+ 67  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[0][0]/CE
+ 68  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[0][0]/D
+ 69  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[0][1]/CE
+ 70  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[0][1]/D
+ 71  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[0][2]/CE
+ 72  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[0][2]/D
+ 73  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[0][3]/CE
+ 74  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[0][3]/D
+ 75  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[0][4]/CE
+ 76  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[0][4]/D
+ 77  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[0][5]/CE
+ 78  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[0][5]/D
+ 79  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[0][6]/CE
+ 80  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[0][6]/D
+ 81  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[0][7]/CE
+ 82  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[0][7]/D
+ 83  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[0][8]/CE
+ 84  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[0][8]/D
+ 85  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[0][9]/CE
+ 86  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[0][9]/D
+ 87  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[0][10]/CE
+ 88  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[0][10]/D
+ 89  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[0][11]/CE
+ 90  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[0][11]/D
+ 91  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[0][12]/CE
+ 92  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[0][12]/D
+ 93  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[0][13]/CE
+ 94  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[0][13]/D
+ 95  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[0][14]/CE
+ 96  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[0][14]/D
+ 97  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[0][15]/CE
+ 98  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[0][15]/D
+ 99  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][0]/CE
+100  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][0]/D
+101  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][1]/CE
+102  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][1]/D
+103  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][2]/CE
+104  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][2]/D
+105  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][3]/CE
+106  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][3]/D
+107  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][4]/CE
+108  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][4]/D
+109  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][5]/CE
+110  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][5]/D
+111  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][6]/CE
+112  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][6]/D
+113  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][7]/CE
+114  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][7]/D
+115  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][8]/CE
+116  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][8]/D
+117  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][9]/CE
+118  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][9]/D
+119  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][10]/CE
+120  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][10]/D
+121  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][11]/CE
+122  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][11]/D
+123  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][12]/CE
+124  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][12]/D
+125  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][13]/CE
+126  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][13]/D
+127  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][14]/CE
+128  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][14]/D
+129  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][15]/CE
+130  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vfreq_reg[1][15]/D
+131  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][0]/CE
+132  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][0]/D
+133  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][1]/CE
+134  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][1]/D
+135  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][2]/CE
+136  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][2]/D
+137  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][3]/CE
+138  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][3]/D
+139  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][4]/CE
+140  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][4]/D
+141  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][5]/CE
+142  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][5]/D
+143  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][6]/CE
+144  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][6]/D
+145  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][7]/CE
+146  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][7]/D
+147  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][8]/CE
+148  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][8]/D
+149  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][9]/CE
+150  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][9]/D
+151  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][10]/CE
+152  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][10]/D
+153  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][11]/CE
+154  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][11]/D
+155  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][12]/CE
+156  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][12]/D
+157  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][13]/CE
+158  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][13]/D
+159  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][14]/CE
+160  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][14]/D
+161  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][15]/CE
+162  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[2][15]/D
+163  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][0]/CE
+164  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][0]/D
+165  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][1]/CE
+166  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][1]/D
+167  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][2]/CE
+168  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][2]/D
+169  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][3]/CE
+170  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][3]/D
+171  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][4]/CE
+172  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][4]/D
+173  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][5]/CE
+174  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][5]/D
+175  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][6]/CE
+176  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][6]/D
+177  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][7]/CE
+178  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][7]/D
+179  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][8]/CE
+180  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][8]/D
+181  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][9]/CE
+182  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][9]/D
+183  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][10]/CE
+184  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][10]/D
+185  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][11]/CE
+186  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][11]/D
+187  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][12]/CE
+188  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][12]/D
+189  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][13]/CE
+190  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][13]/D
+191  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][14]/CE
+192  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][14]/D
+193  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][15]/CE
+194  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vfreq_reg[3][15]/D
+195  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][1]/CE
+196  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][1]/D
+197  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][2]/CE
+198  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[0][2]/D
+199  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][3]/CE
+200  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[0][3]/D
+201  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][4]/CE
+202  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][4]/D
+203  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][5]/CE
+204  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][5]/D
+205  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][6]/CE
+206  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][6]/D
+207  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][7]/CE
+208  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][7]/D
+209  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][8]/CE
+210  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][8]/D
+211  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][9]/CE
+212  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][9]/D
+213  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][10]/CE
+214  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[0][10]/D
+215  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][11]/CE
+216  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[0][11]/D
+217  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][12]/CE
+218  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[0][12]/D
+219  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][13]/CE
+220  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[0][13]/D
+221  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][14]/CE
+222  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[0][14]/D
+223  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][15]/CE
+224  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][15]/D
+225  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][16]/CE
+226  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][16]/D
+227  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][17]/CE
+228  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[0][17]/D
+229  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][18]/CE
+230  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[0][18]/D
+231  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][19]/CE
+232  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[0][19]/D
+233  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][20]/CE
+234  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[0][20]/D
+235  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][21]/CE
+236  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][21]/D
+237  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][22]/CE
+238  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[0][22]/D
+239  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][23]/CE
+240  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[0][23]/D
+241  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][1]/CE
+242  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][1]/D
+243  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][2]/CE
+244  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][2]/D
+245  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][3]/CE
+246  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][3]/D
+247  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][4]/CE
+248  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[1][4]/D
+249  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][5]/CE
+250  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][5]/D
+251  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][6]/CE
+252  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][6]/D
+253  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][7]/CE
+254  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[1][7]/D
+255  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][8]/CE
+256  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][8]/D
+257  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][9]/CE
+258  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][9]/D
+259  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][10]/CE
+260  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][10]/D
+261  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][11]/CE
+262  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][11]/D
+263  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][12]/CE
+264  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][12]/D
+265  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][13]/CE
+266  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][13]/D
+267  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][14]/CE
+268  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][14]/D
+269  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][15]/CE
+270  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][15]/D
+271  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][16]/CE
+272  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][16]/D
+273  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][17]/CE
+274  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][17]/D
+275  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][18]/CE
+276  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][18]/D
+277  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][19]/CE
+278  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][19]/D
+279  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][20]/CE
+280  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][20]/D
+281  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][21]/CE
+282  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][21]/D
+283  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][22]/CE
+284  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][22]/D
+285  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][23]/CE
+286  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[1][23]/D
+287  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][1]/CE
+288  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][1]/D
+289  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][2]/CE
+290  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][2]/D
+291  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][3]/CE
+292  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][3]/D
+293  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][4]/CE
+294  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][4]/D
+295  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][5]/CE
+296  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][5]/D
+297  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][6]/CE
+298  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][6]/D
+299  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][7]/CE
+300  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][7]/D
+301  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][8]/CE
+302  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[2][8]/D
+303  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][9]/CE
+304  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[2][9]/D
+305  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][10]/CE
+306  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[2][10]/D
+307  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][11]/CE
+308  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[2][11]/D
+309  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][12]/CE
+310  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][12]/D
+311  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][13]/CE
+312  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[2][13]/D
+313  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][14]/CE
+314  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[2][14]/D
+315  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][15]/CE
+316  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][15]/D
+317  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][16]/CE
+318  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[2][16]/D
+319  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][17]/CE
+320  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[2][17]/D
+321  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][18]/CE
+322  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[2][18]/D
+323  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][19]/CE
+324  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[2][19]/D
+325  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][20]/CE
+326  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[2][20]/D
+327  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][21]/CE
+328  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][21]/D
+329  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][22]/CE
+330  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[2][22]/D
+331  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][23]/CE
+332  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[2][23]/D
+333  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][1]/CE
+334  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[3][1]/D
+335  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][2]/CE
+336  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[3][2]/D
+337  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][3]/CE
+338  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][3]/D
+339  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][4]/CE
+340  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][4]/D
+341  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][5]/CE
+342  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[3][5]/D
+343  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][6]/CE
+344  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[3][6]/D
+345  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][7]/CE
+346  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[3][7]/D
+347  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][8]/CE
+348  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][8]/D
+349  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][9]/CE
+350  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][9]/D
+351  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][10]/CE
+352  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[3][10]/D
+353  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][11]/CE
+354  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[3][11]/D
+355  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][12]/CE
+356  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][12]/D
+357  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][13]/CE
+358  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][13]/D
+359  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][14]/CE
+360  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[3][14]/D
+361  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][15]/CE
+362  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[3][15]/D
+363  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][16]/CE
+364  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[3][16]/D
+365  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][17]/CE
+366  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[3][17]/D
+367  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][18]/CE
+368  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][18]/D
+369  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][19]/CE
+370  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[3][19]/D
+371  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][20]/CE
+372  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][20]/D
+373  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][21]/CE
+374  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][21]/D
+375  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][22]/CE
+376  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[3][22]/D
+377  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vphase_reg[3][23]/CE
+378  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vphase_reg[3][23]/D
+379  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[0][0]/CE
+380  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[0]/C   sound/vslide_reg[0][0]/D
+381  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[0][1]/CE
+382  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[1]/C   sound/vslide_reg[0][1]/D
+383  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[0][2]/CE
+384  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[2]/C   sound/vslide_reg[0][2]/D
+385  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[0][3]/CE
+386  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[3]/C   sound/vslide_reg[0][3]/D
+387  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[0][4]/CE
+388  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[4]/C   sound/vslide_reg[0][4]/D
+389  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[0][5]/CE
+390  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[5]/C   sound/vslide_reg[0][5]/D
+391  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[0][6]/CE
+392  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[6]/C   sound/vslide_reg[0][6]/D
+393  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[0][7]/CE
+394  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[7]/C   sound/vslide_reg[0][7]/D
+395  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vslide_reg[1][0]/CE
+396  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[0]/C   sound/vslide_reg[1][0]/D
+397  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vslide_reg[1][1]/CE
+398  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[1]/C   sound/vslide_reg[1][1]/D
+399  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vslide_reg[1][2]/CE
+400  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[2]/C   sound/vslide_reg[1][2]/D
+401  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vslide_reg[1][3]/CE
+402  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[3]/C   sound/vslide_reg[1][3]/D
+403  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vslide_reg[1][4]/CE
+404  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[4]/C   sound/vslide_reg[1][4]/D
+405  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vslide_reg[1][5]/CE
+406  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[5]/C   sound/vslide_reg[1][5]/D
+407  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vslide_reg[1][6]/CE
+408  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[6]/C   sound/vslide_reg[1][6]/D
+409  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vslide_reg[1][7]/CE
+410  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[7]/C   sound/vslide_reg[1][7]/D
+411  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[2][0]/CE
+412  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[0]/C   sound/vslide_reg[2][0]/D
+413  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[2][1]/CE
+414  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[1]/C   sound/vslide_reg[2][1]/D
+415  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[2][2]/CE
+416  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[2]/C   sound/vslide_reg[2][2]/D
+417  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[2][3]/CE
+418  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[3]/C   sound/vslide_reg[2][3]/D
+419  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[2][4]/CE
+420  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[4]/C   sound/vslide_reg[2][4]/D
+421  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[2][5]/CE
+422  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[5]/C   sound/vslide_reg[2][5]/D
+423  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[2][6]/CE
+424  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[6]/C   sound/vslide_reg[2][6]/D
+425  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[2][7]/CE
+426  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[7]/C   sound/vslide_reg[2][7]/D
+427  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[3][0]/CE
+428  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[0]/C   sound/vslide_reg[3][0]/D
+429  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[3][1]/CE
+430  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[1]/C   sound/vslide_reg[3][1]/D
+431  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[3][2]/CE
+432  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[2]/C   sound/vslide_reg[3][2]/D
+433  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[3][3]/CE
+434  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[3]/C   sound/vslide_reg[3][3]/D
+435  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[3][4]/CE
+436  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[4]/C   sound/vslide_reg[3][4]/D
+437  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[3][5]/CE
+438  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[5]/C   sound/vslide_reg[3][5]/D
+439  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[3][6]/CE
+440  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[6]/C   sound/vslide_reg[3][6]/D
+441  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vslide_reg[3][7]/CE
+442  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_slide_reg[7]/C   sound/vslide_reg[3][7]/D
+443  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vvol_reg[0][0]/CE
+444  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[0]/C     sound/vvol_reg[0][0]/D
+445  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vvol_reg[0][1]/CE
+446  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[1]/C     sound/vvol_reg[0][1]/D
+447  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vvol_reg[0][2]/CE
+448  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[2]/C     sound/vvol_reg[0][2]/D
+449  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vvol_reg[0][3]/CE
+450  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[3]/C     sound/vvol_reg[0][3]/D
+451  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vvol_reg[1][0]/CE
+452  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[0]/C     sound/vvol_reg[1][0]/D
+453  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vvol_reg[1][1]/CE
+454  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[1]/C     sound/vvol_reg[1][1]/D
+455  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vvol_reg[1][2]/CE
+456  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[2]/C     sound/vvol_reg[1][2]/D
+457  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[1]/C      sound/vvol_reg[1][3]/CE
+458  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[3]/C     sound/vvol_reg[1][3]/D
+459  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vvol_reg[2][0]/CE
+460  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[0]/C     sound/vvol_reg[2][0]/D
+461  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vvol_reg[2][1]/CE
+462  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[1]/C     sound/vvol_reg[2][1]/D
+463  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vvol_reg[2][2]/CE
+464  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[2]/C     sound/vvol_reg[2][2]/D
+465  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vvol_reg[2][3]/CE
+466  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[3]/C     sound/vvol_reg[2][3]/D
+467  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vvol_reg[3][0]/CE
+468  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[0]/C     sound/vvol_reg[3][0]/D
+469  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vvol_reg[3][1]/CE
+470  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[1]/C     sound/vvol_reg[3][1]/D
+471  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vvol_reg[3][2]/CE
+472  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[2]/C     sound/vvol_reg[3][2]/D
+473  CDC-1   Critical  1-bit unknown CDC circuitry                         0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_ch_reg[0]/C      sound/vvol_reg[3][3]/CE
+474  CDC-15  Warning   Clock enable controlled CDC structure detected      0  Max Delay Datapath Only  u_core/u_vm/u_exec64/snd_vol_reg[3]/C     sound/vvol_reg[3][3]/D
 
 Source Clock: input port clock
 Destination Clock: raw_core
 CDC Type: No Common Primary Clock
 
 Row  ID     Severity  Description                                              Depth  Exception   Source (From)   Destination (To)
----  -----  --------  -------------------------------------------------------  -----  ----------  --------------  -------------------------------------
+---  -----  --------  -------------------------------------------------------  -----  ----------  --------------  -----------------------------------
   1  CDC-9  Info      Asynchronous reset synchronized with ASYNC_REG property      3  False Path  SYSTEM_RESET_N  clock_release_reg[0]/CLR
   2  CDC-3  Info      1-bit synchronized with ASYNC_REG property                   3  False Path  KB_HOST_RX      input_devices/reports/sync_reg[0]/D
-  3  CDC-2  Warning   1-bit synchronized with missing ASYNC_REG property           2  False Path  SD_MISO         u_core/u_stor/u_sd/miso_sync_reg[0]/D
 
 Source Clock: raw_pixel
 Destination Clock: raw_core
