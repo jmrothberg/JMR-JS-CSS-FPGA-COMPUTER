@@ -276,6 +276,28 @@ def lower_game_logic(html):
                   flags=re.I | re.S)
 
 
+def _original_error_line(html, error):
+    """Map an error after JS lowering to a unique token sequence in the input HTML."""
+    from functional_model.compiler import _tokenize, CompileError
+    anchor = getattr(error, "source_anchor", None)
+    if not anchor:
+        return None
+    context, offset = anchor
+    locations = []
+    for script in re.finditer(r"<script\b([^>]*)>(.*?)</script>", html, re.I | re.S):
+        if re.search(r'data-host\s*=\s*["\']chrome["\']', script[1], re.I):
+            continue
+        try:
+            tokens = _tokenize(script[2])
+        except CompileError:
+            continue
+        words = [t[1] for t in tokens]
+        for i, word in enumerate(words):
+            if word == context[0] and words[i:i + len(context)] == context:
+                locations.append(html.count("\n", 0, script.start(2)) + tokens[i + offset][2])
+    return locations[0] if len(locations) == 1 else None
+
+
 def compile_html_text(html: str, *, sound: bool = True, source_path=None, artx=None):
     """Compile-on-RUN: current HTML <script> → Chunk. CompileError.line is HTML line.
 
@@ -290,6 +312,7 @@ def compile_html_text(html: str, *, sound: bool = True, source_path=None, artx=N
     """
     from functional_model.compiler import CompileError, compile_source
 
+    input_html = html
     html = lower_game_logic(html)
     marker="jmr-toolbox: resident-v2"
     if "jmr-toolbox: resident-v1" in html:
@@ -382,7 +405,7 @@ def compile_html_text(html: str, *, sound: bool = True, source_path=None, artx=N
         else:
             chunk = compile_source(src, canvas_prepared=True)
     except CompileError as e:
-        e.line = _js_line_to_html(spans, e.line or 0)
+        e.line = _original_error_line(input_html, e) or _js_line_to_html(spans, e.line or 0)
         raise
     chunk.sprites = sprites or None
     chunk.palette = palette

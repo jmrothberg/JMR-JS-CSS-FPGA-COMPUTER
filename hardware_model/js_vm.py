@@ -406,7 +406,7 @@ class _HardwareCheckedVm(VM):
 class JsHwVm:
     """Validate ProgramImage bytes, load finite memories, and execute them."""
 
-    def __init__(self) -> None:
+    def __init__(self, storage_root: Optional[Path] = None) -> None:
         self.code_mem: List[int] = [0] * CODE_WORDS
         self.n_ops = 0
         self.n_consts = 0
@@ -416,7 +416,7 @@ class JsHwVm:
         self.canvas = CanvasEngine()
         self.input = InputEngine()
         # Reuse FM natives/rAF/key listeners — HM owns memories + glass
-        self._m = Machine()
+        self._m = Machine(storage_root=storage_root)
         self._m.canvas = self.canvas
         self._m.input = self.input
         self.program_image: Optional[ProgramImage] = None
