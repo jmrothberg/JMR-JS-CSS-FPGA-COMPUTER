@@ -53,14 +53,16 @@ module jmr_media_span(
         pal_q<=palette[pal_read_address];
     end
     logic [3:0] playing;
+    logic [16:0] samples_left;
+    logic [1:0] composite; // 0 source-over, 1 lighter, 2 destination-out
     wire dispatch=(state==DECODE);
     wire upload=dispatch && command==17 && arg<65536;
-    wire rate=dispatch && command==18 && arg<4 && val>0 && val<262144;
+    wire rate=dispatch && command==18 && arg<4 && val>0 && val<262144 && extra<=65536;
     wire play=dispatch && command==19 && arg<4 && val<65536 && extra<=65536-val;
     jmr_pcm_clips pcm(.clk,.rst_n,.clear(abort_draw),.frame_tick,
         .upload,.configure_rate(rate),.play,.address(upload?arg[15:0]:val[15:0]),
         .sample_byte(val[7:0]),.voice(arg[1:0]),.length(extra[16:0]),.rate_step(val[17:0]),
-        .playing,.mix(pcm_mix),.sample_toggle(pcm_toggle));
+        .playing,.samples_left,.mix(pcm_mix),.sample_toggle(pcm_toggle));
     wire visible=!clip || (x>=x0 && x<x1 && y>=y0 && y<y1);
     wire textured=command==23;
     wire indexed_color=textured || command==24;
@@ -72,10 +74,11 @@ module jmr_media_span(
     always_ff @(posedge clk) begin
         fb_we<=0;
         if(!rst_n) begin
-            state<=IDLE;busy<=0;mem_req<=0;fb_read<=0;cache_valid<=0;result<=0;
+            state<=IDLE;composite<=0;busy<=0;mem_req<=0;fb_read<=0;cache_valid<=0;result<=0;
             for(int i=0;i<9;i++) config_word[i]<=0;
         end else begin
             if(pal_we) cache_valid<=0;
+            if(abort_draw) composite<=0;
             if((!req || abort_draw) && state!=IDLE && state!=FINISH && !mem_req) begin
                 state<=FINISH;fb_read<=0;result<=32'hffffffff;
             end else case(state)
@@ -88,6 +91,7 @@ module jmr_media_span(
                         18: if(rate)result<=1;
                         19: if(play)result<=1;
                         20: if(arg<9)begin config_word[arg[3:0]]<=val;result<=1;end
+                            else if(arg==9 && val<3)begin composite<=val[1:0];result<=1;end
                         21,23,24,27: if(arg[15:0]<800 && arg[31:16]<600 && val<=800-{16'b0,arg[15:0]}) begin
                             x<=arg[9:0];y<=arg[25:16];left<=val[10:0];
                             gradient_pos<=$signed(extra);color<=extra;alpha<=extra[31:24];src_index<=extra[7:0];
@@ -97,7 +101,9 @@ module jmr_media_span(
                         end
                         22: if(arg<256)begin pal_read_address<=arg[7:0];state<=PAL_ADDR;end
                         26:if(arg<256)result<=1;
-                        25:result<={28'd0,playing};
+                        25:if(val==1 && arg<4)result<={15'd0,samples_left};
+                           else if(val==2)result<=32'h4d454432;
+                           else result<={28'd0,playing};
                         default: ;
                     endcase
                 end
@@ -123,20 +129,24 @@ module jmr_media_span(
                     mem_req<=0;src_index<=texel;pal_read_address<=texel;
                     state<=texel==0?NEXT_PIXEL:INK;
                 end
-                INK:if(alpha==255)begin fb_color<=src_index;state<=WRITE_PIXEL;end
+                INK:if(alpha==255 && composite==0)begin fb_color<=src_index;state<=WRITE_PIXEL;end
                     else state<=LOOKUP;
                 LOOKUP:begin source_rgb<=pal_q;state<=READ_FB;end
                 READ_FB:if(!alpha)state<=NEXT_PIXEL;
-                    else if(alpha==255)begin desired<=source_rgb;state<=CACHE_TEST;end
+                    else if(alpha==255 && composite==0)begin desired<=source_rgb;state<=CACHE_TEST;end
                     else if(!fb_read)fb_read<=1;
                     else if(fb_ack)begin fb_read<=0;pal_read_address<=fb_old;state<=OLD_RGB;end
                 OLD_RGB: state<=MULTIPLY;
                 MULTIPLY:begin
-                    for(int i=0;i<3;i++)mix_prod[i]<=source_rgb[i*8+:8]*alpha+pal_q[i*8+:8]*(8'd255-alpha)+17'd128;
+                    for(int i=0;i<3;i++) begin
+                        mix_prod[i] <= source_rgb[i*8+:8]*(composite==2 ? 8'd0 : alpha)
+                            + pal_q[i*8+:8]*(composite==1 ? 8'd255 : 8'd255-alpha)+17'd128;
+                    end
                     state<=BLEND;
                 end
                 BLEND:begin
-                    for(int i=0;i<3;i++)desired[i*8+:8]<=8'((mix_prod[i]+(mix_prod[i]>>8))>>8);
+                    for(int i=0;i<3;i++)desired[i*8+:8]<=mix_prod[i]>=17'd65153 ?
+                        8'd255 : 8'((mix_prod[i]+(mix_prod[i]>>8))>>8);
                     state<=CACHE_TEST;
                 end
                 CACHE_TEST: if(cache_valid && cache_rgb==desired)begin fb_color<=cache_index;state<=WRITE_PIXEL;end

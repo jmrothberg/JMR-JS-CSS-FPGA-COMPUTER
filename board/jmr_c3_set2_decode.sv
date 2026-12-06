@@ -18,7 +18,8 @@ module jmr_c3_set2_decode (
     output logic       kev_down,
     output logic       kev_stb
 );
-    logic shift, brk, ext;
+    logic shift_left, shift_right, brk, ext;
+    wire shift = shift_left || shift_right;
 
     // scancode+ext -> browser keyCode (0 = unmapped)
     function automatic logic [7:0] kmap(input logic [7:0] sc, input logic e);
@@ -41,7 +42,7 @@ module jmr_c3_set2_decode (
         else if (sc == 8'h7A) k = 8'd34;  // PgDn
         else if (sc == 8'h14) k = 8'd17;
         else if (sc == 8'h11) k = 8'd18;
-        else if (e && sc == 8'h1f) k = 8'd91;
+        else if (e && (sc == 8'h1f || sc == 8'h27)) k = 8'd91;
         else if (!e) begin
             unique case (sc)
                 8'h29: k = 8'd32; // Space
@@ -91,7 +92,8 @@ module jmr_c3_set2_decode (
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            shift <= 1'b0;
+            shift_left <= 1'b0;
+            shift_right <= 1'b0;
             brk <= 1'b0;
             ext <= 1'b0;
             ascii <= 8'h00;
@@ -115,7 +117,8 @@ module jmr_c3_set2_decode (
                         kev_stb  <= 1'b1;
                     end
                     if (scancode == 8'h12 || scancode == 8'h59) begin
-                        shift <= ~brk;
+                        if(scancode == 8'h12) shift_left <= ~brk;
+                        else shift_right <= ~brk;
                     end else if (!brk && ext) begin
                         // NEW V1.6: arrow keys → private FIFO bytes for EDIT
                         unique case (scancode)

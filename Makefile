@@ -78,9 +78,18 @@ verify-jtag-sd:
 
 .PHONY: verify-media verify-game-javascript
 verify-media: sim
+	$(PYTHON) tests/check_game_audio.py
 	$(PYTHON) tests/check_media_release.py
 	verilator --binary --timing -Wno-fatal --top tb_media --Mdir $(BUILD)/media_tb tests/tb_media.sv rtl/engines/jmr_pcm_clips.sv rtl/engines/jmr_media_span.sv rtl/phys/jmr_psg.sv
 	$(BUILD)/media_tb/Vtb_media
 
-verify-game-javascript: sim
+verify-game-javascript: sim verify-game-keys
 	$(PYTHON) tests/check_game_javascript.py
+	$(PYTHON) tests/check_game_collections.py
+	$(PYTHON) tests/check_game_input.py
+
+.PHONY: verify-game-keys
+verify-game-keys:
+	mkdir -p $(BUILD)
+	verilator --binary --timing -j 4 --Mdir $(BUILD)/keys_tb --top tb_game_keys board/jmr_c3_set2_decode.sv tests/tb_game_keys.sv
+	$(BUILD)/keys_tb/Vtb_game_keys

@@ -15,7 +15,7 @@ from tools.make_sd_image import open_volume
 
 def run(work):
     card = work / "card.img"
-    shutil.copyfile(ROOT / "build/development.img", card)
+    shutil.copyfile(Path(os.environ.get("JMR_CARD_IMG") or ROOT / "build/development.img"), card)
     os.environ["JMR_CARD_IMG"] = str(card)
     os.environ.pop("JMR_SIM_HOST", None)
     volume = open_volume(card)

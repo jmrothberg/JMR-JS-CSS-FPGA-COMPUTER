@@ -480,6 +480,8 @@ class SimBackend(FinderServices, RuntimeBackend):
         # KEYBITS still tethers arrows/space; RTL skips synthetic keydown when
         # a KEYEVT is already queued (no double-fire).
         text = ord(key) if pressed and len(key) == 1 else 0
+        if key in ("ShiftRight", "ControlRight", "AltRight", "MetaRight"):
+            text = 1
         self._rpc(f"KEYEVT {int(key_code) & 0xFF} {1 if pressed else 0} {text & 255}")
 
     def paint_prompt(self, prompt, cursor_on=False, cursor_col=None):

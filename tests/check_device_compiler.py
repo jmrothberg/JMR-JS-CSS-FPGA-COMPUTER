@@ -56,3 +56,11 @@ if __name__ == "__main__":
     else:
         raise AssertionError("unprocessed version directive was accepted")
     print("PASS standalone compiler diagnoses an unprocessed KU5P source")
+    from check_game_collections import GRID, VALUES
+    try:
+        self_compile("RAWBUF", "<script>var b=new Uint8Array(130);b[128]=42;</script>")
+    except RuntimeError as error:
+        assert "LOWERJS" in str(error), error
+    else:
+        raise AssertionError("raw buffer was silently compiled as an ordinary object")
+    exercise("GRID", lower_source(GRID), VALUES)

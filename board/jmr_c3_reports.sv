@@ -104,17 +104,18 @@ end endfunction
  reg [8:0] scan;
  reg [1:0] phase;
  reg busy,recover;
- wire modifier=(scan==9'h012 || scan==9'h014 || scan==9'h011 || scan==9'h11f);
+ wire modifier=(scan==9'h012 || scan==9'h014 || scan==9'h011 || scan==9'h11f ||
+                scan==9'h059 || scan==9'h114 || scan==9'h111 || scan==9'h127);
  wire changed=held[scan]!=target[scan];
  assign key_valid=busy && changed && ((phase==0 && !modifier && !target[scan]) || (phase==1 && modifier) || (phase==2 && !modifier && target[scan]));
  assign key_event={target[scan],scan};
  reg [511:0] decoded;reg rollover;reg [63:0] front;reg [8:0] c;integer i;
  always @* begin
   front=reports[rp[FIFO_BITS-1:0]];decoded=0;rollover=0;c=0;
-  decoded[9'h012]=front[1]|front[5];
-  decoded[9'h014]=front[0]|front[4]; // Ctrl
-  decoded[9'h011]=front[2]|front[6]; // Alt
-  decoded[9'h11f]=front[3]|front[7]; // GUI/Windows
+  decoded[9'h012]=front[1];decoded[9'h059]=front[5];
+  decoded[9'h014]=front[0];decoded[9'h114]=front[4]; // Ctrl
+  decoded[9'h011]=front[2];decoded[9'h111]=front[6]; // Alt
+  decoded[9'h11f]=front[3];decoded[9'h127]=front[7]; // GUI/Windows
   for(i=2;i<8;i=i+1)begin
    c=code(front[i*8+:8]);if(c!=0)decoded[c]=1;
    if(front[i*8+:8]>=1 && front[i*8+:8]<=3)rollover=1;

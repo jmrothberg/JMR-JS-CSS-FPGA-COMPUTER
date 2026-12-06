@@ -17,7 +17,7 @@ The pixel clock target is 40 MHz with a 1056 × 628 total raster, positive sync 
 
 ## Game enhancements
 
-The 800 × 600 display reserves rows 0–21 for Finder menus. The 18 graphical games and two graphics demos use the remaining **800 × 578** pixels, including their title screens and HUDs. These games select viewport 2 with `tbSessionProperty(ctx,1,2)`. The Toolbox applies the same coordinate mapping to drawing and pointer input. Game logic continues to use the original distances, speeds and collision boxes.
+The 800 × 600 display reserves rows 0–21 for Finder menus. Games and graphics demos use the remaining **800 × 578** pixels, including their title screens and HUDs. These games select viewport 2 with `tbSessionProperty(ctx,1,2)`. The Toolbox applies the same coordinate mapping to drawing and pointer input. Game logic continues to use the original distances, speeds and collision boxes.
 
 | Game on the KU5P disk | Enhancement |
 |---|---|
@@ -51,12 +51,14 @@ Ordinary barrels in this port award 300 points. Nintendo’s arcade scoring shee
 | Area | New native game support |
 |---|---|
 | Math and time | `Math.sin`, `cos`, `atan2`, `hypot` and `pow`. `performance.now()` reads the animation frame timestamp in milliseconds. |
-| Versioned game logic | Object keys and entries, object spread, destructuring in declarations and loops, stable comparator sort, array find, from, fill and flatMap, and Set add and has. |
-| Canvas | Six-coefficient affine transforms, scaling, rotation, nested save and restore, alpha, stroked rectangles, ellipses and multi-stop linear gradients. Transformed sprites sample the title atlas. Game drawing respects the 22-pixel menu. |
-| Audio | F8 sends referenced PCM WAV files with the game. Four independently restartable PCM voices play from 65,536 cached mono samples and mix with the existing sound channels. |
+| Ordinary and versioned scripts | Packed Uint8Array, Int16Array and Uint16Array, bulk fill, toFixed and grouped integer scores. |
+| Input | Keyboard code, location, repeat and timestamp. Mouse-backed pointer events, drag capture and double click. |
+| Versioned game logic | User-defined methods, array spread, slice, splice, shift, object keys and entries, object spread, destructuring in declarations and loops, stable comparator sort, array find, from, fill and flatMap, and Set add and has. |
+| Canvas | Six-coefficient affine transforms, scaling, rotation, nested save and restore, alpha, stroked rectangles, ellipses and linear and radial gradients, lighter and destination-out. Transformed sprites sample the title atlas. Game drawing respects the 22-pixel menu. |
+| Audio | F8 sends referenced PCM WAV files with the game. Four PCM voices with seek, pause, repeat and position readback play from 65,536 cached mono samples and mix with the existing sound channels. |
 | Tank | The existing `strokeRect()` call now draws the radar border. |
 
-Put language features in a `"use ku5p 1";` script. Use `<script data-ku5p-canvas>` for the full drawing API. A host build emits the usual native program image. The framebuffer uses the title’s 256 colors for gradients and blended pixels. [Game-writing guide](../P800.md)
+Use `"use ku5p 1";` for versioned collections and methods. Use `<script data-ku5p-canvas>` for the full drawing API. A host build emits the usual native program image. The framebuffer uses the title’s 256 colors for gradients and blended pixels. [Game-writing guide](../P800.md)
 
 ## Versioned JavaScript
 
@@ -65,7 +67,7 @@ Start an application script with `"use ku5p 1";` to select the KU5P language fro
 - A versioned array has a sparse tree of 32-element pages. Small arrays stay on chip. Higher indexed pages can store unsigned 32-bit integers in HyperRAM and mixed JavaScript values in the traced native heap. Shrinking removes elements, including values in partially used pages. Objects use collision chains and compare complete property names. The tests use index 32,770 and an object with more than 40 properties.
 - The runtime represents concatenated text with traced references to its parts, independently of permanent literal names. Creating intermediate concatenations no longer interns every intermediate result. Strings are byte-oriented. Converting managed text into a contiguous native string uses a 20 KiB staging window and the native string table.
 - Versioned code supports block-scoped `let` and `const`, checks access before initialization, reports assignment to constants, and supports explicit `throw`, `catch`, and `finally` across JavaScript function calls. A completion tracks return, throw, break and continue through protected statements. Loose equality supports primitive coercions and ordinary array conversion. The host compiler supports default parameters and arrow callbacks in the supported subset.
-- Arrays support `at`, `push`, `pop`, `includes`, `map`, `filter`, `some`, `every`, and `findIndex`. `Uint8Array` stores packed bytes in HyperRAM. The conformance test includes three unmodified TC39 Test262 programs and separate hardware/model comparisons for strings, sparse collections, heap boundaries, callbacks and error paths.
+- Arrays support `at`, `push`, `pop`, `includes`, `map`, `filter`, `some`, `every`, `findIndex`, `slice`, `splice`, `shift` and array spread. Both frontends store packed buffers in HyperRAM. The conformance test includes three unmodified TC39 Test262 programs and separate hardware/model comparisons for strings, sparse collections, heap boundaries, callbacks and error paths.
 
 The versioned frontend covers a subset of ECMAScript. Arbitrary prototypes, custom primitive-conversion hooks and full Unicode semantics remain limitations. The on-chip collector manages ordinary object references. External numeric and typed-array allocations currently use a per-run allocation cursor. Unreachable external reservations become available at the next program launch. These limits matter for a long-running editor that repeatedly discards large buffers.
 
@@ -107,12 +109,12 @@ The development disk is `build/development.img`. The document gate uses a dispos
 
 ## KU5P board build
 
-The Rev C multimedia bitstream closed full-chip timing in Vivado 2026.1 with +0.019 ns setup and +0.011 ns hold slack. All 162,748 routable nets are connected, with zero unconstrained internal endpoints. It uses 112,777 LUTs, 427 block RAM tiles, 19 UltraRAM blocks and 130 DSPs.
+The Rev C multimedia bitstream closed full-chip timing in Vivado 2026.1 with +0.091 ns setup and +0.010 ns hold slack. All 163,252 routable nets are connected, with zero unconstrained internal endpoints. It uses 113,032 LUTs, 427 block RAM tiles, 19 UltraRAM blocks and 130 DSPs.
 
-The JavaScript clock rises every two fabric cycles. After two synchronization stages, a separate reset register releases the VM on its third rising edge. Vivado distributed this signal across 42 local registers. RTL tests covered reset assertion and release, keyboard and mouse input, Finder, Pac-Man and Donkey Kong. Clock frequency is a hardware change. The disk can speed up programs independently by removing redundant instructions. Application speedup for this clock revision has not been measured.
+The JavaScript clock rises every two fabric cycles. After two synchronization stages, a separate reset register releases the VM on its third rising edge. Vivado distributed the signal across 45 local registers. The release keeps the previous clock rate. No performance benchmarks were run.
 
 The separate clock-domain report flags the held audio payload, reset into the HDMI initialization controller, and independent reset synchronizers in the pixel domain. These findings are recorded for board qualification. Software and digital simulation cannot validate power-on behavior, HDMI link integrity or the external RAM signal margins on a particular assembly.
 
-The audited image contains 41 executable programs, 38 linked to resident Toolbox identity `584053bb`. The Toolbox is loaded from that disk on boot. The bitmap transport and external-memory operations live in the FPGA. Changing software copy policy or a drawing helper requires reminting the Toolbox, relinking its clients and rebooting. Adding a new native memory operation requires matching RTL.
+The audited image contains 48 executable programs, 45 linked to resident Toolbox identity `584053bb`. The Toolbox is loaded from that disk on boot. The bitmap transport and external-memory operations live in the FPGA. Changing software copy policy or a drawing helper requires reminting the Toolbox, relinking its clients and rebooting. Adding a new native memory operation requires matching RTL.
 
 For another computer, extract the release package, enter `JS_KU5P` and run `shasum -a 256 -c SHA256SUMS` to verify the files. Install the Python requirements and Verilator, and run `make gui`. The archive includes the KU5P source, the matching disk and the board bitstream.

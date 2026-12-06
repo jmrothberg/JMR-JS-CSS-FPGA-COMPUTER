@@ -295,7 +295,13 @@ function jsonTokenEq(i,text){if(i<0||i>=tokN)return 0;if(tKind(i)!==K_ID||tLen(i
 function jsonCall(i){if(i+3>=tokN)return 0;if(!jsonTokenEq(i,"JSON")||!isOp(i+1,33)||!isOp(i+3,26))return 0;if(jsonTokenEq(i+2,"parse"))return 1;if(jsonTokenEq(i+2,"stringify"))return 2;return 0;}
 function idPrefix(i,text){var n=text.length;if(tKind(i)!==K_ID||tLen(i)<n)return 0;for(var j=0;j<n;j++)if(_sb(tOff(i)+j)!==strByte(text,j))return 0;return 1;}
 function sopDetect(i){var k=-1;if((isOp(i,33)||isOp(i,11))&&isOp(i+2,26))k=sopFind(i+1,0,17);if(k>=0)return k===8?24:8;if(isOp(i+1,26)&&!(i>0&&(isOp(i-1,33)||isOp(i-1,11)))&&sopFind(i,17,20)>=0)return 8;return sopDot(i)>=0?8:0;}
-function jsonDetect(){var found=0;for(var i=0;i<tokN;i++){if(tOff(i)>=1048576)continue;if(idPrefix(i,"_jmr_json_")||idPrefix(i,"_jmr_store_")||idPrefix(i,"_jmr_sop_"))return -1;if(jsonCall(i))found=found|1;if(jsonTokenEq(i,"String"))found=found|2;if(jsonTokenEq(i,"localStorage")&&isOp(i+1,33))found=found|6;found=found|sopDetect(i);}return found;}
+function jsonDetect(){var found=0;for(var i=0;i<tokN;i++){if(tOff(i)>=1048576)continue;
+  // An unlowered buffer would otherwise compile as a 32-property record.
+  if(tKind(i)===K_KEY && tokSub(i)===11 &&
+     (jsonTokenEq(i+1,"Uint8Array") || jsonTokenEq(i+1,"Int16Array") || jsonTokenEq(i+1,"Uint16Array"))){
+    perr=i+1;return -2;
+  }
+  if(idPrefix(i,"_jmr_json_")||idPrefix(i,"_jmr_store_")||idPrefix(i,"_jmr_sop_"))return -1;if(jsonCall(i))found=found|1;if(jsonTokenEq(i,"String"))found=found|2;if(jsonTokenEq(i,"localStorage")&&isOp(i+1,33))found=found|6;found=found|sopDetect(i);}return found;}
 function runtimeRead(path,size,crc,dst){var ptr=LINK_OFF+8176;for(var i=0;i<path.length;i++)_gw(ptr+i,strByte(path,i));_gw(ptr+path.length,0);if(fsRead(ptr,0,dst,size+1)!==size)return 0;return linkCrc(dst,size)===crc;}
 function jsonLoad(bits){JSON_LEN=0;var path="STRRT.JS",size=10927,crc=2989055545;if(bits&1){if(bits&2){path="BOTHRT.JS";size=20308;crc=1967364638;}else{path="JSONRT.JS";size=18459;crc=2197721644;}}if(!(bits&3))size=0;var api="\nvar _jmr_store_api={getItem:_jmr_store_getItem,setItem:_jmr_store_setItem,removeItem:_jmr_store_removeItem};\n";var total=rtLen(bits);JSON_OFF=LINK_OFF-total;if(size&&!runtimeRead(path,size,crc,JSON_OFF))return 0;if(bits&4){if(!runtimeRead("LSRT.JS",12908,1355145073,JSON_OFF+size))return 0;for(var i=0;i<api.length;i++)_gw(JSON_OFF+size+12908+i,strByte(api,i));}if((bits&8)&&!runtimeRead("STROPS.JS",SOPLEN,SOPCRC,JSON_OFF+total-SOPLEN))return 0;JSON_LEN=total;return 1;}
 function spanKind(i) { return _gr(SPAN_OFF + i * SPAN_STRIDE); }
@@ -1339,7 +1345,7 @@ if(st===0 && tokN>0 && tKind(0)===K_STR && tLen(0)===10){
  for(epos=0;epos<10;epos++)if(_sb(tOff(0)+epos)!==strByte("use ku5p 1",epos))edition=0;
  if(edition)st=17;
 }
-if(st===0){var jsonNeeded=jsonDetect();if(jsonNeeded<0)st=12;else if((jsonNeeded&25) && !JSON_LEN){if(!jsonLoad((jsonNeeded&9)|(jsonNeeded&16?2:0)))st=15;else{measure();if(vLen>65536)st=11;else{tokN=0;tokOver=0;cSpan=-1;st=tokenize();}}}}
+if(st===0){var jsonNeeded=jsonDetect();if(jsonNeeded===-2)st=17;else if(jsonNeeded<0)st=12;else if((jsonNeeded&25) && !JSON_LEN){if(!jsonLoad((jsonNeeded&9)|(jsonNeeded&16?2:0)))st=15;else{measure();if(vLen>65536)st=11;else{tokN=0;tokOver=0;cSpan=-1;st=tokenize();}}}}
 _w32(HDR_TOK_N, tokN);
 if (st === 0 && _gr(HDR_PHASE) === 1) {
   cdone(13, tokN, 0);

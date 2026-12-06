@@ -8,3 +8,5 @@ CairoSVG>=2.7
 
 esprima==4.0.1
 pyftdi>=0.57,<0.58
+# Portable P800 preview checks use an installed Chrome browser.
+playwright>=1.40

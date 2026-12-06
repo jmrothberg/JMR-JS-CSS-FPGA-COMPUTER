@@ -1,5 +1,6 @@
 """Exercise the public mouse path on two installed games on the KU5P model."""
 from pathlib import Path
+import os
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,4 +51,4 @@ def check(volume):
 
 
 if __name__ == "__main__":
-    check(open_volume(ROOT / "build/development.img"))
+    check(open_volume(Path(os.environ.get("JMR_CARD_IMG") or ROOT / "build/development.img")))

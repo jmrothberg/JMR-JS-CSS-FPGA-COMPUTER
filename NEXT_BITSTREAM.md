@@ -1,6 +1,21 @@
-# Next Rev C KU5P bitstream
+# Rev C KU5P game support and acceptance
 
-Scope is the next 800 × 600 KU5P release for native JavaScript, Finder, and /800png games. The board repository lists nine open feature groups. This checklist also includes the packed-array issue found by the game harness and a release check for capabilities that may be absent from the flashed image.
+The 800 × 600 game update covers the first nine rows below. Card video is deferred. Use [P800.md](P800.md) for the supported syntax and [the feature list](JAVASCRIPT_ADDITIONS.md) for a quick reference.
+
+- Recompile games through F8 Host file or `make disk` for packed buffers, versioned collections, formatting, input and drawing helpers. The standalone compiler accepts lowered buffers and reports `LOWERJS` for raw constructors.
+- The new FPGA image distinguishes left and right modifiers, blends palette spans and handles looping PCM with position readback. `toolbox(25,0,2,0)` returns `0x4d454432` on this media revision.
+- The board is unflashed by this update. Hardware acceptance remains open. The previous matched files are in Git at `36553f7`.
+
+## Release results
+
+| Check | Result |
+|---|---|
+| Imported games | All six HTML and ARTX pairs match Agent_learning at `01ae775`. The bundled harness produced the same compiled programs as the disk, and the model ran the opening frames. |
+| Compiler and VM | Ordinary and versioned maps, collections, methods, input and formatting passed in the model and Verilated CPU. The standalone compiler compiled the lowered grid and rejected the raw constructors. |
+| Graphics and audio | Chrome and the model agreed on palette pixels. RTL passed menu clipping, blend, texture, gradient, looping and I2S checks. |
+| Disk and interfaces | 48 executable files, 45 resident clients, Toolbox `584053bb`. Display, game copy, live replacement, simulated JTAG storage and both HyperRAM model tests passed. |
+| Rev C implementation | Vivado 2026.1 met routed setup and hold timing with zero routing errors. [Board report](board/KU5P.md#ku5p-board-build) |
+| Physical board | Pending cold boot, HDMI, input, card transfer, gameplay, save/reopen and audio. The clock-domain findings remain open. |
 
 ## JavaScript and game API checklist
 
@@ -25,19 +40,9 @@ The repository already marks basic WAV playback, writable start offset, pause, r
 - The ordinary name table has 1,024 entries. Repeatedly formatting new color or HUD strings can exhaust it. Keep fixed colors and numerical alpha in raster loops. Test long-running string churn before considering a larger table. The versioned path already has managed text, subject to its flattening and native conversion limits.
 - Keep the game interface at 800 × 600 and the Finder menu in rows 0–21. Battlezone firing and OutRun off-road recovery were gameplay failures after startup. They belong in game acceptance rather than in the RTL change list.
 
-## What lets /800png prompts get shorter
+## Local models
 
-Packed arrays in ordinary scripts have the most direct payoff. Generated shooters and voxel games can use familiar grid code instead of choosing between paged arrays and a separate logic module. Ordinary-script support would also avoid the misleading runtime fault where a buffer is treated as a record and fails at key 32. The versioned collections and object-method work will reduce instructions for games that use the versioned frontend. Keyboard and pointer parity can remove the corresponding input workarounds after the browser player, FPGA runtime, and harness agree on their behavior.
-
-For each capability, retire the prompt rule only after the compiler, browser preview, and board contract agree and the harness has a focused replay. The opening prompt can then state the game objective, the 800 × 600 canvas, the Finder menu reservation, and the local sprite and input conventions. Supply rules specific to the requested features, such as audio or persistence, only when relevant. Keep capacity limits and unsupported syntax in compiler diagnostics where possible.
-
-### Additional work worth considering
-
-1. **A machine-readable release capability manifest.** Generate it from the compiler, Toolbox, and RTL release inputs. Record the supported JavaScript modes, available APIs, and limits for the matched bitstream and disk. Let the harness load that manifest instead of maintaining a separate capabilities list in its prompt.
-2. **Source locations and resource counts for native failures.** Map a faulting instruction back to the HTML/JavaScript line and report the relevant allocation, property key, or limit. Use the same diagnostic in the preview, F8 host compilation, and device workflow where available. This can prevent repeated blind repairs without expanding the bitstream's resource budgets.
-3. **Reclaim discarded external buffers when evidence warrants it.** The current external allocator reclaims reservations at program exit. If long-running worlds or editors exhaust memory even after reusing buffers, add a conformance case for repeated allocation and release before changing the allocator.
-
-Media, gradients, and compositing are mainly visual or audio improvements. They only shorten prompts that ask for those features. Prioritize ordinary packed arrays, input consistency, and compiler diagnostics for the next harness improvement.
+The opening prompt gives the screen layout, input conventions and storage limits. Agent_learning keeps its own compiler, preview and guide. Load the example for the selected game class and include extra API details only when the game needs them. Use the actual compile diagnostic for repairs.
 
 ## Release and board acceptance
 

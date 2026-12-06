@@ -8,6 +8,8 @@ __pycache__/
 *~
 /build/*
 !/build/README.md
+!/build/SHA256SUMS
+!/build/capabilities.json
 !/build/JS_KU5P.zip
 !/build/development.img
 !/build/board/

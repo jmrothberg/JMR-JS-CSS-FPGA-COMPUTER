@@ -71,7 +71,7 @@ def walk_from_title(card):
 
 def check(work):
     card=work/"card.img"
-    shutil.copy(root/"build/development.img",card)
+    shutil.copy(Path(os.environ.get("JMR_CARD_IMG") or root/"build/development.img"),card)
     os.environ["JMR_CARD_IMG"]=str(card)
     path=root/"storage/CBDNKF.HTML"
     source=path.read_text()
@@ -135,5 +135,5 @@ hammerStep(game.mario,10000);probeExpired=hammer.time==0?1:0;
     finally:sim.shutdown()
 
 if __name__=="__main__":
-    walk_from_title(root/"build/development.img")
+    walk_from_title(Path(os.environ.get("JMR_CARD_IMG") or root/"build/development.img"))
     with tempfile.TemporaryDirectory() as tmp:check(Path(tmp))

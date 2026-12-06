@@ -13,7 +13,7 @@ from runtime.sim_backend import SimBackend
 from runtime.backend import parse_status_kv
 
 
-def compare(source, expected_globals=None):
+def compare(source, expected_globals=None, *, stop_state="S_IDLE"):
     chunk = compile_source(source) if isinstance(source, str) else source
     image = ProgramImage.from_chunk(chunk, v2=True, value64=True)
     model = JsHwVm()
@@ -29,7 +29,7 @@ def compare(source, expected_globals=None):
             sim._rpc("TICKN 1000")
             state = parse_status_kv(sim._rpc("VMSTAT?"))
             assert not state.get("fault"), state
-            if state["sname"] == "S_IDLE":
+            if state["sname"] == stop_state:
                 break
         else:
             raise AssertionError(state)

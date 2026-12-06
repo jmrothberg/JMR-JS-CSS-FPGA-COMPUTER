@@ -79,9 +79,13 @@ _TK_TO_JS = {
     "F8": (119, "F8"),
     "F11": (122, "F11"),
     "Shift_L": (16, "Shift"),
-    "Shift_R": (16, "Shift"),
+    "Shift_R": (16, "ShiftRight"),
     "Control_L": (17, "Control"),
-    "Control_R": (17, "Control"),
+    "Control_R": (17, "ControlRight"),
+    "Alt_L": (18, "Alt"),
+    "Alt_R": (18, "AltRight"),
+    "Super_L": (91, "Meta"),
+    "Super_R": (91, "MetaRight"),
 }
 
 

@@ -55,10 +55,10 @@ wire bclk,lrclk,sdata;
 wire signed [10:0] pcm_mix;wire pcm_toggle;
 wire snd_tgl,snd_ack;wire [1:0] snd_ch;wire [15:0] snd_freq;
 wire [3:0] snd_vol;wire [7:0] snd_frames,snd_slide;
-wire kbd_push,kev_stb,kev_down,key_fault,mouse_sample_valid,mouse_core_ready;
+wire kbd_push,kev_stb,kev_down,kev_right,key_fault,mouse_sample_valid,mouse_core_ready;
 wire [7:0] kbd_ascii,kev_code;wire [9:0] mouse_x;wire [9:0] mouse_y;wire [2:0] mouse_buttons;
 jmr_c3_input #(.CLK_HZ(CORE_HZ)) input_devices(.clk(core_clk),.rst_n(rst_n),.rx(KB_HOST_RX),
- .kbd_push(kbd_push),.kbd_ascii(kbd_ascii),.kev_stb(kev_stb),.kev_down(kev_down),.kev_code(kev_code),
+ .kbd_push(kbd_push),.kbd_ascii(kbd_ascii),.kev_stb(kev_stb),.kev_down(kev_down),.kev_right(kev_right),.kev_code(kev_code),
  .mouse_valid(mouse_sample_valid),.mouse_ready(mouse_core_ready),
  .mouse_x(mouse_x),.mouse_y(mouse_y),.mouse_buttons(mouse_buttons),.fault(key_fault));
 assign CONSOLE_TX=1'b1;
@@ -114,7 +114,8 @@ wire system_game_viewport,system_viewport_pixels,system_ui_opaque;wire [23:0] sy
         .system_status_o(),.system_window_o(system_window),.system_viewport_o(system_game_viewport),.game_source_y_o(),
         .system_overlay_opaque_o(system_ui_opaque),.system_overlay_rgb_o(system_ui_rgb),.system_menu_o(system_menu),.system_keyboard_o(system_keyboard),.system_about_o(system_about),.system_shift_o(system_shift),.system_caps_o(system_caps),
         .system_ctrl_o(system_ctrl),.system_alt_o(system_alt),.system_pressed_o(system_pressed),.system_hold_o(system_hold),.system_held_o(system_held),
-        .key_evt_char(kbd_push && kbd_ascii>=32 && kbd_ascii<127?kbd_ascii:8'd0),
+        // Nonprinting right modifiers carry a location tag for the game listener.
+        .key_evt_char(kev_right && system_window[7:0]==8 ? 8'd1 : kbd_push && kbd_ascii>=32 && kbd_ascii<127?kbd_ascii:8'd0),
 
         .vdbg_o(vm_vdbg), .vdbg_fault_o(vm_vdbg_fault),
         .vm_hdbg(vm_hdbg), .vm_fdbg(vm_fdbg), .vm_fdbg_v(vm_fdbg_v),

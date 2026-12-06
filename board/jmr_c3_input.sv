@@ -4,7 +4,7 @@
 module jmr_c3_input #(parameter integer CLK_HZ=100000000)(
  input wire clk,rst_n,rx,
  output wire kbd_push, output wire [7:0] kbd_ascii,
- output wire kev_stb,kev_down,output wire [7:0] kev_code,
+ output wire kev_stb,kev_down,kev_right,output wire [7:0] kev_code,
  output wire mouse_valid,input wire mouse_ready,
  output wire [9:0] mouse_x,output wire [9:0] mouse_y,
  output wire [2:0] mouse_buttons,output wire fault);
@@ -18,6 +18,9 @@ module jmr_c3_input #(parameter integer CLK_HZ=100000000)(
  reg [7:0] sc;
  reg stb;
  assign ready=phase==0;
+ // held is stable through the decoder's make/break strobe.
+ assign kev_right=held[8:0]==9'h059 || held[8:0]==9'h114 ||
+                  held[8:0]==9'h111 || held[8:0]==9'h127;
  always @(posedge clk) begin
   if(!rst_n)begin phase<=0;held<=0;sc<=0;stb<=0;end
   else begin

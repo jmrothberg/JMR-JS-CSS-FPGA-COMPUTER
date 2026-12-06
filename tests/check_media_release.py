@@ -31,6 +31,12 @@ c.fillStyle="#0000ff";c.fillRect(1,1,1,1);c.restore();
 c.globalAlpha=0.5;c.fillStyle="#0000ff";c.fillRect(11,31,2,2);c.globalAlpha=1;
 c.beginPath();c.ellipse(40,55,4,2,Math.PI/2,0,2*Math.PI);c.fillStyle="#00ff00";c.fill();
 var g=c.createLinearGradient(50,0,54,0);g.addColorStop(0,"#ff0000");g.addColorStop(1,"#0000ff");c.fillStyle=g;c.fillRect(50,26,4,1);
+var glow=c.createRadialGradient(80.5,50.5,0,80.5,50.5,2);
+glow.addColorStop(0,"#ff0000");glow.addColorStop(1,"#0000ff");
+c.fillStyle=glow;c.fillRect(80,50,3,1);
+c.save();c.globalCompositeOperation="lighter";c.fillStyle=2;c.fillRect(80,50,1,1);
+c.globalCompositeOperation="destination-out";c.fillRect(82,50,1,1);c.restore();
+c.fillStyle=3;c.fillRect(83,50,1,1);
 var im=new Image();im.src="jmr:spr:0";c.setTransform(0,1,-1,0,70,60);c.drawImage(im,0,0);c.setTransform();c.drawImage(im,55,67);
 var a=new Audio("chime.wav"),b=new Audio();b.src="CHIME.WAV";
 var played=a.play() && b.play(),overlap=a.channel!==b.channel;
@@ -38,7 +44,7 @@ var first=a.channel;a.currentTime=0;var restarted=a.play() && first===a.channel;
 b.pause();var stopped=b.channel===-1;var stereo=stereoPlay();var end=42;
 </script>'''
 EXPECTED = {"played": True, "overlap": True, "restarted": True, "stopped": True, "stereo": True, "end": 42}
-PIXELS = {(8,20): 0, (8,22): 2, (10,30): 2, (11,31): 5, (24,43): 3,
+PIXELS = {(80,50):2,(81,50):5,(82,50):0,(83,50):3,(8,20): 0, (8,22): 2, (10,30): 2, (11,31): 5, (24,43): 3,
           (32,42): 4, (40,55): 3, (50,26): 2, (51,26): 6, (53,26): 4,
           (69,60): 2, (68,60): 4, (69,61): 3, (55,67): 2, (56,67): 3, (55,68): 4}
 
@@ -58,7 +64,7 @@ def check(directory):
     files = dict(prepare_host_files([source])[0])
     assert set(files) == {"MEDIA.HTM", "MEDIA.ART", "MEDIA.JSH", "CHIME.WAV", "STEREO.WAV"}, files.keys()
     disk = directory / "test.img"
-    shutil.copyfile(ROOT / "build/development.img", disk)
+    shutil.copyfile(Path(os.environ.get("JMR_CARD_IMG") or ROOT / "build/development.img"), disk)
     for name in ("CHIME.WAV", "STEREO.WAV"):
         patch_card_file(disk, name, files[name])
     os.environ["JMR_CARD_IMG"] = str(disk)
@@ -94,7 +100,7 @@ def check(directory):
         pixels = base64.b64decode(sim._rpc("FBBANK? 1").split(" ", 3)[3])
         for y in range(20,75):
             start = y*800+8
-            assert pixels[start:start+67] == model.canvas.back[start:start+67], y
+            assert pixels[start:start+76] == model.canvas.back[start:start+76], y
     finally:
         sim.shutdown()
     print("PASS F8 host import, SD WAV playback, overlap, restart and pause")
