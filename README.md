@@ -2,6 +2,8 @@
 
 The Rev C KU5P runs JavaScript games and the Finder desktop at 800 × 600. Double-click `~/Agent_learning/games/<title>.p800.html` to play in Chrome. The matching folder beside it contains the board files. Each game’s README lists exactly what to copy.
 
+**[Next KU5P bitstream checklist](NEXT_BITSTREAM.md)** for open features, /800png compatibility, and board acceptance.
+
 Run these commands from the project root.
 
 | Task | One line |
