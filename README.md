@@ -2,7 +2,7 @@
 
 The Rev C KU5P runs JavaScript games and the Finder desktop at 800 × 600. Double-click `~/Agent_learning/games/<title>.p800.html` to play in Chrome. The matching folder beside it contains the board files. Each game’s README lists exactly what to copy.
 
-[Game features](JAVASCRIPT_ADDITIONS.md) · [Next bitstream checklist](NEXT_BITSTREAM.md)
+[Game features](JAVASCRIPT_ADDITIONS.md) · [Build and board checks](NEXT_BITSTREAM.md)
 
 Use packed arrays directly in game scripts. The new build also adds pointer capture, keyboard metadata, radial gradients, blending, looping audio and score formatting.
 
@@ -25,6 +25,6 @@ The disk includes the six [Agent_learning exports](https://github.com/jmrothberg
 
 [Complete package](build/JS_KU5P.zip) · [Bitstream](build/board/js_ku5p.bit) · [microSD image](build/development.img) · [Checksums](build/SHA256SUMS) · [Capabilities](build/capabilities.json). The 83.33 MHz build passed routed timing and RTL checks. Physical board acceptance is pending.
 
-The next bitstream targets Agent_learning `/800png` build failures and prompt workarounds. Pull `main` on the FPGA build computer and follow the [next bitstream checklist](NEXT_BITSTREAM.md#next-bitstream-work). The first planned change expands the current 1,024-entry name table. Run `make verify-name-capacity` against the expanded compiler and RTL before publishing a new matched bitstream and disk.
+Install the bitstream and disk together before using new Agent_learning exports. The VM supports 2,048 names. The compiler reuses temporary score and timer text in direct `fillText` calls and handles larger lookup tables and work queues automatically when safe.
 
 [Game storage](storage/) · [P800 game-writing guide](P800.md) · [KU5P board and installation](board/) · [Processor RTL](rtl/) · [Disk and transfer tools](tools/) · [Archived machines](archive/)

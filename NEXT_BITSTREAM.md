@@ -1,8 +1,8 @@
-# Next KU5P bitstream for `/800png`
+# KU5P build and board checks for `/800png`
 
-An unchanged Agent_learning export should survive startup, sustained play and restart with ordinary JavaScript score and timer updates. Keep the current [release limits](build/capabilities.json) in effect until the candidate passes.
+The matched build is on [main](build/). Physical acceptance is pending. Cold-boot the new disk with its matching bitstream before signing off on gameplay, sound and return to Finder.
 
-## Next bitstream work
+## Build requirements
 
 1. **Fit-check 2,048 native names.** Widen property, string and color indexes throughout the compiler, image loader, model and RTL. An index needs 11 bits. A count must also represent 2,048. Track the separate 61,440-byte string budget. Keep existing programs and the resident Toolbox compatible.
 2. **Reuse temporary HUD text automatically.** A larger table alone delays exhaustion. Reclaim temporary strings or use managed text behind ordinary concatenation and number formatting. Preserve strings held in variables, arrays, objects and property keys. Require no special game code.
@@ -22,4 +22,4 @@ An unchanged Agent_learning export should survive startup, sustained play and re
 
 ## Release
 
-Route one candidate and check timing. Cold-boot the matched disk on the KU5P, transfer and launch the same export, repeat the controls, check HUD and sound, then return to Finder. Publish the matched RTL, bitstream, disk, checksums and capability manifest together after acceptance. Sync the corresponding Agent_learning release on main.
+Route one candidate and check timing. Publish the matched RTL, bitstream, disk, checksums and capability manifest together with the corresponding Agent_learning runtime. Keep physical acceptance pending until the KU5P cold-boots the matched disk, launches the same transferred export, responds to its controls, updates the HUD, plays sound and returns to Finder.

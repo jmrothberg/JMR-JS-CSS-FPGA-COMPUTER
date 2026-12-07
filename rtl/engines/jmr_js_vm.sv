@@ -827,14 +827,14 @@ module jmr_js_vm #(
     // Multi-port-by-replication: 4 read sites made BRAM
     // infeasible (Synth 8-6849) and the LUTRAM cost ~384 prims of SLICEM.
     // Four mirrored copies, one per read port, half a tile each.
-    (* ram_style = "block" *) logic [15:0] name_off [0:1023] /*verilator public_flat_rd*/;   // intern idx -> first byte in name_mem
-    (* ram_style = "block" *) logic [15:0] name_off_r1 [0:1023];
-    (* ram_style = "block" *) logic [15:0] name_off_r3 [0:1023];
+    (* ram_style = "block" *) logic [15:0] name_off [0:2047] /*verilator public_flat_rd*/;   // intern idx -> first byte in name_mem
+    (* ram_style = "block" *) logic [15:0] name_off_r1 [0:2047];
+    (* ram_style = "block" *) logic [15:0] name_off_r3 [0:2047];
     // NAMB u16 byte length. Hash-table name_len_tbl is u8 (concat fold).
     // str[i] / str.length must use this or a 624-char layout literal
     // reports length 112 (624&255) and never carves tunnels.
-    (* ram_style = "block" *) logic [15:0] name_blen [0:1023] /*verilator public_flat_rd*/;
-    (* ram_style = "block" *) logic [15:0] name_blen_r1 [0:1023];
+    (* ram_style = "block" *) logic [15:0] name_blen [0:2047] /*verilator public_flat_rd*/;
+    (* ram_style = "block" *) logic [15:0] name_blen_r1 [0:2047];
     logic [15:0] name_rdaddr;
     logic [15:0] name_mem_raddr;
     logic [7:0]  name_rdata;          // registered read (BRAM, not a mux)
@@ -849,7 +849,7 @@ module jmr_js_vm #(
     // no scan over the name table.
     logic [15:0] char_id [0:255] /*verilator public_flat_rd*/;
     logic        char_ok [0:255] /*verilator public_flat_rd*/;
-    (* ram_style = "distributed" *) logic name_has [0:1023];   // this intern id has bytes in name_mem
+    (* ram_style = "distributed" *) logic name_has [0:2047];   // this intern id has bytes in name_mem
     logic        names_ok;            // name bytes present AND byte-aligned
     logic [15:0] nb_i, nb_len;
     logic        nb_one;              // this name is exactly 1 byte (char lookup)
@@ -1011,7 +1011,7 @@ module jmr_js_vm #(
         if(!rst_n)fs_reply_sync<=0;else fs_reply_sync<={fs_reply_sync[0],fs_reply};
     end
     logic [2:0] ui_prop_phase;
-    logic [9:0] ui_prop_name;
+    logic [10:0] ui_prop_name;
     logic [15:0] ui_prop_ptr,ui_prop_len,ui_prop_i;
     logic ui_prop_menu,ui_prop_title;
     logic [1:0] e64_ctx_baseline_q;
@@ -1043,9 +1043,9 @@ module jmr_js_vm #(
     // u16 hash the encoder used, then maps back to an interned name so
     // string EQ (intern id compare) just works. No dynamic string heap.
     logic [15:0] id_join, id_indexof;
-    (* ram_style = "block" *) logic [15:0] name_hash_tbl [0:1023] /*verilator public_flat_rd*/; // intern idx -> encoder u16 hash
+    (* ram_style = "block" *) logic [15:0] name_hash_tbl [0:2047] /*verilator public_flat_rd*/; // intern idx -> encoder u16 hash
     logic        name_hash_we;
-    logic [9:0]  name_hash_waddr;
+    logic [10:0]  name_hash_waddr;
     logic [15:0] name_hash_wdata;
     // Exact immutable-span concatenation. No scratch byte RAM: source strings
     // remain interned until reload; only publish a new row after copying bytes.
@@ -1053,20 +1053,16 @@ module jmr_js_vm #(
     logic [4:0] cx_phase;
     logic [15:0] cx_aoff,cx_boff,cx_alen,cx_blen,cx_len,cx_pos,cx_hash,cx_scan,cx_off,cx_result;
     logic [7:0] cx_byte;
-    wire [9:0] cx_meta = cx_phase < 2 ? cc_av[9:0] : cx_phase < 4 ? cc_bv[9:0] : cx_scan[9:0];
+    wire [10:0] cx_meta = cx_phase < 2 ? cc_av[10:0] : cx_phase < 4 ? cc_bv[10:0] : cx_scan[10:0];
     wire [15:0] cx_source = cx_pos < cx_alen ? cx_aoff+cx_pos : cx_boff+(cx_pos-cx_alen);
-    logic [9:0]  name_hash_raddr;
-    (* ram_style = "block" *) logic [7:0]  name_len_tbl  [0:1023] /*verilator public_flat_rd*/; // intern idx -> byte length (concat fold)
+    logic [10:0]  name_hash_raddr;
+    (* ram_style = "block" *) logic [7:0]  name_len_tbl  [0:2047] /*verilator public_flat_rd*/; // intern idx -> byte length (concat fold)
     logic [15:0] names_n /*verilator public_flat_rd*/;
-    // End of the trailer-loaded (static) names, and the byte pointer at
-    // that moment. Strings built at run time (`"SCORE " + score`) intern
-    // above this and are never reclaimed, so the 1024-slot table filled
-    // after a few hundred frames and every later intern degraded. Recycle
-    // the dynamic region as a ring instead of exhausting it: per-frame HUD
-    // strings are rebuilt every frame, so an old one going stale is fine,
-    // while the static names the program compares against are untouched.
-    logic [15:0] names_static;
-    logic [15:0] nb_static;
+    // The compiler brackets non-escaping HUD expressions only. Rewind both
+    // cursors after the synchronous draw. Never rotate through live handles.
+    logic [15:0] text_names, text_bytes;
+    logic text_active;
+    logic [1:0] text_scope;
     logic [11:0]  jn_arr;
     logic [15:0] jn_i, jn_h;
     logic [7:0]  jn_len;
@@ -1197,7 +1193,7 @@ module jmr_js_vm #(
     end
     // FSTY fillStyle LUT — compiler-resolved name→palette index so RTL
     // paints the exact indices the FM does (0xFF = not a color, use fallback)
-    (* ram_style = "block" *) logic [7:0] fill_lut [0:1023];
+    (* ram_style = "block" *) logic [7:0] fill_lut [0:2047];
     logic [15:0] fsty_n, fsty_name;
     // Pass called swapBuffers explicitly (legacy .JS) — no auto-swap
     logic        did_swap;
@@ -1360,8 +1356,8 @@ module jmr_js_vm #(
     logic [63:0] vraf_rdata;
     logic [15:0] hdr_w;       // Header words (3, or 4 when ASET off present)
     logic [31:0] time_ms; // PACMAN Date.now / getTime — must advance or start() skips draw
-    logic [9:0]  intern_var [0:1023];
-    logic        intern_var_ok [0:1023];
+    logic [9:0]  intern_var [0:2047];
+    logic        intern_var_ok [0:2047];
     logic [2:0]  enter_n;
     logic [3:0]  enter_delay;
     // Raw key-event FIFO (host → keydown/keyup dispatch, one per frame)
@@ -1605,7 +1601,7 @@ module jmr_js_vm #(
     logic [10:0] vli_wa;
     logic [7:0]  vli_wd;
     logic        nof_we, nbl_we, nlt_we, flu_we;
-    logic [9:0]  nof_wa, nbl_wa, nlt_wa, flu_wa;
+    logic [10:0]  nof_wa, nbl_wa, nlt_wa, flu_wa;
     logic [15:0] nof_wd, nbl_wd;
     logic [7:0]  nlt_wd, flu_wd;
     logic        vlu_we;
@@ -1614,7 +1610,7 @@ module jmr_js_vm #(
     logic        vtd_we, nh_we, txw_we;
     logic [5:0]  vtd_wa, txw_wa;
     logic signed [31:0] vtd_wd;
-    logic [9:0]  nh_wa;
+    logic [10:0]  nh_wa;
     logic        nh_wd;
     logic [7:0]  txw_wd;
     always_ff @(posedge clk) begin
@@ -1789,7 +1785,7 @@ module jmr_js_vm #(
     // S_V64_STRIDX: name_rdata then char_id_rdata (two Port A lags).
     logic        stridx_rd_arm;
     logic        stridx_alloc_pending;
-    logic [9:0]  stridx_alloc_id;
+    logic [10:0]  stridx_alloc_id;
     // flatten: second beat after varr_rdata / vobj_rdata so name_hash raddr
     // can follow the intern id (stale 0 = wait, never peek).
     logic        jn_name_arm, vjs_name_arm, tfn_rd_arm;
@@ -2184,7 +2180,7 @@ module jmr_js_vm #(
             vst_win[wi] <= vst_win[wi - 1];
         vst_win[0] <= v;
     endtask
-    task automatic name_hash_wr(input logic [9:0] addr, input logic [15:0] data);
+    task automatic name_hash_wr(input logic [10:0] addr, input logic [15:0] data);
         name_hash_we <= 1'b1;
         name_hash_waddr <= addr;
         name_hash_wdata <= data;
@@ -3012,16 +3008,16 @@ module jmr_js_vm #(
     logic e64_json_mem_we;
     logic [12:0] e64_json_mem_waddr;
     logic [7:0] e64_json_mem_wdata;
-    logic [9:0] e64_name_blen_raddr;
+    logic [10:0] e64_name_blen_raddr;
     logic e64_name_blen_we;
-    logic [9:0] e64_name_blen_waddr;
+    logic [10:0] e64_name_blen_waddr;
     logic [15:0] e64_name_blen_wdata;
-    logic [9:0] e64_name_hash_raddr;
+    logic [10:0] e64_name_hash_raddr;
     logic e64_name_hash_we;
-    logic [9:0] e64_name_hash_waddr;
+    logic [10:0] e64_name_hash_waddr;
     logic [15:0] e64_name_hash_wdata;
     logic e64_name_has_we;
-    logic [9:0] e64_name_has_waddr;
+    logic [10:0] e64_name_has_waddr;
     logic e64_name_has_wdata;
     logic [15:0] name_blen_rdata;
     logic [15:0] name_hash_rdata;
@@ -3030,8 +3026,8 @@ module jmr_js_vm #(
     logic [11:0] e64_varr_raddr;
     logic [12:0] e64_vobj_raddr;
     logic [12:0] e64_vfn_raddr;
-    logic [9:0] e64_name_off_raddr;
-    logic [9:0] e64_fill_lut_raddr;
+    logic [10:0] e64_name_off_raddr;
+    logic [10:0] e64_fill_lut_raddr;
     logic [6:0] e64_vframe_raddr;
     logic [5:0] e64_vtimer_raddr;
     logic [9:0] e64_vconsts_raddr;
@@ -3252,6 +3248,7 @@ module jmr_js_vm #(
         .p_code_raddr(code_raddr_ff),
         .code_rdata(code_rdata),
         .opw_out(e64_opw),
+        .text_scope(text_scope),
         .p_hp_aid(hp_aid_ff),
         .p_hp_alen(hp_alen_ff),
         .p_hp_aslot(hp_aslot_ff),
@@ -4205,8 +4202,8 @@ module jmr_js_vm #(
     // Scalar write mux (exec we same cycle; parent *_we is the json_putc NBA).
     wire name_hash_ram_we = name_hash_we ||
         (e64_p_we && e64_p_sel == 6'd40) || e64_name_hash_we;
-    wire [9:0] name_hash_ram_waddr = name_hash_we ? name_hash_waddr :
-        (e64_p_we && e64_p_sel == 6'd40) ? e64_p_addr[9:0] : e64_name_hash_waddr;
+    wire [10:0] name_hash_ram_waddr = name_hash_we ? name_hash_waddr :
+        (e64_p_we && e64_p_sel == 6'd40) ? e64_p_addr[10:0] : e64_name_hash_waddr;
     wire [15:0] name_hash_ram_wdata = name_hash_we ? name_hash_wdata :
         (e64_p_we && e64_p_sel == 6'd40) ? e64_p_data[15:0] : e64_name_hash_wdata;
     wire varr_len_ram_we = varr_len_we ||
@@ -4223,14 +4220,14 @@ module jmr_js_vm #(
     // Address mux only — not forty rdata <= mem[f()] in one process (UG901).
     assign name_hash_raddr =
         (state == S_CONCAT && cx_active) ? cx_meta :
-        (state == S_V64_BYTESTRING) ? bs_scan[9:0] :
+        (state == S_V64_BYTESTRING) ? bs_scan[10:0] :
         // FIND stream: while armed (comparing jn_i's row), present
         // jn_i+1 so a mismatch advances 1 beat/candidate (was 2: the old
         // walk disarmed and re-paid the read every miss).
         ((casestate_q == S_JOIN_FIND) || (state == S_JOIN_FIND)) ?
-            (jn_rd_arm ? 10'(jn_i[9:0] + 10'd1) : jn_i[9:0]) :
+            (jn_rd_arm ? 11'(jn_i[10:0] + 11'd1) : jn_i[10:0]) :
         ((casestate_q == S_CONCAT) || (state == S_CONCAT)) ?
-            (cc_second ? cc_bv[9:0] : cc_av[9:0]) :
+            (cc_second ? cc_bv[10:0] : cc_av[10:0]) :
         // jn_slot_arm, not jn_name_arm: the walk consumes hash/len one
         // beat after jn_name_arm is SET, but the nonblocking flag reads 0
         // during its own set beat — the raddr fell through to the exec
@@ -4239,8 +4236,8 @@ module jmr_js_vm #(
         // coerced to 0 ("1100".join gave "0000"). jn_slot_arm is already
         // high on the name-arm beat and varr_rdata holds this element.
         (((casestate_q == S_JOIN) || (state == S_JOIN)) && jn_slot_arm) ?
-            varr_rdata[9:0] :
-        hs64 ? e64_name_hash_raddr : 10'd0;
+            varr_rdata[10:0] :
+        hs64 ? e64_name_hash_raddr : 11'd0;
     assign varr_len_raddr =
         (state == S_V64_BYTESTRING) ? hp_aid :
         (casestate_q == S_JOIN || state == S_JOIN) ? jn_arr :
@@ -4316,9 +4313,9 @@ module jmr_js_vm #(
             sin_q_rdata <= sin_q[sin_raddr];
             txt_buf_rdata <= txt_buf[txt_i[5:0]];
             pow31_rdata <= pow31_tbl[e32_name_len_tos[7:0]];
-            name_blen_rdata <= name_blen[(state==S_CONCAT && cx_active)?cx_meta:(state==S_V64_BYTESTRING)?bs_scan[9:0]:(state==S_UI_PROP)?ui_prop_name:e64_name_blen_raddr];
+            name_blen_rdata <= name_blen[(state==S_CONCAT && cx_active)?cx_meta:(state==S_V64_BYTESTRING)?bs_scan[10:0]:(state==S_UI_PROP)?ui_prop_name:e64_name_blen_raddr];
             // name_hash_tbl: own Port A/B processes (not this mux).
-            name_off_rdata <= name_off[(state==S_CONCAT && cx_active)?cx_meta:(state==S_V64_BYTESTRING)?bs_scan[9:0]:(state==S_UI_PROP)?ui_prop_name:hs64 ? e64_name_off_raddr : 10'd0];
+            name_off_rdata <= name_off[(state==S_CONCAT && cx_active)?cx_meta:(state==S_V64_BYTESTRING)?bs_scan[10:0]:(state==S_UI_PROP)?ui_prop_name:hs64 ? e64_name_off_raddr : 11'd0];
             if (vconsts_pa_we) vconsts[vconsts_pa_waddr] <= vconsts_pa_wdata;
         vconsts_rdata <= vconsts[e64_fw_beat ? code_rdata[17:8] : e64_vconsts_raddr];
             // vvars: own Port A process (not this mux).
@@ -4656,7 +4653,7 @@ module jmr_js_vm #(
             vframe_ctor_rdata <= vframe_ctor[
                 (casestate_q == S_V64_GC_ROOT || state == S_V64_GC_ROOT) ?
                     vgc_root_i[8:2] : e64_vframe_raddr];
-            fill_lut_rdata <= fill_lut[hs64 ? e64_fill_lut_raddr : 10'd0];
+            fill_lut_rdata <= fill_lut[hs64 ? e64_fill_lut_raddr : 11'd0];
             vtimer_valid_rdata <= vtimer_valid[
                 (casestate_q == S_V64_FRAME_TIMER || state == S_V64_FRAME_TIMER) ?
                     ((bind_k < 8'd64) ? bind_k[5:0] : vt_pick[5:0]) :
@@ -4703,9 +4700,9 @@ module jmr_js_vm #(
             // name_hash_tbl: own Port A/B processes (not this mux).
             e32_name_has_tos <= names_ok && name_has[
                 ((casestate_q == S_CONCAT) || (state == S_CONCAT)) ?
-                    (cc_second ? cc_bv[9:0] : cc_av[9:0]) :
+                    (cc_second ? cc_bv[10:0] : cc_av[10:0]) :
                 ((casestate_q == S_TXT_LD) || (state == S_TXT_LD)) ?
-                    txt_val[9:0] : 10'd0];
+                    txt_val[10:0] : 11'd0];
             if (jnb_we) jn_bucket[jnb_wa] <= jnb_wd; // the ONLY write statement
         jn_bucket_rdata <= jn_bucket[
                 // pre-warm during CONCAT: jn_h updates at the handoff beat,
@@ -4715,40 +4712,40 @@ module jmr_js_vm #(
                     ? cc_h[9:0] : jn_h[9:0]];
             e32_name_len_tos <= name_len_tbl[
                 ((casestate_q == S_JOIN_FIND) || (state == S_JOIN_FIND)) ?
-                    (jn_rd_arm ? 10'(jn_i[9:0] + 10'd1) : jn_i[9:0]) : // FIND stream (see name_hash_raddr)
+                    (jn_rd_arm ? 11'(jn_i[10:0] + 11'd1) : jn_i[10:0]) : // FIND stream (see name_hash_raddr)
                 ((casestate_q == S_CONCAT) || (state == S_CONCAT)) ?
-                    (cc_second ? cc_bv[9:0] : cc_av[9:0]) :
+                    (cc_second ? cc_bv[10:0] : cc_av[10:0]) :
                 ((casestate_q == S_TXT_LD) || (state == S_TXT_LD)) ?
-                    txt_val[9:0] :
+                    txt_val[10:0] :
                 // same jn_slot_arm timing as name_hash_raddr above
                 (((casestate_q == S_JOIN) || (state == S_JOIN)) && jn_slot_arm) ?
-                    varr_rdata[9:0] :
-                10'd0];
+                    varr_rdata[10:0] :
+                11'd0];
             e32_name_off_tos <= name_off_r1[
                 ((casestate_q == S_CONCAT) || (state == S_CONCAT)) ?
-                    (cc_second ? cc_bv[9:0] : cc_av[9:0]) :
+                    (cc_second ? cc_bv[10:0] : cc_av[10:0]) :
                 ((casestate_q == S_TXT_LD) || (state == S_TXT_LD)) ?
-                    txt_val[9:0] :
-                hs64 ? e64_name_off_raddr : 10'd0];
+                    txt_val[10:0] :
+                hs64 ? e64_name_off_raddr : 11'd0];
             // During EXEC the code port already streams op N+1
             // (prefetch handover) — these reads must use the CAPTURED op
             // word, or MAKE_FN's identity interning reads a garbage row
             // (DONKEY: rAF callback identity corrupted, rafcall stuck 1).
             e32_intern_var_rdata <= intern_var[
                 ((casestate_q == S_V64_ALLOC || state == S_V64_ALLOC) &&
-                 valloc_kind == 2'd0) ? vcall_entry[9:0] :
+                 valloc_kind == 2'd0) ? vcall_entry[10:0] :
 `ifdef JMR_PF_SKIP
-                hs64 ? e64_opw[17:8] : 10'd0];
+                hs64 ? e64_opw[18:8] : 11'd0];
 `else
-                hs64 ? code_rdata[17:8] : 10'd0];
+                hs64 ? code_rdata[18:8] : 11'd0];
 `endif
             e32_intern_var_ok_rdata <= intern_var_ok[
                 ((casestate_q == S_V64_ALLOC || state == S_V64_ALLOC) &&
-                 valloc_kind == 2'd0) ? vcall_entry[9:0] :
+                 valloc_kind == 2'd0) ? vcall_entry[10:0] :
 `ifdef JMR_PF_SKIP
-                hs64 ? e64_opw[17:8] : 10'd0];
+                hs64 ? e64_opw[18:8] : 11'd0];
 `else
-                hs64 ? code_rdata[17:8] : 10'd0];
+                hs64 ? code_rdata[18:8] : 11'd0];
 `endif
             // STRIDX_WR samples char_id_rdata. casestate_q is STRIDX_WR
             // that beat — without it the mux dropped name_rdata and WR
@@ -4935,7 +4932,7 @@ module jmr_js_vm #(
             jn_slot_arm <= 1'b0; hp_slot_arm <= 1'b0; hp_slot_pend <= 1'b0;
             vfe_rd_arm <= 1'b0; vjs_rd_arm <= 1'b0; valloc_rd_arm <= 1'b0;
             stridx_rd_arm <= 1'b0;
-            stridx_alloc_pending <= 1'b0; stridx_alloc_id <= 10'd0;
+            stridx_alloc_pending <= 1'b0; stridx_alloc_id <= 11'd0;
             hp_proto_arm <= 1'b0;
             json_ch0 <= 8'd0;
             vt_found <= 1'b0; vk_found <= 1'b0;
@@ -5155,11 +5152,11 @@ module jmr_js_vm #(
             // from poke is a cycle late and missed the pulse — intern
             // lengths stayed post-p_clr zero.
             if (e64_p_we && e64_p_sel == 6'd17) begin
-                begin nbl_we <= 1'b1; nbl_wa <= e64_p_addr[9:0]; nbl_wd <= e64_p_data[15:0]; end
+                begin nbl_we <= 1'b1; nbl_wa <= e64_p_addr[10:0]; nbl_wd <= e64_p_data[15:0]; end
             end else if (e64_p_we && e64_p_sel == 6'd41) begin
                 // Trail phase 4 pokes 41 (u8 intern len). Same Port A as
                 // poke 17 so GET_PROP .length is not a second FSM driver.
-                begin nbl_we <= 1'b1; nbl_wa <= e64_p_addr[9:0]; nbl_wd <= {8'd0, e64_p_data[7:0]}; end
+                begin nbl_we <= 1'b1; nbl_wa <= e64_p_addr[10:0]; nbl_wd <= {8'd0, e64_p_data[7:0]}; end
             end else if (e64_name_blen_we)
                 begin nbl_we <= 1'b1; nbl_wa <= e64_name_blen_waddr; nbl_wd <= e64_name_blen_wdata; end
             // name_hash_tbl writes: Port A process (name_hash_we / poke 40 / exec we).
@@ -5169,13 +5166,13 @@ module jmr_js_vm #(
             // to exclude name_has_we; nh (heap-clr/load) never collides.
             begin
                 logic nh_do;
-                logic [9:0] nh_a;
+                logic [10:0] nh_a;
                 logic nh_d;
                 nh_do = 1'b0; nh_a = '0; nh_d = 1'b0;
                 if (nh_we) begin
                     nh_do = 1'b1; nh_a = nh_wa; nh_d = nh_wd;
                 end else if (e64_p_we && e64_p_sel == 6'd17) begin
-                    nh_do = 1'b1; nh_a = e64_p_addr[9:0]; nh_d = 1'b1;
+                    nh_do = 1'b1; nh_a = e64_p_addr[10:0]; nh_d = 1'b1;
                 end else if (e64_name_has_we) begin
                     nh_do = 1'b1; nh_a = e64_name_has_waddr; nh_d = e64_name_has_wdata;
                 end
@@ -5521,6 +5518,17 @@ module jmr_js_vm #(
                     end
                 end
             end
+            if (text_scope == 1 && !text_active) begin
+                text_names <= names_n;
+                text_bytes <= nb_wp;
+                text_active <= 1;
+            end else if (text_scope == 2 && text_active) begin
+                names_n <= text_names;
+                nb_wp <= text_bytes;
+                text_active <= 0;
+                jn_hit_v <= 0;
+                jn_bucket_gen <= jn_bucket_gen + 1'b1;
+            end
             if (stop_q) begin
                 fs_request<=0;
                 running <= 1'b0;
@@ -5833,7 +5841,7 @@ module jmr_js_vm #(
                     time_ms <= 32'd0;
                     enter_n <= 3'd0; enter_delay <= 4'd0; // hack retired (KEYEVT)
                     kev_wp <= 3'd0; kev_rp <= 3'd0;
-                    names_static <= 16'd0; nb_static <= 16'd0;
+                    text_active <= 0; text_names <= 0; text_bytes <= 0;
                     names_ok <= 1'b0; nb_i <= 16'd0; nb_len <= 16'd0; nb_wp <= 16'd0;
                     dbg_str_ovf <= 16'd0; name_rdaddr <= 16'd0;
                     str_pf_ok <= 1'b0; str_pf_id <= 16'd0;
@@ -5911,14 +5919,14 @@ module jmr_js_vm #(
                             begin vel_we <= 1'b1; vel_wa <= heap_clr_i[8:0]; vel_wd <= 5'd0; end
                             begin vmke_we <= 1'b1; vmke_wa <= heap_clr_i[8:0]; vmke_wd <= 1'b0; end
                         end
-                        if (heap_clr_i < 12'd1024) begin
-                            begin flu_we <= 1'b1; flu_wa <= heap_clr_i[9:0]; flu_wd <= 8'hFF; end
-                            begin nh_we <= 1'b1; nh_wa <= heap_clr_i[9:0]; nh_wd <= 1'b0; end
+                        if (heap_clr_i < 12'd2048) begin
+                            begin flu_we <= 1'b1; flu_wa <= heap_clr_i[10:0]; flu_wd <= 8'hFF; end
+                            begin nh_we <= 1'b1; nh_wa <= heap_clr_i[10:0]; nh_wd <= 1'b0; end
                             // No byte payload exists until this load publishes NAMB.
-                            begin nof_we <= 1'b1; nof_wa <= heap_clr_i[9:0]; nof_wd <= 16'hffff; end
-                            intern_var_ok[heap_clr_i[9:0]] <= 1'b0;
+                            begin nof_we <= 1'b1; nof_wa <= heap_clr_i[10:0]; nof_wd <= 16'hffff; end
+                            intern_var_ok[heap_clr_i[10:0]] <= 1'b0;
                         end
-                        if (heap_clr_i + 12'd1 >= 12'(MAX_ARR))
+                        if (heap_clr_i + 12'd1 >= 12'd2048)
                             heap_clr_busy <= 1'b0;
                         else
                             heap_clr_i <= heap_clr_i + 12'd1;
@@ -6012,7 +6020,7 @@ module jmr_js_vm #(
                         nb_i<=0;nb_wp<=0;trail_ph<=6'd32;trail_off<=trail_off-19'(spr_hdr);spr_hdr<=0;
                         hs_code(16'((trail_off-19'(spr_hdr))>>2));hs_st(S_RD);ret_state<=S_TRAIL;
                     end else if (trail_guard >= 20'd200000 || trail_off >= image_code_limit ||
-                        (trail_ph == 6'd1 && ({trail_tb,trail_acc[7:0]} > 16'd1024 ||
+                        (trail_ph == 6'd1 && ({trail_tb,trail_acc[7:0]} > 16'd2048 ||
                           32'({trail_tb,trail_acc[7:0]})*3+4 > image_code_limit-trail_off-1)) ||
                         (trail_ph == 6'd7 && ({trail_tb,trail_acc[7:0]} != {5'd0,image_var_count} ||
                           32'({trail_tb,trail_acc[7:0]})*2+2 > image_code_limit-trail_off-1)) ||
@@ -6032,7 +6040,7 @@ module jmr_js_vm #(
                         (trail_ph == 6'd28 && (spr_hdr==1 || spr_hdr==3) && {trail_tb,trail_acc[7:0]}==0) ||
                         (trail_ph == 6'd29 && spr_hdr == 5 &&
                           32'({trail_tb,fsty_n[7:0]})*4 > image_code_limit-trail_off-1) ||
-                        (trail_ph == 6'd29 && spr_hdr == 5 && {trail_tb,fsty_n[7:0]}>16'd1024) ||
+                        (trail_ph == 6'd29 && spr_hdr == 5 && {trail_tb,fsty_n[7:0]}>16'd2048) ||
                         (trail_ph == 6'd30 && spr_hdr == 1 && {trail_tb,fsty_name[7:0]}>=names_n) || // low byte latched at spr_hdr 0
                         (trail_ph == 6'd30 && spr_hdr == 3 && trail_tb!=0) ||
                         (trail_ph == 6'd32 && image_code_limit-trail_off < 2) ||
@@ -6052,10 +6060,10 @@ module jmr_js_vm #(
                         unique case (trail_ph)
                             5'd0: begin trail_acc[7:0] <= tb; trail_ph <= 5'd1; end
                             5'd1: begin
-                                trail_n <= ({tb, trail_acc[7:0]} > 16'd1024) ? 16'd1024
+                                trail_n <= ({tb, trail_acc[7:0]} > 16'd2048) ? 16'd2048
                                          : {tb, trail_acc[7:0]};
                                 // Keep name count for join hash->intern reverse scan
-                                names_n <= ({tb, trail_acc[7:0]} > 16'd1024) ? 16'd1024
+                                names_n <= ({tb, trail_acc[7:0]} > 16'd2048) ? 16'd2048
                                          : {tb, trail_acc[7:0]};
                                 name_idx <= 0;
                                 trail_ph <= ({tb, trail_acc[7:0]} == 16'd0) ? 5'd6 : 5'd2;
@@ -6212,18 +6220,18 @@ module jmr_js_vm #(
                                 if ({tb, trail_acc[7:0]} == 16'd29656) id_str_function <= name_idx;
                                 if ({tb, trail_acc[7:0]} == 16'd27688) id_str_boolean <= name_idx;
                                 // Full hash table — join result maps back to intern id
-                                name_hash_wr(name_idx[9:0], {tb, trail_acc[7:0]});
+                                name_hash_wr(name_idx[10:0], {tb, trail_acc[7:0]});
                                 nhash <= {tb, trail_acc[7:0]};
                                 // Poke 40 → exec name_hash_we. Indexed write
                                 // above is not the SRAM we port (LOAD fill).
-                                e64_poke(6'd40, {6'd0, name_idx[9:0]},
+                                e64_poke(6'd40, {5'd0, name_idx[10:0]},
                                          {48'd0, tb, trail_acc[7:0]});
                                 // u8 length byte follows each hash (concat fold)
                                 trail_ph <= 5'd4;
                             end
                             5'd4: begin
-                                begin nlt_we <= 1'b1; nlt_wa <= name_idx[9:0]; nlt_wd <= tb; end
-                                e64_poke(6'd41, {6'd0, name_idx[9:0]}, {56'd0, tb});
+                                begin nlt_we <= 1'b1; nlt_wa <= name_idx[10:0]; nlt_wd <= tb; end
+                                e64_poke(6'd41, {5'd0, name_idx[10:0]}, {56'd0, tb});
                                 // Space intern: hash 32 + len 1 (U+0020). Confirm
                                 // here so e.key === " " matches KEYEVT payload.
                                 if (nhash == 16'd32 && tb == 8'd1)
@@ -6255,8 +6263,8 @@ module jmr_js_vm #(
                                     var_keys <= trail_var_slot;
                                     keys_ok <= 1'b1;
                                 end
-                                intern_var[{tb, trail_acc[7:0]}[9:0]] <= trail_var_slot;
-                                intern_var_ok[{tb, trail_acc[7:0]}[9:0]] <= 1'b1;
+                                intern_var[{tb, trail_acc[7:0]}[10:0]] <= trail_var_slot;
+                                intern_var_ok[{tb, trail_acc[7:0]}[10:0]] <= 1'b1;
                                 if (trail_i <= 16'd1) trail_ph <= 5'd10;
                                 else begin
                                     trail_i <= trail_i - 16'd1;
@@ -6448,8 +6456,8 @@ module jmr_js_vm #(
                                     end
                                     default: begin
                                         // The complete row has passed the parallel bounds guard.
-                                        flu_we<=1;flu_wa<=fsty_name[9:0];flu_wd<=trail_acc[7:0];
-                                        e64_poke(6'd15,{6'd0,fsty_name[9:0]},{56'd0,trail_acc[7:0]});
+                                        flu_we<=1;flu_wa<=fsty_name[10:0];flu_wd<=trail_acc[7:0];
+                                        e64_poke(6'd15,{5'd0,fsty_name[10:0]},{56'd0,trail_acc[7:0]});
                                         spr_hdr <= 3'd0;
                                         if (fsty_n <= 16'd1) begin
                                             // Names follow FSTY — peek "NAMB"
@@ -6504,20 +6512,18 @@ module jmr_js_vm #(
                                 nb_len <= {tb, trail_acc[7:0]};
                                 // NAMB length is the real interned byte count
                                 // (hash u8 is only for concat fold).
-                                e64_poke(6'd17, {6'd0, nb_i[9:0]},
+                                e64_poke(6'd17, {5'd0, nb_i[10:0]},
                                          {32'd0, nb_wp, tb, trail_acc[7:0]});
                                 // nb_len counts DOWN per byte, so it cannot tell a
                                 // 1-char name from the last byte of a long one —
                                 // that mixed whole-name ids into the char table.
                                 nb_one <= ({tb, trail_acc[7:0]} == 16'd1);
-                                begin nof_we <= 1'b1; nof_wa <= nb_i[9:0]; nof_wd <= nb_wp; end
+                                begin nof_we <= 1'b1; nof_wa <= nb_i[10:0]; nof_wd <= nb_wp; end
                                 // Bytes for this id are real (fillText and
                                 // str[i] both refuse hash-only ids)
                                 if ({1'b0,nb_wp} + {tb, trail_acc[7:0]} <= 17'(NAME_CAP))
-                                    begin nh_we <= 1'b1; nh_wa <= nb_i[9:0]; nh_wd <= 1'b1; end
+                                    begin nh_we <= 1'b1; nh_wa <= nb_i[10:0]; nh_wd <= 1'b1; end
                                 // Name bytes remain provisional until the entire table is valid.
-                                names_static <= nb_i + 16'd1;
-                                nb_static <= nb_wp;
                                 if ({tb, trail_acc[7:0]} == 16'd0) begin
                                     // empty name — nothing to copy
                                     if (nb_i + 16'd1 >= names_n) begin
@@ -6541,7 +6547,7 @@ module jmr_js_vm #(
                                 else dbg_str_ovf <= dbg_str_ovf + 16'd1;
                                 nb_wp <= nb_wp + 16'd1;
                                 // 1-char name → the byte→intern lookup str[i] uses
-                                if (nb_one && nb_i < 16'd1024) begin
+                                if (nb_one && nb_i < 16'd2048) begin
                                     char_id[tb] <= nb_i;
                                     char_ok[tb] <= 1'b1;
                                 end
@@ -7491,13 +7497,13 @@ module jmr_js_vm #(
                         jn_rd_arm <= 1'b0;
                         jn_cache_try <= 1'b0;
                         jn_cache_i <= 3'd0;
-                        if (names_n < 16'd1024 &&
+                        if (names_n < 16'd2048 &&
                             ({1'b0,nb_wp}+{9'd0,jn_len}) <= 17'(NAME_CAP)) begin
-                            name_hash_wr(names_n[9:0], jn_h);
-                            begin nlt_we <= 1'b1; nlt_wa <= names_n[9:0]; nlt_wd <= jn_len; end
+                            name_hash_wr(names_n[10:0], jn_h);
+                            begin nlt_we <= 1'b1; nlt_wa <= names_n[10:0]; nlt_wd <= jn_len; end
                             // Same we port as trail (poke 40 then 17 next
                             // byte-copy). Indexed writes are not the SRAM we.
-                            e64_poke(6'd40, {6'd0, names_n[9:0]},
+                            e64_poke(6'd40, {5'd0, names_n[10:0]},
                                      {48'd0, jn_h});
                             jn_cache_remember(names_n);
                             if (v64_concat || v64_join) begin
@@ -7515,8 +7521,8 @@ module jmr_js_vm #(
                             // and str[i] on a built string work at all
                             if (cc_bok && jn_len <= 8'(TXT_MAX) &&
                                 ({1'b0, nb_wp} + {9'd0, jn_len}) <= 17'(NAME_CAP)) begin
-                                begin nof_we <= 1'b1; nof_wa <= names_n[9:0]; nof_wd <= nb_wp; end
-                                name_has[names_n[9:0]] <= 1'b1;
+                                begin nof_we <= 1'b1; nof_wa <= names_n[10:0]; nof_wd <= nb_wp; end
+                                name_has[names_n[10:0]] <= 1'b1;
                                 txt_i <= 7'd0;
                                 hs_st(S_STR_WR);
                             end else begin
@@ -7605,7 +7611,7 @@ module jmr_js_vm #(
                         7: cx_phase<=8;
                         8: begin
                             if(cx_scan>=names_n)begin
-                                if(names_n>=1024 || {1'b0,nb_wp}+{1'b0,cx_len}>17'(NAME_CAP))begin
+                                if(names_n>=2048 || {1'b0,nb_wp}+{1'b0,cx_len}>17'(NAME_CAP))begin
                                     machine_fault<=1;fault_code<=3;fault_site<=15163;running<=0;hs_st(S_DONE);
                                 end else begin cx_pos<=0;cx_phase<=15;end
                             end else if(name_hash_rdata==cx_hash && name_blen_rdata==cx_len) begin
@@ -7630,11 +7636,11 @@ module jmr_js_vm #(
                         16: cx_phase<=17;
                         17: begin name_we<=1;name_waddr<=16'(nb_wp+cx_pos);name_wdata<=name_rdata;cx_pos<=cx_pos+1;cx_phase<=15;end
                         18: begin
-                            name_hash_wr(names_n[9:0],cx_hash);
-                            nlt_we<=1;nlt_wa<=names_n[9:0];nlt_wd<=cx_len[7:0];
-                            nbl_we<=1;nbl_wa<=names_n[9:0];nbl_wd<=cx_len;
-                            nof_we<=1;nof_wa<=names_n[9:0];nof_wd<=nb_wp;
-                            e64_poke(6'd17,{6'd0,names_n[9:0]},{32'd0,nb_wp,cx_len});
+                            name_hash_wr(names_n[10:0],cx_hash);
+                            nlt_we<=1;nlt_wa<=names_n[10:0];nlt_wd<=cx_len[7:0];
+                            nbl_we<=1;nbl_wa<=names_n[10:0];nbl_wd<=cx_len;
+                            nof_we<=1;nof_wa<=names_n[10:0];nof_wd<=nb_wp;
+                            e64_poke(6'd17,{5'd0,names_n[10:0]},{32'd0,nb_wp,cx_len});
                             cx_result<=names_n;names_n<=names_n+1;nb_wp<=nb_wp+cx_len;cx_phase<=20;
                         end
                         20: begin
@@ -8359,8 +8365,8 @@ module jmr_js_vm #(
                     // NOT hs64-muxed here).
                     if (state != S_FONTPX && e64_leave_hold) begin
                         hs_st(S_FONTPX);
-                        name_rdaddr <= name_off_r3[e64_hp_key_q[9:0]];
-                        fp_left <= name_blen_r1[e64_hp_key_q[9:0]][7:0];
+                        name_rdaddr <= name_off_r3[e64_hp_key_q[10:0]];
+                        fp_left <= name_blen_r1[e64_hp_key_q[10:0]][7:0];
                         txt_ph <= 4'd0;
                         fpx_acc <= 8'd0;
                         hs_ip(e64_ip_q);
@@ -10611,7 +10617,7 @@ module jmr_js_vm #(
                     // not undefined; allocate through the existing name ports.
                     if (stridx_alloc_pending) begin
                         logic [63:0] ch;
-                        ch = v64_handle(4'd4,12'd0,{22'd0,stridx_alloc_id});
+                        ch = v64_handle(4'd4,12'd0,{21'd0,stridx_alloc_id});
                         vst_wr(vsp-12'd1,ch); vst_win[0] <= ch;
                         stridx_alloc_pending <= 1'b0;
                         hs_code(16'(ops_base+ip)); hs_st(S_FETCH_WAIT);
@@ -10621,18 +10627,18 @@ module jmr_js_vm #(
                             v64_handle(4'd4,12'd0,{16'd0,e32_char_id_rdata});
                         vst_wr(vsp-12'd1,ch); vst_win[0] <= ch;
                         hs_code(16'(ops_base+ip)); hs_st(S_FETCH_WAIT);
-                    end else if (names_n < 16'd1024 && nb_wp < 16'(NAME_CAP)) begin
+                    end else if (names_n < 16'd2048 && nb_wp < 16'(NAME_CAP)) begin
                         // Preflight both capacities before publishing any data.
-                        name_hash_wr(names_n[9:0],{8'd0,str_byte_q});
-                        nlt_we <= 1'b1; nlt_wa <= names_n[9:0]; nlt_wd <= 8'd1;
-                        nof_we <= 1'b1; nof_wa <= names_n[9:0]; nof_wd <= nb_wp;
-                        e64_poke(6'd17,{6'd0,names_n[9:0]},
+                        name_hash_wr(names_n[10:0],{8'd0,str_byte_q});
+                        nlt_we <= 1'b1; nlt_wa <= names_n[10:0]; nlt_wd <= 8'd1;
+                        nof_we <= 1'b1; nof_wa <= names_n[10:0]; nof_wd <= nb_wp;
+                        e64_poke(6'd17,{5'd0,names_n[10:0]},
                                  {32'd0,nb_wp,16'd1});
                         name_we <= 1'b1; name_waddr <= nb_wp[15:0];
                         name_wdata <= str_byte_q;
                         char_id[str_byte_q] <= names_n;
                         char_ok[str_byte_q] <= 1'b1;
-                        stridx_alloc_id <= names_n[9:0];
+                        stridx_alloc_id <= names_n[10:0];
                         stridx_alloc_pending <= 1'b1;
                         names_n <= names_n+16'd1; nb_wp <= nb_wp+16'd1;
                         hs_st(S_V64_STRIDX_WR);
@@ -10718,18 +10724,18 @@ module jmr_js_vm #(
                         end
                         21,29: begin
                             if(bs_arena_mode && bs_phase==21)begin
-                                if(names_n>=1024 || {1'b0,nb_wp}+{1'b0,bs_len}>17'(NAME_CAP))begin
+                                if(names_n>=2048 || {1'b0,nb_wp}+{1'b0,bs_len}>17'(NAME_CAP))begin
                                     if(bs_checked)bs_phase<=30;
                                     else begin machine_fault<=1;fault_code<=3;fault_site<=15106;running<=0;hs_st(S_DONE);end
                                 end else begin bs_byte<=0;bs_phase<=28;end
-                            end else if(names_n>=1024)begin machine_fault<=1;fault_code<=3;fault_site<=15106;running<=0;hs_st(S_DONE);end
+                            end else if(names_n>=2048)begin machine_fault<=1;fault_code<=3;fault_site<=15106;running<=0;hs_st(S_DONE);end
                             else begin
                                 bs_scan<=names_n;
-                                name_hash_wr(names_n[9:0],bs_hash);
-                                nlt_we<=1;nlt_wa<=names_n[9:0];nlt_wd<=bs_len[7:0];
-                                nbl_we<=1;nbl_wa<=names_n[9:0];nbl_wd<=bs_len;
-                                nof_we<=1;nof_wa<=names_n[9:0];nof_wd<=nb_wp;
-                                e64_poke(6'd17,{6'd0,names_n[9:0]},{32'd0,nb_wp,bs_len});
+                                name_hash_wr(names_n[10:0],bs_hash);
+                                nlt_we<=1;nlt_wa<=names_n[10:0];nlt_wd<=bs_len[7:0];
+                                nbl_we<=1;nbl_wa<=names_n[10:0];nbl_wd<=bs_len;
+                                nof_we<=1;nof_wa<=names_n[10:0];nof_wd<=nb_wp;
+                                e64_poke(6'd17,{5'd0,names_n[10:0]},{32'd0,nb_wp,bs_len});
                                 if(bs_len==1)begin char_id[bs_hash[7:0]]<=names_n;char_ok[bs_hash[7:0]]<=1;end
                                 names_n<=names_n+1;nb_wp<=nb_wp+bs_len;bs_phase<=23;
                             end
@@ -12675,7 +12681,7 @@ module jmr_js_vm #(
                 S_UI_PROP: begin
                     if(state!=S_UI_PROP && e64_leave_hold)begin
                         hs_st(S_UI_PROP);hs_ip(e64_ip_q);hs_vsp(e64_vsp_q);
-                        ui_prop_name<=e64_hp_key_q[9:0];ui_prop_menu<=e64_hp_slot_q==5;ui_prop_title<=e64_hp_slot_q==10;
+                        ui_prop_name<=e64_hp_key_q[10:0];ui_prop_menu<=e64_hp_slot_q==5;ui_prop_title<=e64_hp_slot_q==10;
                         ui_prop_phase<=1;ui_prop_i<=0;
                     end else case(ui_prop_phase)
                         1:ui_prop_phase<=2;

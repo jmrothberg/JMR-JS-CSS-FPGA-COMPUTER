@@ -21,5 +21,8 @@
 - [x] Audio looping and a continuously advancing `currentTime` readback
 - [ ] Skippable card-backed video with `play()`, `pause()`, `ended`, and `error` events for cinematic prompts
 - [x] `Math.hypot` and `Math.pow`
+- [x] 2,048 names and automatic reuse of temporary text in direct HUD draws
+- [x] Direct RGB color packing for changing Canvas styles without string readback
+- [x] Automatic paging for eligible large lookup tables and local work queues
 
 Checks refer to the compiler and simulated KU5P. Physical acceptance is pending. Use F8 Host file or `make disk` to compile games. [Game-writing guide](P800.md)

@@ -109,9 +109,9 @@ The development disk is `build/development.img`. The document gate uses a dispos
 
 ## KU5P board build
 
-The Rev C multimedia bitstream closed full-chip timing in Vivado 2026.1 with +0.091 ns setup and +0.010 ns hold slack. All 163,252 routable nets are connected, with zero unconstrained internal endpoints. It uses 113,032 LUTs, 427 block RAM tiles, 19 UltraRAM blocks and 130 DSPs.
+See the [capability manifest](../build/capabilities.json) for the source revision, routed timing, limits and file hashes. The VM supports 2,048 names, including temporary strings. The compiler releases temporary formatting after eligible direct text draws. Stored strings and property keys remain live.
 
-The JavaScript clock rises every two fabric cycles. After two synchronization stages, a separate reset register releases the VM on its third rising edge. Vivado distributed the signal across 45 local registers. The release keeps the previous clock rate. No performance benchmarks were run.
+The JavaScript clock rises every two fabric cycles. After two synchronization stages, a separate reset register releases the VM on its third rising edge. The VM clock remains at 83.33 MHz.
 
 The separate clock-domain report flags the held audio payload, reset into the HDMI initialization controller, and independent reset synchronizers in the pixel domain. These findings are recorded for board qualification. Software and digital simulation cannot validate power-on behavior, HDMI link integrity or the external RAM signal margins on a particular assembly.
 

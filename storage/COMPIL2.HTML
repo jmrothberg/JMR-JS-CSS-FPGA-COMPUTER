@@ -85,7 +85,7 @@ var METH_N = 0;
 var FLD_N = 0;
 var OPS_MAX = 20480;
 var CREC_MAX = 1024;
-var NAME_MAX = 1024;
+var NAME_MAX = 2048;
 var BLOB_MAX = 16384;
 var GS_MAX = 2048;
 var FN_MAX = 384;
@@ -331,6 +331,12 @@ function layout() {
   if(OPS_OFF<IMG_OFF+131072)OPS_OFF=IMG_OFF+131072;
   CREC_OFF = OPS_OFF + OPS_MAX * 4;
   NIDX_OFF = CREC_OFF + (CREC_MAX + 1) * 12;
+  // Both stages share staging RAM with tokens and optional runtime source.
+  // Reserve the original symbol workspace on large inputs. Each extra
+  // name consumes 8 index, 4 palette and 4 mapping bytes.
+  var room=(JSON_LEN?JSON_OFF:(LINK_MODE?LINK_OFF:ART_KEEP))-768-NIDX_OFF-29952;
+  NAME_MAX=Math.max(1024,Math.min(2048,Math.floor((room-16384-16384)/16)));
+  BLOB_MAX=Math.max(16384,Math.min(61440,room-NAME_MAX*16-16384));
   NBLOB_OFF = NIDX_OFF + NAME_MAX * 8;
   LOC_OFF = NBLOB_OFF + BLOB_MAX;
   FSET_OFF = LOC_OFF + 8192; // names any function declares
@@ -1933,7 +1939,7 @@ function stageManifest(){var path="COMPILE.LNK";var ptr=LINK_OFF+8176;for(var i=
 cmpShow("translating",0);st=16;var hand=_r32(84);_w32(84,0);JSON_LEN=_r16(88);if(JSON_LEN)JSON_OFF=LINK_OFF-JSON_LEN;hasArt=_gr(90);LINK_MODE=_gr(91);spanN=_r16(HDR_SPAN_N);tokN=_r32(HDR_TOK_N);if(LINK_MODE)OPS_MAX=29696;
 if(hand===2982221407 && rtBits(JSON_LEN)>=0 && hasArt<=1 && (LINK_MODE===0 || LINK_MODE===2) && spanN<=4096 && tokN<=TOK_MAX && TOK_OFF+tokN*TOK_STRIDE<=JSON_OFF && linkCrc(TOK_OFF,tokN*TOK_STRIDE)===_r32(92)){st=0;SOP=rtBits(JSON_LEN)&8;
   layout();
-  BRK_OFF = FSTY_OFF + 1024 * 4;
+  BRK_OFF = FSTY_OFF + NAME_MAX * 4;
   POOL_OFF = BRK_OFF + 1024;
   VMAP_OFF = POOL_OFF + 1024 * 8;
   LC_OFF = VMAP_OFF + NAME_MAX * 4;

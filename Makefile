@@ -97,3 +97,4 @@ verify-game-keys:
 .PHONY: verify-name-capacity
 verify-name-capacity: sim
 	$(PYTHON) tests/check_name_capacity.py
+	$(PYTHON) tests/check_hud_storage.py

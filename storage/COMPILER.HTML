@@ -84,7 +84,7 @@ var METH_N = 0;
 var FLD_N = 0;
 var OPS_MAX = 20480;
 var CREC_MAX = 1024;
-var NAME_MAX = 1024;
+var NAME_MAX = 2048;
 var BLOB_MAX = 16384;
 var GS_MAX = 2048;
 var FN_MAX = 384;
@@ -621,6 +621,12 @@ function layout() {
   if(OPS_OFF<IMG_OFF+131072)OPS_OFF=IMG_OFF+131072;
   CREC_OFF = OPS_OFF + OPS_MAX * 4;
   NIDX_OFF = CREC_OFF + (CREC_MAX + 1) * 12;
+  // Both stages share staging RAM with tokens and optional runtime source.
+  // Reserve the original symbol workspace on large inputs. Each extra
+  // name consumes 8 index, 4 palette and 4 mapping bytes.
+  var room=(JSON_LEN?JSON_OFF:(LINK_MODE?LINK_OFF:ART_KEEP))-768-NIDX_OFF-29952;
+  NAME_MAX=Math.max(1024,Math.min(2048,Math.floor((room-16384-16384)/16)));
+  BLOB_MAX=Math.max(16384,Math.min(61440,room-NAME_MAX*16-16384));
   NBLOB_OFF = NIDX_OFF + NAME_MAX * 8;
   LOC_OFF = NBLOB_OFF + BLOB_MAX;
   FSET_OFF = LOC_OFF + 8192; // names any function declares
@@ -701,7 +707,7 @@ function poolFind(o) {
 }
 function deviceAddProof(){
  var i=0,op=0,a=0,h=0,p=0,q=0,j=0,n=0,k=0,need=0,b=0;
- if(nCls||nOps>=32768||nNames>1024||nFn>384)return 1;
+ if(nCls||nOps>=32768||nNames>NAME_MAX||nFn>384)return 1;
  if(!_dpLayout())return 1;b=Math.floor((nOps+7)/8);_dpSet(_dp[33],0);
  for(i=0;i<nOps;i++){
   op=opCode(i);a=opA0(i);h=opA1(i);
@@ -768,7 +774,9 @@ function buildVars() {
    if(n>=LINK_NAMES || _r16(VMAP_OFF+n*2)!=65535){over=1;return;}
    _w16(VMAP_OFF+n*2,nVars);_w16(VMAP_OFF+NAME_MAX*2+nVars*2,n);nVars=nVars+1;
   }
-  i=8192;
+ }
+ if(LINK_MODE || nNames>1024){
+  i=LINK_MODE?8192:0;
   while(i<nOps){c=opCode(i);
    if(c==O_LOADV || c==O_STOREV || c==O_LETV){n=opA0(i);if(_r16(VMAP_OFF+n*2)==65535)_w16(VMAP_OFF+n*2,65534);}
    i=i+1;
@@ -776,7 +784,7 @@ function buildVars() {
  }
  i=0;
  while(i<nNames){
-  if(LINK_MODE ? _r16(VMAP_OFF+i*2)==65534 : natIdOf(i)<0){_w16(VMAP_OFF+i*2,nVars);_w16(VMAP_OFF+NAME_MAX*2+nVars*2,i);nVars=nVars+1;}
+  if((LINK_MODE || nNames>1024) ? _r16(VMAP_OFF+i*2)==65534 : natIdOf(i)<0){_w16(VMAP_OFF+i*2,nVars);_w16(VMAP_OFF+NAME_MAX*2+nVars*2,i);nVars=nVars+1;}
   i=i+1;
  }
  if(nVars>1024)over=1;
@@ -942,7 +950,7 @@ function buildPalette() {
         g = Math.floor(rgb / 256) % 256;
         b = rgb % 256;
         idx = palNear(r, g, b);
-        if (nFsty < 1024) {
+        if (nFsty < NAME_MAX) {
           _w16(FSTY_OFF + nFsty * 4, i);
           _w16(FSTY_OFF + nFsty * 4 + 2, idx);
           nFsty = nFsty + 1;
@@ -966,7 +974,7 @@ function buildPalette() {
       b = rgb % 256;
       idx = palFind(r, g, b);
       if (idx < 0 && nPal < 256) { idx = nPal; palSet(nPal, r, g, b); nPal = nPal + 1; }
-      if (idx >= 0 && nFsty < 1024) {
+      if (idx >= 0 && nFsty < NAME_MAX) {
         _w16(FSTY_OFF + nFsty * 4, i);
         _w16(FSTY_OFF + nFsty * 4 + 2, idx);
         nFsty = nFsty + 1;
@@ -1279,9 +1287,9 @@ function _dpLayout(){
  _dp[15]=_dpTake(4608);_dp[17]=_dpTake(1024);_dp[18]=_dpTake(4096);
  _dp[20]=_dpTake(49152);_dp[22]=_dpTake(4096);_dp[23]=_dpTake(4096);_dp[25]=_dpTake(8192);
  _dp[29]=_dpTake(512);_dp[31]=_dpTake(128);_dp[32]=_dpTake(256);
- _dp[33]=_dpTake(b);_dp[34]=_dpTake(b);_dp[35]=_dpTake(b);_dp[36]=_dpTake(1024);_dp[37]=_dpTake(384);
+ _dp[33]=_dpTake(b);_dp[34]=_dpTake(b);_dp[35]=_dpTake(b);_dp[36]=_dpTake(NAME_MAX);_dp[37]=_dpTake(384);
  if(_dp[0])return 0;for(i=0;i<8;i++){_dp[48+i]=a;a*=2;}
- _dpZero(_dp[8],1024);_dpZero(_dp[11],2048);_dpZero(_dp[14],1024);_dpZero(_dp[17],1024);_dpZero(_dp[22],4096);_dpZero(_dp[33],b);_dpZero(_dp[36],1024);_dpZero(_dp[37],384);return 1;
+ _dpZero(_dp[8],1024);_dpZero(_dp[11],2048);_dpZero(_dp[14],1024);_dpZero(_dp[17],1024);_dpZero(_dp[22],4096);_dpZero(_dp[33],b);_dpZero(_dp[36],NAME_MAX);_dpZero(_dp[37],384);return 1;
 }
 function stageFile(mode){var path=mode===0?"COMPIL2.JSH":"COMPILER.JSH";var ptr=LINK_OFF+8176;for(var i=0;i<path.length;i++)_gw(ptr+i,strByte(path,i));_gw(ptr+path.length,0);var off=0,c=4294967295,n;while(off<262144){n=fsRead(ptr,off,stageScratch,512);if(n<0)return 0;c=crcFeed(c,stageScratch,n);off+=n;if(n<512){stageSize=off;stageCrc=4294967295-c;return 1;}}return 0;}
 function stageManifest(){var path="COMPILE.LNK";var ptr=LINK_OFF+8176;for(var i=0;i<path.length;i++)_gw(ptr+i,strByte(path,i));_gw(ptr+path.length,0);if(fsRead(ptr,0,stageScratch,29)!==28)return 0;if(_r32(stageScratch)!==1129136970 || _r32(stageScratch+4)!==2982221407 || linkCrc(stageScratch,24)!==_r32(stageScratch+24))return 0;stage1Bytes=_r32(stageScratch+8);stage1Crc=_r32(stageScratch+12);stage2Bytes=_r32(stageScratch+16);stage2Crc=_r32(stageScratch+20);return stage1Bytes>0&&stage1Bytes<262144&&stage2Bytes>0&&stage2Bytes<262144;}
@@ -1289,7 +1297,7 @@ var retry=0;var phase=_r32(84);cmpShow(phase===3783279628?"writing the program":
 st=16;_w32(84,0);JSON_LEN=_r16(88);if(JSON_LEN)JSON_OFF=LINK_OFF-JSON_LEN;hasArt=_gr(90);LINK_MODE=_gr(91);spanN=_r16(HDR_SPAN_N);tokN=_r32(HDR_TOK_N);if(LINK_MODE)OPS_MAX=29696;
 if(rtBits(JSON_LEN)>=0 && hasArt<=1 && (LINK_MODE===0 || LINK_MODE===2) && spanN<=4096 && tokN<=TOK_MAX && TOK_OFF+tokN*TOK_STRIDE<=JSON_OFF){
   layout();
-  BRK_OFF = FSTY_OFF + 1024 * 4;
+  BRK_OFF = FSTY_OFF + NAME_MAX * 4;
   POOL_OFF = BRK_OFF + 1024;
   VMAP_OFF = POOL_OFF + 1024 * 8;
   LC_OFF = VMAP_OFF + NAME_MAX * 4;

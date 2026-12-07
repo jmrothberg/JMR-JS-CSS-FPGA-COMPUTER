@@ -46,3 +46,24 @@ if __name__ == "__main__":
         var precision=(0.1).toFixed(20)==="0.10000000000000000555";
         var cents=(0.125).toFixed(2)==="0.13";""",dict(carry=True, score=True, cents=True, rounded=True, precision=True))
     print("PASS ordinary and versioned grid and number formatting")
+
+    # A non-escaping append/read queue may pass the ordinary array boundary.
+    compare("""
+function consume(){
+    var queue=[], head=0, sum=0;
+    for(var i=0;i<160;i++)queue.push(i);
+    while(head<queue.length){var value=queue[head++];sum+=value;}
+    return sum;
+}
+var total=consume();
+""", {"total":12720})
+    # Static writes and dynamic reads must agree across record pages.
+    table = "var entries={};" + "".join(f"entries.id{i}={i};" for i in range(66))
+    compare(table + 'var k="id32";var last=entries.id65,mid=entries[k],first=entries.id0;',
+            {"last":65,"mid":32,"first":0})
+    from functional_model.game_source import split_lookup_tables, lower_game_source
+    for unsafe in ("var alias=entries;", "entries[k]=42;", "entries.id1();"):
+        assert split_lookup_tables(table + unsafe) == table + unsafe
+    escaped = "function keep(){var q=[],i=0;q.push(1);var v=q[i++];return q;}"
+    assert lower_game_source(escaped) == escaped
+    print("PASS paged lookup, queue and alias checks")

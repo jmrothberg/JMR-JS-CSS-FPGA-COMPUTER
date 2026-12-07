@@ -70,6 +70,8 @@ package jmr_js_vm_pkg;
     localparam logic [7:0] OP_BIT_XOR = 8'd160;
     localparam logic [7:0] OP_SHL = 8'd161;
     localparam logic [7:0] OP_SHR = 8'd162;
+    localparam logic [7:0] OP_TEXT_MARK = 8'd164;
+    localparam logic [7:0] OP_TEXT_RELEASE = 8'd165;
     localparam logic [7:0] OP_USHR = 8'd163;
     localparam logic [7:0] OP_BIT_OR     = 8'd31;
     localparam logic [7:0] OP_BIT_AND    = 8'd32;

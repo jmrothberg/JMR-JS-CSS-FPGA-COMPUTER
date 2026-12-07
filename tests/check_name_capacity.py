@@ -13,12 +13,13 @@ from runtime.sim_backend import SimBackend
 from tools.compile_js import compile_html_text, encode_html_chunk
 
 FRAMES = 128
-STATIC_LITERALS = 720
+STATIC_LITERALS = 1050
 
 
 def fixture(static_count=STATIC_LITERALS):
     literals = "\n".join(f'anchor = "static-{i:04d}";' for i in range(static_count))
-    source = f"""<!-- jmr-toolbox: resident-v2 -->
+    # Direct simulator loads have no card-mounted resident Toolbox.
+    source = f"""
     <script>
     var anchor="", first="", last="", frames=0, verified=0;
     {literals}

@@ -2560,11 +2560,11 @@ int main(int argc, char** argv) {
                 heap_hash = fnv_byte(heap_hash, '6');
                 heap_hash = fnv_byte(heap_hash, '4');
                 heap_hash = fnv_byte(heap_hash, 1);
-                bool marked_strings[1024] = {};
+                bool marked_strings[2048] = {};
                 auto mark_string = [&](uint64_t word) {
                     if ((word >> 48) == UINT64_C(0x7ff9)
                         && ((word >> 44) & 0xfu) == 4u
-                        && (uint32_t)word < 1024u)
+                        && (uint32_t)word < 2048u)
                         marked_strings[(uint32_t)word] = true;
                 };
                 for (unsigned i = 0; i < VM_MAX_VARS; i++)
@@ -2614,7 +2614,7 @@ int main(int argc, char** argv) {
                         for (unsigned slot = 0; slot < length; slot++)
                             mark_string(peek_venv_val(r, index, slot));
                     }
-                for (unsigned index = 0; index < 1024u; index++)
+                for (unsigned index = 0; index < 2048u; index++)
                     if (marked_strings[index]) {
                         unsigned length = unsigned(
                             r->jmr_js_core__DOT__u_vm__DOT__name_len_tbl[index]
@@ -3211,12 +3211,12 @@ int main(int argc, char** argv) {
             std::ostringstream oss;
             oss << "NAME " << id
                 << " n=" << unsigned(r->jmr_js_core__DOT__u_vm__DOT__names_n)
-                << " hash=" << unsigned(r->jmr_js_core__DOT__u_vm__DOT__name_hash_tbl[id & 1023])
-                << " len=" << unsigned(r->jmr_js_core__DOT__u_vm__DOT__name_len_tbl[id & 1023])
-                << " off=" << unsigned(r->jmr_js_core__DOT__u_vm__DOT__name_off[id & 1023])
+                << " hash=" << unsigned(r->jmr_js_core__DOT__u_vm__DOT__name_hash_tbl[id & 2047])
+                << " len=" << unsigned(r->jmr_js_core__DOT__u_vm__DOT__name_len_tbl[id & 2047])
+                << " off=" << unsigned(r->jmr_js_core__DOT__u_vm__DOT__name_off[id & 2047])
                 << " txt=";
-            unsigned off = unsigned(r->jmr_js_core__DOT__u_vm__DOT__name_off[id & 1023]);
-            unsigned len = unsigned(r->jmr_js_core__DOT__u_vm__DOT__name_len_tbl[id & 1023]);
+            unsigned off = unsigned(r->jmr_js_core__DOT__u_vm__DOT__name_off[id & 2047]);
+            unsigned len = unsigned(r->jmr_js_core__DOT__u_vm__DOT__name_len_tbl[id & 2047]);
             for (unsigned k = 0; k < len && k < 24; k++) {
                 char ch = (char)r->jmr_js_core__DOT__u_vm__DOT__name_mem[(off + k) & 32767];
                 oss << (ch >= 32 && ch < 127 ? ch : '?');

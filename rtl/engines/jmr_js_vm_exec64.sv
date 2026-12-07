@@ -118,6 +118,7 @@ module jmr_js_vm_exec64 (
     output logic cc_second_q,
     output logic [1:0] cc_st_q,
     output logic [15:0] code_raddr_q,
+    output logic [1:0] text_scope,
     output logic [31:0] opw_out, // op word as EXEC sees it (captured)
     output logic [7:0] color_q,
     output logic [1:0] ctx_align_q,
@@ -569,21 +570,21 @@ module jmr_js_vm_exec64 (
     output logic [11:0] varr_raddr_q,
     output logic [12:0] vobj_raddr_q,
     output logic [12:0] vfn_raddr_q,
-    output logic [9:0] name_off_raddr_q,
-    output logic [9:0] fill_lut_raddr_q,
+    output logic [10:0] name_off_raddr_q,
+    output logic [10:0] fill_lut_raddr_q,
     output logic [6:0] vframe_raddr_q,
     output logic [5:0] vtimer_raddr_q,
     output logic [9:0] vconsts_raddr_q,
-    output logic [9:0] name_blen_raddr_q,
+    output logic [10:0] name_blen_raddr_q,
     output logic name_blen_we_q,
-    output logic [9:0] name_blen_waddr_q,
+    output logic [10:0] name_blen_waddr_q,
     output logic [15:0] name_blen_wdata_q,
-    output logic [9:0] name_hash_raddr_q,
+    output logic [10:0] name_hash_raddr_q,
     output logic name_hash_we_q,
-    output logic [9:0] name_hash_waddr_q,
+    output logic [10:0] name_hash_waddr_q,
     output logic [15:0] name_hash_wdata_q,
     output logic name_has_we_q,
-    output logic [9:0] name_has_waddr_q,
+    output logic [10:0] name_has_waddr_q,
     output logic name_has_wdata_q,
     output logic varr_len_we_q,
     output logic [11:0] varr_len_waddr_q,
@@ -740,6 +741,9 @@ module jmr_js_vm_exec64 (
         if (!rst_n || p_clr || state == S_FETCH_WAIT || (enable && opw_cap_n) || opw_raw[7:0]!=OP_CALL_METH || !opw_raw[23]) callref_done <= 0;
         else if (enable && state_n == S_V64_CALLREF) callref_done <= 1;
     end
+    logic [1:0] text_scope_next;
+    always_ff @(posedge clk)
+        text_scope <= (!rst_n || p_clr) ? 2'd0 : text_scope_next;
     assign opw_out = opw;
     // piece 1 fast-path class: the prefetched op's operand pre-latch needs
     // only code bits (or nothing) — no vsp-relative addressing, no heap or
@@ -778,24 +782,24 @@ module jmr_js_vm_exec64 (
     logic [11:0] varr_raddr;
     logic [12:0] vobj_raddr;
     logic [12:0] vfn_raddr;
-    logic [9:0] name_off_raddr;
-    logic [9:0] fill_lut_raddr;
+    logic [10:0] name_off_raddr;
+    logic [10:0] fill_lut_raddr;
     logic [6:0] vframe_raddr;
     logic [5:0] vtimer_raddr;
     logic [9:0] vconsts_raddr;
-    logic [9:0] name_blen_raddr;
-    logic [9:0] name_hash_raddr;
+    logic [10:0] name_blen_raddr;
+    logic [10:0] name_hash_raddr;
     logic json_mem_we;
     logic [12:0] json_mem_waddr;
     logic [7:0] json_mem_wdata;
     logic name_blen_we;
-    logic [9:0] name_blen_waddr;
+    logic [10:0] name_blen_waddr;
     logic [15:0] name_blen_wdata;
     logic name_hash_we;
-    logic [9:0] name_hash_waddr;
+    logic [10:0] name_hash_waddr;
     logic [15:0] name_hash_wdata;
     logic name_has_we;
-    logic [9:0] name_has_waddr;
+    logic [10:0] name_has_waddr;
     logic name_has_wdata;
     logic varr_len_we;
     logic [11:0] varr_len_waddr;
@@ -1395,7 +1399,7 @@ module jmr_js_vm_exec64 (
     end
     logic [11:0] clr_i;
     logic clr_busy;
-    localparam int CLR_LIM = MAX_ARR;
+    localparam int CLR_LIM = 2048;
 
     // Parent clr/poke + exec we into local copies. No opcode rewrite.
     // p_clr walks one index per clock (SRAM has no parallel clear).
@@ -3035,8 +3039,8 @@ module jmr_js_vm_exec64 (
 `endif
         vtimer_raddr = tmr_i_q[5:0];
         vframe_raddr = (vcsp_hs != 8'd0) ? 7'(vcsp_hs - 8'd1) : 7'd0;
-        fill_lut_raddr = `VST_AT(vsp - 12'd1)[9:0];
-        name_hash_raddr = 10'd0;
+        fill_lut_raddr = `VST_AT(vsp - 12'd1)[10:0];
+        name_hash_raddr = 11'd0;
         if (ip >= n_ops ||
             opw[7:0] == OP_RET_VAL)
             varr_raddr = (vfe_mode == 2'd2) ? vfe_map[11:0] : vfe_arr[11:0];
@@ -3088,36 +3092,36 @@ module jmr_js_vm_exec64 (
         if (hash2_q)
             vobj_raddr = vfn_proto_rdata[12:0];
         if (opw[7:0] == OP_ARR_GET)
-            name_blen_raddr = `VST_AT(vsp - 12'd2)[9:0];
+            name_blen_raddr = `VST_AT(vsp - 12'd2)[10:0];
         else if (opw[7:0] == OP_CALL)
             name_blen_raddr = `VST_AT(
                 (vsp_hs > {4'd0, opw[31:24]})
                     ? (vsp_hs - {4'd0, opw[31:24]})
                     : 12'd0
-            )[9:0];
+            )[10:0];
         else if (opw[7:0] == OP_CALL_METH &&
                  opw[23:8] == id_replace)
             // String.replace: the interned-haystack seeds (srclen, name
             // offset) are the RECEIVER's — the default aimed at the LAST
             // ARG (the replacement), so S_NAMCPY copied a garbage name
             // ("tick") instead of the string being replaced.
-            name_blen_raddr = `VST_AT(cm_base)[9:0];
+            name_blen_raddr = `VST_AT(cm_base)[10:0];
         else
-            name_blen_raddr = `VST_AT(vsp - 12'd1)[9:0];
+            name_blen_raddr = `VST_AT(vsp - 12'd1)[10:0];
         name_off_raddr = name_blen_raddr;
         if (opw[7:0] == OP_CALL_METH &&
             opw[23:8] == id_replace) begin
             if (opnd_q)
-                name_hash_raddr = `VST_AT(cm_base + 12'd2)[9:0];
+                name_hash_raddr = `VST_AT(cm_base + 12'd2)[10:0];
             else
-                name_hash_raddr = `VST_AT(cm_base + 12'd1)[9:0];
+                name_hash_raddr = `VST_AT(cm_base + 12'd1)[10:0];
         end
         if (opw[7:0] == OP_CALL_METH &&
             opw[23:8] == id_indexof)
             // needle char: raddr settles during FETCH_WAIT, hash rdata is
             // valid on the dispatch beat (single-char interns hash to
             // their byte — same contract as the replace pattern char).
-            name_hash_raddr = `VST_AT(vsp - 12'd1)[9:0];
+            name_hash_raddr = `VST_AT(vsp - 12'd1)[10:0];
     end
 
     `ifndef SYNTHESIS
@@ -3470,13 +3474,13 @@ module jmr_js_vm_exec64 (
         timer_frames_n = timer_frames_q;
         timer_ms_n = timer_ms_q;
         name_blen_we = 1'b0;
-        name_blen_waddr = 10'd0;
+        name_blen_waddr = 11'd0;
         name_blen_wdata = 16'd0;
         name_hash_we = 1'b0;
-        name_hash_waddr = 10'd0;
+        name_hash_waddr = 11'd0;
         name_hash_wdata = 16'd0;
         name_has_we = 1'b0;
-        name_has_waddr = 10'd0;
+        name_has_waddr = 11'd0;
         name_has_wdata = 1'b0;
         varr_len_we = 1'b0;
         varr_len_waddr = '0;
@@ -3523,6 +3527,7 @@ module jmr_js_vm_exec64 (
         vframe_env_wdata = '0;
         vframe_fn_wdata = '0;
         vframe_ctor_wdata = '0;
+        text_scope_next = 0;
         if (enable && !leave_hold) begin
                     opnd_n = opnd_q;
                     opnd2_n = opnd2_q;
@@ -5230,7 +5235,7 @@ module jmr_js_vm_exec64 (
                                             if (!names_ready || argc < 1 || !valid_index ||
                                                 call_arg_q[0][63:48] != V64_TAG_PREFIX ||
                                                 call_arg_q[0][47:44] != V64_KIND_STRING ||
-                                                call_arg_q[0][31:0] >= 1024 ||
+                                                call_arg_q[0][31:0] >= 2048 ||
                                                 call_arg_q[0][31:0] >= names_n) begin
                                                 vst_wr(base, v64_int32_number(32'hffffffff));
                                                 vsp_n = base + 12'd1;
@@ -5639,7 +5644,7 @@ module jmr_js_vm_exec64 (
                                     array_index = shared_index_result;
                                     if (handle[63:48] == 16'h7ff9 &&
                                         handle[47:44] == 4'd4 &&
-                                        handle[31:0] < 32'd1024) begin
+                                        handle[31:0] < 32'd2048) begin
                                         // PYTHON: interned "str"[i] is one char.
                                         // name_mem is BRAM — result in S_V64_STRIDX.
                                         // Non-Number index → undefined (not 255).
@@ -5696,7 +5701,7 @@ module jmr_js_vm_exec64 (
                                                 `VST_AT(vsp - 12'd1)[47:44] ==
                                                     4'd4 &&
                                                 `VST_AT(vsp - 12'd1)[31:0] <
-                                                    32'd1024)
+                                                    32'd2048)
                                                 okey = `VST_AT(vsp - 12'd1)[15:0];
                                             if (okey == 16'hFFFF) begin
                                                 vst_wr(vsp - 12'd2, V64_UNDEFINED);
@@ -5789,7 +5794,7 @@ module jmr_js_vm_exec64 (
                                                 `VST_AT(vsp - 12'd2)[47:44] ==
                                                     4'd4 &&
                                                 `VST_AT(vsp - 12'd2)[31:0] <
-                                                    32'd1024)
+                                                    32'd2048)
                                                 okey = `VST_AT(vsp - 12'd2)[15:0];
                                             if (okey == 16'hFFFF) begin
                                                 vst_wr(vsp - 12'd3, `VST_AT(vsp - 12'd1));
@@ -5921,7 +5926,7 @@ module jmr_js_vm_exec64 (
                                         end
                                     end else if (handle[63:48] == 16'h7ff9 &&
                                                  handle[47:44] == 4'd4 &&
-                                                 handle[31:0] < 32'd1024) begin
+                                                 handle[31:0] < 32'd2048) begin
                                         // A bare `.now`
                                         // property READ used to S_V64_ALLOC a
                                         // native-35 function object. Removed:
@@ -6180,7 +6185,7 @@ module jmr_js_vm_exec64 (
                                                     v64_to_uint32(style_val)[7:0];
                                             else if (style_val[63:48] == 16'h7ff9 &&
                                                      style_val[47:44] == 4'd4 &&
-                                                     style_val[15:0] < 16'd1024 &&
+                                                     style_val[15:0] < 16'd2048 &&
                                                      fill_lut_rdata != 8'hFF)
                                                 parsed =
                                                     fill_lut_rdata;
@@ -6248,7 +6253,7 @@ module jmr_js_vm_exec64 (
                                             `VST_AT(vsp - 12'd1)[47:44] ==
                                                 4'd4 &&
                                             `VST_AT(vsp - 12'd1)[15:0] <
-                                                16'd1024) begin
+                                                16'd2048) begin
                                             // ctx.font = "NNpx ..." — parse
                                             // the px size in the parent
                                             // live S_FONTPX walk. This Value64
@@ -7192,7 +7197,7 @@ module jmr_js_vm_exec64 (
                                             : V64_UNDEFINED;
                                         if (txt[63:48] == V64_TAG_PREFIX &&
                                             txt[47:44] == 4'd4 &&
-                                            txt[31:0] < 32'd1024)
+                                            txt[31:0] < 32'd2048)
                                             // name_blen is
                                             // u16 (TXT/NAME bytes), so the
                                             // [7:0] slice wrapped any intern
@@ -7414,7 +7419,7 @@ module jmr_js_vm_exec64 (
                                 end else if (opw[23:8] == id_indexof &&
                                     ((receiver[63:48] == V64_TAG_PREFIX &&
                                       receiver[47:44] == 4'd4 &&
-                                      receiver[31:0] < 32'd1024) ||
+                                      receiver[31:0] < 32'd2048) ||
                                      (receiver[63:48] == V64_TAG_PREFIX &&
                                       receiver[47:44] == V64_KIND_OBJECT &&
                                       receiver[31:0] < MAX_OBJ &&
@@ -7437,7 +7442,7 @@ module jmr_js_vm_exec64 (
                                                  call_arg_q[1][47:44] ==
                                                      4'd4 &&
                                                  call_arg_q[1][31:0] <
-                                                     32'd1024)
+                                                     32'd2048)
                                             needle_b =
                                                 name_hash_rdata[7:0];
                                         intern_hay = (receiver[47:44] == 4'd4);
@@ -7485,7 +7490,7 @@ module jmr_js_vm_exec64 (
                                            argc >= 12'd2 &&
                                     ((receiver[63:48] == V64_TAG_PREFIX &&
                                       receiver[47:44] == 4'd4 &&
-                                      receiver[31:0] < 32'd1024) ||
+                                      receiver[31:0] < 32'd2048) ||
                                      (receiver[63:48] == V64_TAG_PREFIX &&
                                       receiver[47:44] == V64_KIND_OBJECT &&
                                       receiver[31:0] < MAX_OBJ &&
@@ -7508,7 +7513,7 @@ module jmr_js_vm_exec64 (
                                             repl_did_n = 1'b0;
                                             if (pat[63:48] == V64_TAG_PREFIX &&
                                                 pat[47:44] == 4'd4 &&
-                                                pat[31:0] < 32'd1024)
+                                                pat[31:0] < 32'd2048)
                                                 // 1-char interned names hash
                                                 // to their byte; blen_rdata
                                                 // now carries the RECEIVER's
@@ -7543,7 +7548,7 @@ module jmr_js_vm_exec64 (
                                         repl_did_n = 1'b0;
                                         if (replv[63:48] == V64_TAG_PREFIX &&
                                             replv[47:44] == 4'd4 &&
-                                            replv[31:0] < 32'd1024)
+                                            replv[31:0] < 32'd2048)
                                             // blen_rdata carries the
                                             // RECEIVER's length here — do
                                             // not gate the replacement on
@@ -8235,6 +8240,12 @@ module jmr_js_vm_exec64 (
                                     state_n = S_FETCH_WAIT;
                                 end
                             end
+                            OP_TEXT_MARK, OP_TEXT_RELEASE: begin
+                                text_scope_next = opw[7:0] == OP_TEXT_MARK ? 2'd1 : 2'd2;
+                                ip_n = ip + 16'd1;
+                                code_raddr_n = 16'(ops_base + ip + 16'd1);
+                                state_n = S_FETCH_WAIT;
+                            end
                             OP_POP: begin
                                 if (vsp == 0) begin
                                     machine_fault_n = 1'b1; fault_code_n = 8'd1; fault_site_n = 16'd6669;
@@ -8299,15 +8310,15 @@ module jmr_js_vm_exec64 (
         end
         // Parent name SRAM clear: one index/clock while p_clr walks (enable=0).
         // Trail poke 17/40 is consumed in the parent from p_we (not this combo).
-        if (clr_busy && (clr_i < 12'd1024)) begin
+        if (clr_busy && (clr_i < 12'd2048)) begin
             name_blen_we = 1'b1;
-            name_blen_waddr = clr_i[9:0];
+            name_blen_waddr = clr_i[10:0];
             name_blen_wdata = 16'd0;
             name_hash_we = 1'b1;
-            name_hash_waddr = clr_i[9:0];
+            name_hash_waddr = clr_i[10:0];
             name_hash_wdata = 16'd0;
             name_has_we = 1'b1;
-            name_has_waddr = clr_i[9:0];
+            name_has_waddr = clr_i[10:0];
             name_has_wdata = 1'b0;
         end
 
