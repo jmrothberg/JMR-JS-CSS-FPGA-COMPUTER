@@ -93,3 +93,7 @@ verify-game-keys:
 	mkdir -p $(BUILD)
 	verilator --binary --timing -j 4 --Mdir $(BUILD)/keys_tb --top tb_game_keys board/jmr_c3_set2_decode.sv tests/tb_game_keys.sv
 	$(BUILD)/keys_tb/Vtb_game_keys
+
+.PHONY: verify-name-capacity
+verify-name-capacity: sim
+	$(PYTHON) tests/check_name_capacity.py
