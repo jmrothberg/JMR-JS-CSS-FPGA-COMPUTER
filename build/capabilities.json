@@ -1,6 +1,6 @@
 {
   "board": "KU5P Rev C",
-  "source_commit": "d5668a2ab34d43dc0ac3ceb516b43b7833054af4",
+  "source_commit": "2b9888115121970814b4952a5a4535620dca8216",
   "display": {
     "width": 800,
     "height": 600,
@@ -56,7 +56,7 @@
   "limits": {
     "ordinary_array": 128,
     "object_properties": 32,
-    "names": 1024,
+    "names": 2048,
     "name_bytes": 61440,
     "globals": 1024,
     "code_words": 49152
@@ -64,12 +64,17 @@
   "programs": 48,
   "resident_clients": 45,
   "routed_slack_ns": {
-    "setup": 0.091,
+    "setup": 0.114,
     "hold": 0.01
   },
   "physical_acceptance": "pending",
   "sha256": {
-    "build/board/js_ku5p.bit": "a9ff37b1ab28bf5954f06488a9fdbc71db85ac421e89fd457900c424d17b0ff6",
-    "build/development.img": "53eadbf5efde944fb7674d56e3167d8093ba1a76a349ec5388c285825db9f150"
-  }
+    "build/board/js_ku5p.bit": "125e06bb513c9a4b1875911fd50eb4b971dec81fab5126cfeaaea6c28ce05392",
+    "build/development.img": "70c712aa507edde1fbae723ad2b58d7982216edbcfb4bbb45f6476e3c622b875"
+  },
+  "compiler": [
+    "packed dynamic RGB styles when no readback is needed",
+    "automatic temporary text reuse for eligible direct HUD draws",
+    "paged static lookup tables and local append-only work queues when safe"
+  ]
 }
