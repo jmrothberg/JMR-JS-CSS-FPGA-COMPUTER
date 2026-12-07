@@ -25,6 +25,6 @@ The disk includes the six [Agent_learning exports](https://github.com/jmrothberg
 
 [Complete package](build/JS_KU5P.zip) · [Bitstream](build/board/js_ku5p.bit) · [microSD image](build/development.img) · [Checksums](build/SHA256SUMS) · [Capabilities](build/capabilities.json). The 83.33 MHz build passed routed timing and RTL checks. Physical board acceptance is pending.
 
-The current release has a 1,024-entry name table. For the next build, pull `main` on the FPGA build computer and follow the [capacity and compatibility checklist](NEXT_BITSTREAM.md#capacity-and-compatibility-review-before-routing). Run `make verify-name-capacity` against the expanded compiler and RTL before publishing a new matched bitstream and disk.
+The next bitstream targets Agent_learning `/800png` build failures and prompt workarounds. Pull `main` on the FPGA build computer and follow the [next bitstream checklist](NEXT_BITSTREAM.md#next-bitstream-work). The first planned change expands the current 1,024-entry name table. Run `make verify-name-capacity` against the expanded compiler and RTL before publishing a new matched bitstream and disk.
 
 [Game storage](storage/) · [P800 game-writing guide](P800.md) · [KU5P board and installation](board/) · [Processor RTL](rtl/) · [Disk and transfer tools](tools/) · [Archived machines](archive/)
