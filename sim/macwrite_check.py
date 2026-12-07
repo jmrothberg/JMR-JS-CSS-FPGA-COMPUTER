@@ -35,6 +35,7 @@ os.environ.pop("JMR_SIM_HOST", None)
 sys.path.insert(0, str(ROOT))
 from runtime.backend import parse_status_kv  # noqa: E402
 from runtime.sim_backend import SimBackend  # noqa: E402
+from sim.finder_driver import FinderDriver  # noqa: E402
 
 sim = SimBackend()
 rpc = sim._rpc
@@ -122,50 +123,9 @@ def dialog_up():
     return all(pixels[112 * int(width) + x] == 0 for x in range(136, 492))
 
 
-def finder_slot(name):
-    """Finder's 32-byte record for a file, from its table at arena 8192."""
-    count = arena(16386, 1)[0]
-    table = arena(8192, count * 32)
-    for s in range(count):
-        rec = table[s * 32:s * 32 + 32]
-        if rec[0] == len(name) and rec[1:1 + len(name)] == name.encode():
-            return rec
-    return None
-
-
-def disk_window():
-    wins = arena(16896, 128)
-    for w in range(8):
-        rec = wins[w * 16:w * 16 + 16]
-        if rec[0] and rec[1] == 0 and rec[2] == 0:
-            return w, rec
-    raise AssertionError("no disk window")
-
-
-def open_icon(name):
-    """Scroll the disk window until the icon shows, then double-click it."""
-    for _ in range(30):
-        rec = finder_slot(name)
-        assert rec is not None, f"{name} is not in Finder's table"
-        assert rec[14] == 0 and not rec[15] & (2 | 16 | 32), (name, "not shown in the disk window", rec[13:16])
-        w, win = disk_window()
-        x, y, ww, wh = struct.unpack("<HHHH", win[5:13])
-        assert win[3] == 0, "disk window is not by Icon"
-        ix = x - win[14] * 16 + 2 + struct.unpack("<H", rec[22:24])[0]
-        iy = y + 48 + struct.unpack("<H", rec[24:26])[0] - win[4] * 16
-        if y + 52 <= iy and iy + 40 <= y + wh - 16 and x <= ix and ix + 32 <= x + ww - 16:
-            print("double-click", name, ix+16, iy+16, "visible", rec[26], flush=True)
-            click(ix + 16, iy + 16)
-            click(ix + 16, iy + 16)
-            return
-        # Page the scroll bar: just above the down arrow, or below the up arrow.
-        if iy + 40 > y + wh - 16:
-            click(x + ww - 8, y + wh - 36)
-        elif iy < y + 52:
-            click(x + ww - 8, y + 70)
-        else:
-            raise AssertionError((name, "icon is off to the side", ix, iy))
-    raise AssertionError((name, "could not scroll to the icon"))
+desktop = FinderDriver(sim)
+finder_slot = desktop.finder_slot
+open_icon = desktop.open_icon
 
 
 def menu_item(menu_x, index):

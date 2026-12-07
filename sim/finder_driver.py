@@ -30,7 +30,14 @@ class FinderDriver:
 
     def click(self, x, y):
         for button in (1, 0):
-            self.rpc(f"MOUSE {x} {y} {button}")
+            for _ in range(20):
+                reply = self.rpc(f"MOUSE {x} {y} {button}")
+                if reply == "OK":
+                    break
+                assert reply == "BUSY", reply
+                self.settle(1)
+            else:
+                raise AssertionError(("mouse did not accept report", x, y, button))
             self.settle()
 
     def tap(self, code, text=0):
@@ -78,10 +85,13 @@ class FinderDriver:
         raise AssertionError("no disk window")
 
     def open_icon(self, name):
-        for _ in range(30):
+        previous = None
+        for _ in range(256):
             rec = self.finder_slot(name)
             assert rec is not None, f"{name} is not in Finder's table"
+            assert rec[14] == 0 and not rec[15] & (2 | 16 | 32), (name, "not shown in disk window", rec[13:16])
             w, win = self.disk_window()
+            assert win[3] == 0, "disk window is not by Icon"
             x, y, ww, wh = struct.unpack("<HHHH", win[5:13])
             ix = x - win[14] * 16 + 2 + struct.unpack("<H", rec[22:24])[0]
             iy = y + 48 + struct.unpack("<H", rec[24:26])[0] - win[4] * 16
@@ -89,10 +99,17 @@ class FinderDriver:
                 self.click(ix + 16, iy + 16)
                 self.click(ix + 16, iy + 16)
                 return
+            # A page jump can pass a partially visible icon or hit the thumb.
+            # Use the arrow for the final steps and whenever the page failed to move.
+            page = max(1, (wh - 64) // 16 - 1) * 16
+            moved = previous != win[4]
+            previous = win[4]
             if iy + 40 > y + wh - 16:
-                self.click(x + ww - 8, y + wh - 36)
+                skip = moved and iy - page >= y + 52
+                self.click(x + ww - 8, y + wh - (36 if skip else 24))
             elif iy < y + 52:
-                self.click(x + ww - 8, y + 70)
+                skip = moved and iy + page + 40 <= y + wh - 16
+                self.click(x + ww - 8, y + (70 if skip else 56))
             else:
                 raise AssertionError((name, "icon is off to the side", ix, iy))
         raise AssertionError((name, "could not scroll to the icon"))
