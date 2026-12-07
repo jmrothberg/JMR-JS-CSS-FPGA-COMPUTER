@@ -1,0 +1,75 @@
+{
+  "board": "KU5P Rev C",
+  "source_commit": "d5668a2ab34d43dc0ac3ceb516b43b7833054af4",
+  "display": {
+    "width": 800,
+    "height": 600,
+    "first_game_row": 22
+  },
+  "toolbox": {
+    "rom_id": "584053bb",
+    "capabilities": 98303,
+    "media_id": "MED2"
+  },
+  "ordinary_and_versioned": {
+    "packed_arrays": [
+      "Uint8Array",
+      "Uint16Array",
+      "Int16Array"
+    ],
+    "number_formats": [
+      "toFixed",
+      "toLocaleString(en-US) integer grouping"
+    ]
+  },
+  "versioned": [
+    "object methods",
+    "array spread",
+    "slice",
+    "splice",
+    "shift"
+  ],
+  "input": [
+    "code",
+    "location",
+    "timeStamp",
+    "repeat",
+    "pointerdown",
+    "pointermove",
+    "pointerup",
+    "pointer capture",
+    "dblclick"
+  ],
+  "canvas": [
+    "linear gradients",
+    "radial gradients",
+    "source-over",
+    "lighter",
+    "destination-out"
+  ],
+  "pcm": {
+    "voices": 4,
+    "loop": true,
+    "seek": true,
+    "currentTime": true
+  },
+  "limits": {
+    "ordinary_array": 128,
+    "object_properties": 32,
+    "names": 1024,
+    "name_bytes": 61440,
+    "globals": 1024,
+    "code_words": 49152
+  },
+  "programs": 48,
+  "resident_clients": 45,
+  "routed_slack_ns": {
+    "setup": 0.091,
+    "hold": 0.01
+  },
+  "physical_acceptance": "pending",
+  "sha256": {
+    "build/board/js_ku5p.bit": "a9ff37b1ab28bf5954f06488a9fdbc71db85ac421e89fd457900c424d17b0ff6",
+    "build/development.img": "53eadbf5efde944fb7674d56e3167d8093ba1a76a349ec5388c285825db9f150"
+  }
+}
