@@ -1,6 +1,6 @@
 {
   "board": "KU5P Rev C",
-  "source_commit": "2b9888115121970814b4952a5a4535620dca8216",
+  "source_commit": "d04a9702ba8b22decc7c63ea11104d040bdcfec9",
   "display": {
     "width": 800,
     "height": 600,
@@ -45,7 +45,10 @@
     "radial gradients",
     "source-over",
     "lighter",
-    "destination-out"
+    "destination-out",
+    "eight-lane palette search with exact RGB cache",
+    "hardware HUD text and cropped sprite blits",
+    "axis-aligned ellipse spans"
   ],
   "pcm": {
     "voices": 4,
@@ -64,13 +67,13 @@
   "programs": 48,
   "resident_clients": 45,
   "routed_slack_ns": {
-    "setup": 0.114,
-    "hold": 0.01
+    "setup": 0.121,
+    "hold": 0.009
   },
   "physical_acceptance": "pending",
   "sha256": {
-    "build/board/js_ku5p.bit": "125e06bb513c9a4b1875911fd50eb4b971dec81fab5126cfeaaea6c28ce05392",
-    "build/development.img": "70c712aa507edde1fbae723ad2b58d7982216edbcfb4bbb45f6476e3c622b875"
+    "build/board/js_ku5p.bit": "b1b8a735f334a8fd85e77e4af277d307f1c13390e259f35ebc907c58ac703968",
+    "build/development.img": "cdacee3ddfc4aab360b96576141031ad06554be570a70ae1b0ecc40dd2ead09a"
   },
   "compiler": [
     "packed dynamic RGB styles when no readback is needed",
