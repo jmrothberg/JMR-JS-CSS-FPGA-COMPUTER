@@ -1,6 +1,7 @@
 """Run a card-authored Canvas and WAV program on the reference and Verilated VM."""
 import base64
 import os
+import re
 from pathlib import Path
 import shutil
 import sys
@@ -10,7 +11,7 @@ import wave
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from functional_model.jsb_format import ProgramImage, build_artx
+from functional_model.jsb_format import ProgramImage, build_artx, _name_hash
 from hardware_model.js_vm import JsHwVm, value_unpack_number, value_pack_tagged, VALUE_KIND_BOOL
 from runtime.backend import parse_status_kv
 from runtime.sim_backend import SimBackend
@@ -38,13 +39,17 @@ c.save();c.globalCompositeOperation="lighter";c.fillStyle=2;c.fillRect(80,50,1,1
 c.globalCompositeOperation="destination-out";c.fillRect(82,50,1,1);c.restore();
 c.fillStyle=3;c.fillRect(83,50,1,1);
 var im=new Image();im.src="jmr:spr:0";c.setTransform(0,1,-1,0,70,60);c.drawImage(im,0,0);c.setTransform();c.drawImage(im,55,67);
+c.fillStyle=3;c.font="16px monospace";c.fillText("A",12,68);
+c.font="14px monospace";c.fillText("A",32,68);
+c.fillStyle=2;c.beginPath();c.ellipse(62,36,6,3,0,0,2*Math.PI);c.fill();
+c.drawImage(im,0,0,2,2,72.2,29.2,4.2,4.2);
 var a=new Audio("chime.wav"),b=new Audio();b.src="CHIME.WAV";
 var played=a.play() && b.play(),overlap=a.channel!==b.channel;
 var first=a.channel;a.currentTime=0;var restarted=a.play() && first===a.channel;
 b.pause();var stopped=b.channel===-1;var stereo=stereoPlay();var end=42;
 </script>'''
 EXPECTED = {"played": True, "overlap": True, "restarted": True, "stopped": True, "stereo": True, "end": 42}
-PIXELS = {(80,50):2,(81,50):5,(82,50):0,(83,50):3,(8,20): 0, (8,22): 2, (10,30): 2, (11,31): 5, (24,43): 3,
+PIXELS = {(16,52):3,(36,54):3,(62,36):2,(62,32):0,(72,29):2,(75,29):3,(72,32):4,(80,50):2,(81,50):5,(82,50):0,(83,50):3,(8,20): 0, (8,22): 2, (10,30): 2, (11,31): 5, (24,43): 3,
           (32,42): 4, (40,55): 3, (50,26): 2, (51,26): 6, (53,26): 4,
           (69,60): 2, (68,60): 4, (69,61): 3, (55,67): 2, (56,67): 3, (55,68): 4}
 
@@ -71,6 +76,13 @@ def check(directory):
     binary = directory / "MEDIA.JSH"
     binary.write_bytes(files["MEDIA.JSH"])
     image = ProgramImage(files["MEDIA.JSH"])
+    # The KU5P loader selects native method IDs by 16-bit hash. A glyph
+    # block matching "push" used to silently discard the next frame callback.
+    rtl = (ROOT / "rtl/engines/jmr_js_vm.sv").read_text()
+    reserved = {int(h) for h in re.findall(r"16'd(\d+)\)\s*id_", rtl)}
+    for literal in image.names:
+        if len(literal) > 32:
+            assert _name_hash(literal) not in reserved, literal[:24]
     model = JsHwVm()
     model.load_image(image)
     assert model.error is None, model.error

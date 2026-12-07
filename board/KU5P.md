@@ -60,6 +60,8 @@ Ordinary barrels in this port award 300 points. Nintendo’s arcade scoring shee
 
 Use `"use ku5p 1";` for versioned collections and methods. Use `<script data-ku5p-canvas>` for the full drawing API. A host build emits the usual native program image. The framebuffer uses the title’s 256 colors for gradients and blended pixels. [Game-writing guide](../P800.md)
 
+The span renderer caches exact RGB matches and searches eight palette entries per clock on a miss. Equal distances select the lowest index. The host compiler routes opaque upright sprites and whole-scale HUD text to native drawing hardware. Recompile with F8 or `make disk` to update existing binaries. Run `.venv/bin/python tests/check_game_jump.py` with the Verilated simulator to replay Space through landing on the disk’s unchanged SUPERMAR export.
+
 ## Versioned JavaScript
 
 Start an application script with `"use ku5p 1";` to select the KU5P language frontend. The host parses the source and emits ordinary JavaScript VM instructions. On the board, function calls, collections, exception propagation and drawing all execute on the FPGA JavaScript CPU. Existing disk applications keep their current compilation path. A scalar integer-loop regression checks byte-for-byte identical instructions in both language versions.

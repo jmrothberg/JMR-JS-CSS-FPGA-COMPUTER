@@ -35,6 +35,14 @@ module tb_media;
         if(result==32'hffffffff)$fatal(1,"rejected op %d",code);
         req=0;repeat(2)@(negedge clk);
     endtask
+    task automatic set_color(input logic [7:0] index,input logic [23:0] rgb);
+        @(negedge clk);pal_we=1;pal_addr=index;pal_rgb=rgb;
+        @(negedge clk);pal_we=0;
+    endtask
+    task automatic check_color(input logic [23:0] rgb,input logic [7:0] expected);
+        cmd(21,(26<<16)+10,1,{8'hff,rgb});
+        if(surface[20810]!==expected)$fatal(1,"RGB %h returned %d, expected %d",rgb,surface[20810],expected);
+    endtask
     task automatic sample(input integer expected);
         frame_tick=1;@(negedge clk);frame_tick=0;repeat(12)@(negedge clk);
         if($signed(pcm_mix)!=expected)$fatal(1,"mix %d wanted %d",pcm_mix,expected);
@@ -61,6 +69,24 @@ module tb_media;
         cmd(24,(24<<16)+2,1,32'hff000004);
         if(surface[19202]!=0)$fatal(1,"destination-out");
         cmd(20,9,0,0);
+        // Search the last bank and verify that equal distances choose
+        // the lower palette index even across different pipeline groups.
+        set_color(255,24'h345678);set_color(9,24'h34567a);
+        check_color(24'h345678,255);
+        check_color(24'h345679,9);
+        set_color(10,24'h345279); // same cache address as 345678
+        repeat(1026)@(negedge clk);
+        check_color(24'h345678,255);check_color(24'h345279,10);
+        check_color(24'h345678,255);check_color(24'h00ff00,3);
+        check_color(24'h345678,255);
+        // A palette upload must invalidate both the last pixel and the RAM.
+        set_color(255,24'h101010);
+        check_color(24'h345678,9);
+        set_color(8,24'h34567a);
+        check_color(24'h34567a,8);
+        // Touch all lanes and pipeline groups after a complete palette reload.
+        for(int i=0;i<256;i++)set_color(8'(i),{8'(i),8'(255-i),8'(i^85)});
+        for(int i=0;i<256;i++)check_color({8'(i),8'(255-i),8'(i^85)},8'(i));
         cmd(17,0,10,0);cmd(17,1,8'hfc,0);cmd(17,2,30,0);
         cmd(18,0,65536,3);cmd(19,0,1,2);
         sample(-4);cmd(25,0,1,0);if(result!=1)$fatal(1,"position");

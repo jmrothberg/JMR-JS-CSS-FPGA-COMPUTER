@@ -1713,6 +1713,20 @@ static int jsh_load_mem(const std::vector<uint8_t>& b) {
             rp->jmr_js_core__DOT__g_sram__DOT__u_sram__DOT__mem[plen / 2] =
                 (uint16_t)b[poff + plen - 1];
         uint32_t pal_n = plen < 768u ? plen : 768u;
+        // JSHLOAD bypasses the physical palette upload strobe. Mirror its
+        // bank writes and invalidate the two RGB lookup caches here too.
+        VlUnpacked<IData, 32> *banks[] = {
+            &rp->jmr_js_core__DOT__media__DOT__colors__BRA__0__KET____DOT__bank,
+            &rp->jmr_js_core__DOT__media__DOT__colors__BRA__1__KET____DOT__bank,
+            &rp->jmr_js_core__DOT__media__DOT__colors__BRA__2__KET____DOT__bank,
+            &rp->jmr_js_core__DOT__media__DOT__colors__BRA__3__KET____DOT__bank,
+            &rp->jmr_js_core__DOT__media__DOT__colors__BRA__4__KET____DOT__bank,
+            &rp->jmr_js_core__DOT__media__DOT__colors__BRA__5__KET____DOT__bank,
+            &rp->jmr_js_core__DOT__media__DOT__colors__BRA__6__KET____DOT__bank,
+            &rp->jmr_js_core__DOT__media__DOT__colors__BRA__7__KET____DOT__bank,
+        };
+        rp->jmr_js_core__DOT__media__DOT__cache_valid = 0;
+        rp->jmr_js_core__DOT__media__DOT__scrub = 0;
         for (uint32_t pi = 0; pi + 2 < pal_n; pi += 3) {
             uint32_t rgb = ((uint32_t)b[poff + pi] << 16)
                          | ((uint32_t)b[poff + pi + 1] << 8)
@@ -1720,6 +1734,7 @@ static int jsh_load_mem(const std::vector<uint8_t>& b) {
             rp->jmr_js_core__DOT__u_palette__DOT__mem[pi / 3] = rgb;
             // Physical RUN broadcasts each palette write to scanout and the span engine.
             rp->jmr_js_core__DOT__media__DOT__palette[pi / 3] = rgb;
+            (*banks[(pi / 3) & 7])[(pi / 3) >> 3] = rgb;
         }
     }
     return 0;
