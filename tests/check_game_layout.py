@@ -6,6 +6,12 @@ from functional_model.jsb_format import ProgramImage
 from hardware_model.js_vm import JsHwVm
 
 def run():
+    from functional_model.game_layout import layout
+    records = """function sortedCopy(a){var v=a.slice(0);v.sort(function(x,y){return y.z-x.z;});return v;}
+    var data=[{z:1},{z:3},{z:2},{z:3},{z:0}];var a=sortedCopy(data);
+    var ok=a[0]===data[1]&&a[1]===data[3]&&a[2].z===2&&a[3].z===1&&a[4].z===0;"""
+    assert "_jmr_order_down_z" in layout(records)
+    compare(layout(records), {"ok":True})
     names=','.join('p'+str(i) for i in range(18))
     args=','.join(map(str,range(18)))
     compare(f'function total({names}){{return p0+p15+p16+p17;}}var sum=total({args});',{'sum':48})
