@@ -39,6 +39,6 @@ Connect FT2232 and leave the board at Finder. Selecting the HTML includes its ar
 
 The host compiler handles large grids, fixed-layout records and extra arguments on direct calls. Use `Float32Array` for fractional motion. Assign the supplied PNG filename to `image.src` for matching artwork in Chrome and on the board.
 
-[Game features](JAVASCRIPT_ADDITIONS.md) · [Build and board checks](NEXT_BITSTREAM.md)
+[Game speed review](GAME_SPEED.md) · [Game features](JAVASCRIPT_ADDITIONS.md) · [Build and board checks](NEXT_BITSTREAM.md)
 
 [Game storage](storage/) · [P800 game-writing guide](P800.md) · [KU5P board and installation](board/) · [Processor RTL](rtl/) · [Disk and transfer tools](tools/) · [Archived machines](archive/)

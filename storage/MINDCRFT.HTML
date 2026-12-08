@@ -67,7 +67,7 @@ function cast(ox,oy,oz,rx,ry,rz,limit){
  }
 }
 function aim(){
- dx=sine(yaw)*cosine(pitch);dy=sine(pitch);dz=cosine(yaw)*cosine(pitch);
+ var cpAim=cosine(pitch);dx=sine(yaw)*cpAim;dy=sine(pitch);dz=cosine(yaw)*cpAim;
  cast(px,py,pz,dx,dy,dz,5);
 }
 function solid(x,y,z){return get(Math.floor(x),Math.floor(y),Math.floor(z))!==0;}
@@ -135,7 +135,8 @@ function motion(){
  a=a+lookY;lookY=0;
  if(a!==0){pitch=pitch+a;if(pitch>1.1)pitch=1.1;if(pitch<-1.1)pitch=-1.1;change=1;}
  f=0;s=0;if(keys[87])f=0.18;if(keys[83])f=-0.18;if(keys[65])s=-0.18;if(keys[68])s=0.18;
- nx=px+sine(yaw)*f+cosine(yaw)*s;nz=pz+cosine(yaw)*f-sine(yaw)*s;
+ var syaw=sine(yaw),cyaw=cosine(yaw);
+ nx=px+syaw*f+cyaw*s;nz=pz+cyaw*f-syaw*s;
  if(nx!==px&&free(nx,py,pz)){px=nx;change=1;}if(nz!==pz&&free(px,py,nz)){pz=nz;change=1;}
  v=py;if(fly){if(keys[32])v=v+0.18;if(keys[16])v=v-0.18;vel=0;}
  else{if(keys[32]&&ground){vel=0.32;ground=0;}vel=vel-0.045;if(vel<-0.5)vel=-0.5;v=v+vel;}
@@ -201,9 +202,13 @@ function renderBand(){
  var x,y,u,v,rx,ry,rz,col,size;
  size=quality;
  if(painting===0){cx=px;cy=py;cz=pz;ca=yaw;cp=pitch;cs=cosine(ca);sn=sine(ca);pc=cosine(cp);ps=sine(cp);row=0;painting=1;dirty=0;}
- for(y=row;y<row+size*4&&y<416;y=y+size){for(x=0;x<640;x=x+size){
- u=(x+size*0.5-320)/360;v=(208-y-size*0.5)/360;
- rx=sn*pc+u*cs-v*sn*ps;ry=ps+v*pc;rz=cs*pc-u*sn-v*cs*ps;
+ for(y=row;y<row+size*4&&y<416;y=y+size){
+ var rowV=(208-y-size*0.5)/360;
+ var xSlope=rowV*sn*ps,zSlope=rowV*cs*ps;
+ ry=ps+rowV*pc;
+ for(x=0;x<640;x=x+size){
+ u=(x+size*0.5-320)/360;
+ rx=sn*pc+u*cs-xSlope;rz=cs*pc-u*sn-zSlope;
  cast(cx,cy,cz,rx,ry,rz,20);
  if(hit){
  u=cx+rx*dist;v=cy+ry*dist;

@@ -36,7 +36,13 @@ var state = {
 
 function rnd(lo, hi) { return lo + Math.random() * (hi - lo); }
 
+// All props advance by the same distance. Only membership changes depth order.
+var orderedProps = null;
+var finishGate = null;
+
 function reset() {
+  orderedProps = null;
+  finishGate = null;
   state.player.x = 400;
   state.player.tilt = 0;
   state.player.cool = 0;
@@ -67,11 +73,13 @@ function reset() {
 
 function addPylon(z, side) {
   if (state.props.length > 110) return;
+  orderedProps = null;
   state.props.push({kind: 0, z: z, side: side, h: rnd(70, 130)});
 }
 
 function addGate(z) {
   if (state.props.length > 110) return;
+  orderedProps = null;
   state.props.push({kind: 1, z: z, wide: rnd(150, 235), top: rnd(120, 165), done: 0});
 }
 
@@ -112,18 +120,25 @@ function drawShip() {
   ctx.globalAlpha = 1;
 }
 
-function drawProps() {
-  var i, p, z;
+function orderProps() {
   var list = state.props.slice(0);
   list.sort(function (a, b) { return b.z - a.z; });
+  return list;
+}
+
+function drawProps() {
+  var i, p, z;
+  if (orderedProps === null) orderedProps = orderProps();
+  var list = orderedProps;
   for (i = 0; i < list.length; i++) {
     p = list[i];
     z = p.z;
-    if (z < 14 || z > 2400) continue;
+    if (p.kind === 2 || z < 14 || z > 2400) continue;
     if (p.kind === 0) {
       var wx = p.side * 268;
       var bx = px(wx, z), by = py(0, z);
-      var tx = px(wx, z), ty = py(p.h, z);
+      if (bx < -12 || bx > 812) continue;
+      var tx = bx, ty = py(p.h, z);
       var fade = Math.min(1, (2400 - z) / 1400);
       ctx.globalAlpha = 0.35 + 0.65 * fade;
       line(bx, by, tx, ty, p.side < 0 ? "#FF4E9B" : "#FF4E9B", 2);
@@ -169,8 +184,8 @@ function drawDrones() {
   for (i = 0; i < list.length; i++) {
     d = list[i];
     if (d.dead || d.z < 12) continue;
-    sx = px(d.x + Math.sin(state.t * 0.03 + d.ph) * 26, d.z);
-    sy = py(d.y, d.z);
+    sx = d.screenX;
+    sy = d.screenY;
     r = Math.max(3, FOCAL * 34 / d.z);
     if (sx < -40 || sx > 840) continue;
     ctx.strokeStyle = "#FF3B3B"; ctx.lineWidth = 2;
@@ -281,6 +296,7 @@ function frame() {
       }
       state.props[i] = state.props[state.props.length - 1];
       state.props.pop();
+      orderedProps = null;
     }
   }
   // keep pylons spawning
@@ -297,7 +313,9 @@ function frame() {
   }
   if (!state.finishSpawned && state.dist > state.course - 2600) {
     state.finishSpawned = 1;
-    state.props.push({kind: 2, z: state.course - state.dist + 80, done: 0});
+    orderedProps = null;
+    finishGate = {kind: 2, z: state.course - state.dist + 80, done: 0};
+    state.props.push(finishGate);
   }
 
   // bullets
@@ -325,6 +343,9 @@ function frame() {
         if (state.lives <= 0) { state.lives = 0; state.over = 1; }
       }
       state.drones.splice(i, 1);
+    } else {
+      d.screenX = px(d.x + Math.sin(state.t * 0.03 + d.ph) * 26, d.z);
+      d.screenY = py(d.y, d.z);
     }
   }
 
@@ -334,8 +355,8 @@ function frame() {
     for (j = state.drones.length - 1; j >= 0; j--) {
       d = state.drones[j];
       if (d.dead || d.z < 20) continue;
-      sx = px(d.x + Math.sin(state.t * 0.03 + d.ph) * 26, d.z);
-      sy = py(d.y, d.z);
+      sx = d.screenX;
+      sy = d.screenY;
       r = Math.max(8, FOCAL * 34 / d.z);
       if (Math.abs(b.x - sx) < r + 6 && Math.abs(b.y - sy) < r + 6) {
         d.dead = 1;
@@ -360,14 +381,10 @@ function frame() {
   }
 
   // finish gate reached
-  if (!state.finishSpawned) { }
-  for (i = 0; i < state.props.length; i++) {
-    p = state.props[i];
-    if (p.kind === 2 && p.z < 60 && !state.won && !state.over) {
-      state.won = 1;
-      state.score += 500;
-      sound(2, 880, 12, 20, 60);
-    }
+  if (finishGate !== null && finishGate.z < 60 && !state.won && !state.over) {
+    state.won = 1;
+    state.score += 500;
+    sound(2, 880, 12, 20, 60);
   }
 
   // draw
@@ -389,9 +406,7 @@ function frame() {
   line(0, HORIZON, 800, HORIZON, "#0E2237", 1);
 
   drawProps();
-  for (i = 0; i < state.props.length; i++) {
-    if (state.props[i].kind === 2) drawFinish(state.props[i].z);
-  }
+  if (finishGate !== null) drawFinish(finishGate.z);
   drawDrones();
   drawBullets();
   drawBits();

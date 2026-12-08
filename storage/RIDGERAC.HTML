@@ -101,6 +101,9 @@ function clearField() {
 
 /* ---------- track ---------- */
 /* Short segmented mountain circuit: series of sine bends with elevation. */
+// Keep full precision. Each page fits a native array.
+var hillPages = [[],[],[],[],[],[],[],[]];
+var bendPages = [[],[],[],[],[],[],[],[]];
 function segCurve(i) {
   var phase = i % 240;
   if (phase < 60) return 0;
@@ -182,9 +185,14 @@ function renderRoad() {
   var prev = null;
   for (n = 0; n <= DRAWDIST; n++) {
     var idx = (baseIdx + n) % NSEG;
-    var curve = segCurve(idx);
+    var page = Math.floor(idx / 90), slot = idx % 90;
+    if (hillPages[page][slot] === undefined) {
+      hillPages[page][slot] = segHill(idx);
+      bendPages[page][slot] = segCurve(idx);
+    }
+    var curve = bendPages[page][slot];
     var worldZ = (baseIdx + n) * SEGLEN;
-    var wy = segHill(idx);
+    var wy = hillPages[page][slot];
     var off = (n === 0) ? -(curve * baseFrac) : 0;
     var cx = accX + off;
 

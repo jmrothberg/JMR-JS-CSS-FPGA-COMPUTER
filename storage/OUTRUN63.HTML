@@ -26,6 +26,18 @@ var roadXa = [];
 var roadYa = [];
 var roadXp = [];
 var roadWp = [];
+var roadScale = [];
+function prepareRoad() {
+  for (var i = 0; i < NSEG; i++) {
+    var sc = CAMD / ((i + 1) * SEGL);
+    roadScale[i] = sc;
+    roadYa[i] = HORIZON + sc * 290000;
+    roadWp[i] = sc * 1050 * 400;
+  }
+  roadYa[NSEG] = roadYa[NSEG - 1];
+  roadWp[NSEG] = roadWp[NSEG - 1];
+}
+prepareRoad();
 
 var keys = { up: 0, down: 0, left: 0, right: 0, space: 0 };
 
@@ -253,18 +265,14 @@ function drawRoad() {
   var i;
   for (i = 0; i < NSEG; i++) {
     var z = (i + 1) * SEGL;
-    var sc = CAMD / z;
+    var sc = roadScale[i];
     roadXa[i] = x;
-    roadYa[i] = HORIZON + sc * 290000;
     roadXp[i] = 400 + sc * (x - camx) * 400;
-    roadWp[i] = sc * 1050 * 400;
     x = x + dx;
     dx = dx + curveAt(state.dist + z);
   }
   roadXa[NSEG] = roadXa[NSEG - 1];
-  roadYa[NSEG] = roadYa[NSEG - 1];
   roadXp[NSEG] = roadXp[NSEG - 1];
-  roadWp[NSEG] = roadWp[NSEG - 1];
 
   for (i = NSEG - 1; i >= 0; i--) {
     seg(roadXp[i + 1], roadYa[i + 1], roadWp[i + 1],

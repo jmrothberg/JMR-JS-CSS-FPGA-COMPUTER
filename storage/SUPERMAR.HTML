@@ -126,7 +126,7 @@ function updatePlayer(dt) {
   var mvS = 0;
   var speed = 130;
   var fx = Math.sin(state.camYaw), fz = Math.cos(state.camYaw);
-  var rx = Math.cos(state.camYaw), rz = -Math.sin(state.camYaw);
+  var rx = fz, rz = -fx;
   var mx = fx * mvF + rx * mvS;
   var mz = fz * mvF + rz * mvS;
   var moving = Math.abs(mx) + Math.abs(mz) > 0.01;
@@ -265,12 +265,11 @@ function drawScene(dt) {
   }
 }
 
-function project(wx, wy, wz, yaw, camX, camY, camZ) {
+function project(wx, wy, wz, fx, fz, camX, camY, camZ) {
   var dx = wx - camX;
   var dy = wy - camY;
   var dz = wz - camZ;
-  var fx = Math.sin(yaw), fz = Math.cos(yaw);
-  var rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  var rx = fz, rz = -fx;
   var depth = dx * fx + dz * fz;
   if (depth < 20) depth = 20;
   var horiz = dx * rx + dz * rz;
@@ -282,35 +281,35 @@ var drawList = [];
 
 function byDepth(a, b) { return b.pr.d - a.pr.d; }
 
-function collectGeometry(yaw, camX, camY, camZ) {
+function collectGeometry(fx, fz, camX, camY, camZ) {
   drawList.length = 0;
   var i;
   var pr;
   for (i = 0; i < platforms.length; i++) {
     var pl = platforms[i];
-    pr = project(pl.x, pl.top, pl.z, yaw, camX, camY, camZ);
+    pr = project(pl.x, pl.top, pl.z, fx, fz, camX, camY, camZ);
     if (pr.d > 35) drawList.push({type: 0, ref: pl, pr: pr});
   }
-  pr = project(lift.x, lift.top, lift.z, yaw, camX, camY, camZ);
+  pr = project(lift.x, lift.top, lift.z, fx, fz, camX, camY, camZ);
   if (pr.d > 35) drawList.push({type: 1, ref: lift, pr: pr});
   for (i = 0; i < hazards.length; i++) {
     var h = hazards[i];
-    pr = project(h.x, h.top, h.z, yaw, camX, camY, camZ);
+    pr = project(h.x, h.top, h.z, fx, fz, camX, camY, camZ);
     if (pr.d > 35) drawList.push({type: 3, ref: h, pr: pr});
   }
   for (i = 0; i < shards.length; i++) {
     var sh = shards[i];
     if (!sh.got) {
-      pr = project(sh.x, sh.y, sh.z, yaw, camX, camY, camZ);
+      pr = project(sh.x, sh.y, sh.z, fx, fz, camX, camY, camZ);
       if (pr.d > 35) drawList.push({type: 2, ref: sh, pr: pr});
     }
   }
-  pr = project(gate.x, gate.y, gate.z, yaw, camX, camY, camZ);
+  pr = project(gate.x, gate.y, gate.z, fx, fz, camX, camY, camZ);
   if (pr.d > 35) drawList.push({type: 4, ref: gate, pr: pr});
 }
 
-function drawPlayerShadow(p, yaw, camX, camY, camZ, topY) {
-  var shp = project(p.x, topY, p.z, yaw, camX, camY, camZ);
+function drawPlayerShadow(p, fx, fz, camX, camY, camZ, topY) {
+  var shp = project(p.x, topY, p.z, fx, fz, camX, camY, camZ);
   var shs = clamp(shp.s, 0.35, 2.2);
   ctx.globalAlpha = 0.34;
   ctx.fillStyle = "#000000";
@@ -329,10 +328,10 @@ function drawLandDust(px, py, ps) {
   ctx.globalAlpha = 1;
 }
 
-function drawPlayerOnScreen(p, yaw, camX, camY, camZ) {
+function drawPlayerOnScreen(p, fx, fz, camX, camY, camZ) {
   var sup = supportBelow(p.x, p.z, p.y + 12);
-  if (sup !== null) drawPlayerShadow(p, yaw, camX, camY, camZ, sup.top + 1);
-  var pp = project(p.x, p.y + 30, p.z, yaw, camX, camY, camZ);
+  if (sup !== null) drawPlayerShadow(p, fx, fz, camX, camY, camZ, sup.top + 1);
+  var pp = project(p.x, p.y + 30, p.z, fx, fz, camX, camY, camZ);
   var ps = clamp(pp.s, 0.45, 2.8);
   var pose = 0;
   if (!p.grounded) pose = 2;
@@ -348,11 +347,11 @@ function drawPlayerOnScreen(p, yaw, camX, camY, camZ) {
 
 function drawWorld() {
   var p = state.player;
-  var yaw = state.camYaw;
-  var camX = p.x - Math.sin(yaw) * 230;
+  var fx = Math.sin(state.camYaw), fz = Math.cos(state.camYaw);
+  var camX = p.x - fx * 230;
   var camY = p.y + 118;
-  var camZ = p.z - Math.cos(yaw) * 230;
-  collectGeometry(yaw, camX, camY, camZ);
+  var camZ = p.z - fz * 230;
+  collectGeometry(fx, fz, camX, camY, camZ);
   drawList.sort(byDepth);
   for (var i = 0; i < drawList.length; i++) {
     var it = drawList[i];
@@ -362,7 +361,7 @@ function drawWorld() {
     else if (it.type === 3) drawHazardSprite(it.ref, it.pr);
     else drawGateSprite(it.ref, it.pr);
   }
-  drawPlayerOnScreen(p, yaw, camX, camY, camZ);
+  drawPlayerOnScreen(p, fx, fz, camX, camY, camZ);
 }
 
 function drawPlatformSprite(pl, pr, final) {
