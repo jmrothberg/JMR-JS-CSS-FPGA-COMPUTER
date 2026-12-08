@@ -610,11 +610,8 @@ module jmr_js_vm #(
     localparam int LONG_PHYS = 128;  // 2^7  - write slices are [6:0]
     localparam int OBJ_RING = MAX_OBJ / 2; // wrap point: boot heap stays below
     localparam int OBJ_SLOTS = 32; // property slots per object (Object.assign)
-    // Two-tier arrays, same total bits as 512×128: short 1024×32 (nested
-    // number-array maps / JSON clones) plus long 256×128 (push past 32).
-    // Handle stays put on promote (varr_long + varr_lidx). Overflow loud.
-    // Same 65536 × 64b words as 1024×32+256×128 (leftover BRAM). More short
-    // handles for nested map + JSON clones; long bank still covers push>32.
+    // Each short array keeps its handle when promoted to a 256-word row.
+    // The 8-bit length leaves the final word unused.
     localparam int MAX_ARR_SHORT = 1536;
     localparam int ARR_SHORT_CAP = 32;
     // Measured long-array (len>32) peak in play is 2; INVADERS bunkers use 4.
@@ -642,17 +639,17 @@ module jmr_js_vm #(
     localparam logic [15:0] CLS_ENV = 16'hFFEA;    // live lexical env (FM env dict)
     localparam int JSON_CAP = 8192; // VM-capped scratch; loud overflow, not title-sized
     localparam int JSON_STK = 32;
-    localparam int ARR_CAP = 128;
+    localparam int ARR_CAP = 255;
     // 1-D slot SRAM: two-tier concat, not MAX_ARR×ARR_CAP (that would be
     // 1280×128). Short aid*32+slot with aid[10:0] (0..1535); long
-    // VARR_SHORT_WORDS+lidx*128+slot. aid[9:0] aliased 1024..1535 onto
+    // VARR_SHORT_WORDS+lidx*256+slot. aid[9:0] aliased 1024..1535 onto
     // 0..511 (PACMAN map[0].length undefined at arr>1024 → finder 241).
     // Object slot field is 5 bits (OBJ_SLOTS=32). Array slot field is
-    // 7 bits (ARR_CAP=128). Same memories for tagged and Value64
+    // 8 bits (ARR_CAP=255). Same memories for tagged and Value64
     // (tagged val is the low 32 bits).
     localparam int VOBJ_WORDS = MAX_OBJ * OBJ_SLOTS;
     localparam int VARR_SHORT_WORDS = MAX_ARR_SHORT * ARR_SHORT_CAP;
-    localparam int VARR_WORDS = VARR_SHORT_WORDS + MAX_ARR_LONG * ARR_CAP;
+    localparam int VARR_WORDS = VARR_SHORT_WORDS + MAX_ARR_LONG * 256;
     localparam int VENV_WORDS = ENV_DEPTH * ENV_SLOTS;
     localparam int VOBJ_AW = $clog2(VOBJ_WORDS);
     localparam int VARR_AW = $clog2(VARR_WORDS);
@@ -1521,7 +1518,7 @@ module jmr_js_vm #(
     (* ram_style = "block" *) logic [79:0] vobj_slot_c3 [0:2047]  /*verilator public_flat_rd*/;
     (* ram_style = "block" *) logic [63:0] varr_slot_c0 [0:32767] /*verilator public_flat_rd*/;
     (* ram_style = "block" *) logic [63:0] varr_slot_c1 [0:16383] /*verilator public_flat_rd*/;
-    (* ram_style = "ultra" *) logic [63:0] varr_slot_c2 [0:16383]  /*verilator public_flat_rd*/;
+    (* ram_style = "ultra" *) logic [63:0] varr_slot_c2 [0:32767]  /*verilator public_flat_rd*/;
     // Packed env slot {key[9:0], val[63:0]} in low 74 of 80. 1W1R like vobj.
     (* ram_style = "block" *) logic [79:0] venv_slot_c0 [0:4095] /*verilator public_flat_rd*/;
     (* ram_style = "block" *) logic [79:0] venv_slot_c1 [0:2047] /*verilator public_flat_rd*/;
@@ -1713,7 +1710,7 @@ module jmr_js_vm #(
     // raddr this clock, varr_long_rdata / varr_lidx_rdata next (never peek).
     function automatic [VARR_AW-1:0] varr_slot_addr;
         input [11:0] aid;
-        input [6:0] slot;
+        input [7:0] slot;
         begin
             // Linear 1-D (same as sim/sim_main.cpp varr_addr). Packed
             // {1'b0,aid[9:0],slot[4:0]} only had 1024 unique short rows.
@@ -1754,8 +1751,8 @@ module jmr_js_vm #(
     logic [9:0]  hp_eid /*verilator public_flat_rd*/;
     logic [4:0]  hp_slot_ff;
     logic [4:0]  hp_slot;
-    logic [6:0]  hp_aslot_ff;
-    logic [6:0]  hp_aslot;
+    logic [7:0]  hp_aslot_ff;
+    logic [7:0]  hp_aslot;
     logic [5:0]  hp_len_ff;
     logic [5:0]  hp_len;
     logic [7:0]  hp_alen_ff, hp_lim_ff;
@@ -2436,7 +2433,7 @@ module jmr_js_vm #(
             hp_slot_pend <= 1'b1;
         end
     endtask
-    task automatic hs_hp_aslot(input logic [6:0] v); hp_aslot_ff <= v; hs_m_hp_aslot <= 1'b1; endtask
+    task automatic hs_hp_aslot(input logic [7:0] v); hp_aslot_ff <= v; hs_m_hp_aslot <= 1'b1; endtask
     task automatic hs_hp_len(input logic [5:0] v); hp_len_ff <= v; hs_m_hp_len <= 1'b1; endtask
     task automatic hs_hp_alen(input logic [7:0] v); hp_alen_ff <= v; hs_m_hp_alen <= 1'b1; endtask
     task automatic hs_hp_lim(input logic [7:0] v); hp_lim_ff <= v; hs_m_hp_lim <= 1'b1; endtask
@@ -2559,11 +2556,11 @@ module jmr_js_vm #(
             else if (varr_waddr < 16'd49152)
                 varr_slot_c1[varr_waddr[13:0] & 14'h3FFF] <= varr_wdata;
             else
-                varr_slot_c2[varr_waddr[13:0]] <= varr_wdata;
+                varr_slot_c2[varr_waddr[14:0] ^ 15'h4000] <= varr_wdata;
         end
         varr_r_c0 <= varr_slot_c0[varr_raddr[14:0]];
         varr_r_c1 <= varr_slot_c1[(varr_raddr - 16'd32768) & 16'h3FFF];
-        varr_r_c2 <= varr_slot_c2[varr_raddr[13:0]];
+        varr_r_c2 <= varr_slot_c2[varr_raddr[14:0] ^ 15'h4000];
         varr_rsel <= (varr_raddr < 16'd32768) ? 2'd0 :
                      (varr_raddr < 16'd49152) ? 2'd1 : 2'd2;
         if (venv_we) begin
@@ -2655,20 +2652,20 @@ module jmr_js_vm #(
             S_V64_GC_OBJ:
                 vobj_raddr = VOBJ_AW'({vgc_cur[12:0], vgc_slot_i[4:0]});
             S_V64_GC_ARR:
-                varr_raddr = varr_slot_addr(vgc_cur[11:0], vgc_slot_i[6:0]);
+                varr_raddr = varr_slot_addr(vgc_cur[11:0], vgc_slot_i[7:0]);
             S_V64_GC_ENV:
                 if (vgc_slot_i != 0)
                     venv_raddr = VENV_AW'(
                         {vgc_cur[9:0], vgc_slot_i[3:0] - 4'd1}
                     );
             S_V64_FOREACH:
-                varr_raddr = varr_slot_addr(e64_vfe_arr_q[11:0], e64_vfe_i_q[6:0]);
+                varr_raddr = varr_slot_addr(e64_vfe_arr_q[11:0], e64_vfe_i_q[7:0]);
             S_JOIN:
-                varr_raddr = varr_slot_addr(jn_arr, jn_i[6:0]);
+                varr_raddr = varr_slot_addr(jn_arr, jn_i[7:0]);
             S_V64_JSON:
                 if (js_sp != 0) begin
                     varr_raddr = varr_slot_addr(
-                        vjs_val[js_sp - 6'd1][11:0], js_i[js_sp - 6'd1][6:0]
+                        vjs_val[js_sp - 6'd1][11:0], js_i[js_sp - 6'd1][7:0]
                     );
                     vobj_raddr = VOBJ_AW'(
                         {vjs_val[js_sp - 6'd1][12:0], js_i[js_sp - 6'd1][4:0]}
@@ -2831,7 +2828,7 @@ module jmr_js_vm #(
     logic e64_fb_swap_q;
     logic [11:0] e64_hp_aid_q;
     logic [7:0] e64_hp_alen_q;
-    logic [6:0] e64_hp_aslot_q;
+    logic [7:0] e64_hp_aslot_q;
     logic [3:0] e64_hp_cmd_q;
     logic [9:0] e64_hp_eid_q /*verilator public_flat_rd*/;
     logic e64_hp_env_q;
@@ -6687,7 +6684,7 @@ module jmr_js_vm #(
                         end else begin
                             hs_hp_cmd(HP_AGETI);
                             hs_hp_aid(sl_src);
-                            hs_hp_aslot(sl_i[6:0]);
+                            hs_hp_aslot(sl_i[7:0]);
                             hs_hp_alen(sl_end);
                             hs_hp_ret(S_V64_SLICE);
                             hs_hp_phase(3'd1);
@@ -6697,7 +6694,7 @@ module jmr_js_vm #(
                         hs_hp_cmd(HP_ASETI);
                         hs_hp_from_stack(1'b0);
                         hs_hp_aid(sl_dst);
-                        hs_hp_aslot(sl_di[6:0]);
+                        hs_hp_aslot(sl_di[7:0]);
                         hs_hp_wval(hp_rval);
                         hs_hp_ret(S_V64_SLICE);
                         hs_hp_phase(3'd0);
@@ -6770,7 +6767,7 @@ module jmr_js_vm #(
                         end else begin
                             hs_hp_cmd(HP_AGETI);
                             hs_hp_aid(e64_vfe_arr_q[11:0]);
-                            hs_hp_aslot(so_j[6:0]);
+                            hs_hp_aslot(so_j[7:0]);
                             hs_hp_alen(e64_vfe_len_q);
                             hs_hp_ret(S_V64_SORT);
                             hs_hp_phase(3'd1);
@@ -6780,7 +6777,7 @@ module jmr_js_vm #(
                         so_a <= hp_rval;
                         hs_hp_cmd(HP_AGETI);
                         hs_hp_aid(e64_vfe_arr_q[11:0]);
-                        hs_hp_aslot(7'(so_j + 8'd1));
+                        hs_hp_aslot(8'(so_j + 8'd1));
                         hs_hp_alen(e64_vfe_len_q);
                         hs_hp_ret(S_V64_SORT);
                         hs_hp_phase(3'd2);
@@ -6824,7 +6821,7 @@ module jmr_js_vm #(
                             hs_hp_cmd(HP_ASETI);
                             hs_hp_from_stack(1'b0);
                             hs_hp_aid(e64_vfe_arr_q[11:0]);
-                            hs_hp_aslot(so_j[6:0]);
+                            hs_hp_aslot(so_j[7:0]);
                             hs_hp_wval(so_b);
                             hs_hp_ret(S_V64_SORT);
                             hs_hp_phase(3'd4);
@@ -6837,7 +6834,7 @@ module jmr_js_vm #(
                         hs_hp_cmd(HP_ASETI);
                         hs_hp_from_stack(1'b0);
                         hs_hp_aid(e64_vfe_arr_q[11:0]);
-                        hs_hp_aslot(7'(so_j + 8'd1));
+                        hs_hp_aslot(8'(so_j + 8'd1));
                         hs_hp_wval(so_a);
                         hs_hp_ret(S_V64_SORT);
                         hs_hp_phase(3'd0);
@@ -10666,7 +10663,7 @@ module jmr_js_vm #(
                         end
                         2: begin
                             if(bs_page>=bs_pages)begin bs_scan<=0;bs_phase<=12;end
-                            else begin hs_hp_aid(bs_outer);hs_hp_aslot(bs_page[6:0]);bs_phase<=3;end
+                            else begin hs_hp_aid(bs_outer);hs_hp_aslot(bs_page[7:0]);bs_phase<=3;end
                         end
                         3: bs_phase<=4; // Metadata changes the short/long element address.
                         4: bs_phase<=5;
@@ -10683,7 +10680,7 @@ module jmr_js_vm #(
                         end
                         8: begin
                             if(bs_byte>=bs_bytes)begin bs_page<=bs_page+1;bs_phase<=2;end
-                            else begin hs_hp_aslot(bs_byte[6:0]);bs_phase<=9;end
+                            else begin hs_hp_aslot(bs_byte[7:0]);bs_phase<=9;end
                         end
                         9: bs_phase<=10;
                         10: begin
@@ -11417,7 +11414,7 @@ module jmr_js_vm #(
                             hs_st(hp_ret);
                     end else if (hp_cmd == HP_SPLICE) begin
                         hs_hp_wval(varr_rdata);
-                        hs_hp_aslot(hp_aslot - hp_lim[6:0]);
+                        hs_hp_aslot(hp_aslot - hp_lim[7:0]);
                         hs_st(S_HEAP_AWR);
                     end else if (hp_cmd == HP_ASSIGN) begin
                         if (hp_phase == 3'd3) begin
@@ -11781,8 +11778,8 @@ module jmr_js_vm #(
                             hs_st(S_HEAP_AWR);
                         end
                     end else if (hp_cmd == HP_SPLICE) begin
-                        if (hp_aslot + hp_lim[6:0] + 7'd1 < hp_alen) begin
-                            hs_hp_aslot(hp_aslot + hp_lim[6:0] + 7'd1);
+                        if (hp_aslot + hp_lim[7:0] + 7'd1 < hp_alen) begin
+                            hs_hp_aslot(hp_aslot + hp_lim[7:0] + 7'd1);
                             hs_st(S_HEAP_WAIT);
                         end else
                             hs_st(hp_ret);
@@ -11830,7 +11827,7 @@ module jmr_js_vm #(
                         hs_hp_phase(3'd0);
                         hs_st(S_HEAP_FILL);
                     end else if (hp_cmd == HP_ARRSET) begin
-                        hs_hp_aslot(hp_lim[6:0]);
+                        hs_hp_aslot(hp_lim[7:0]);
                         hs_hp_wval(hp_rval);
                         hs_hp_phase(3'd0);
                         hs_st(S_HEAP_AWR);
@@ -12116,7 +12113,7 @@ module jmr_js_vm #(
                         end
                     end else if (hp_phase == 3'd0) begin
                         hs_hp_cmd(HP_AGETI);
-                        hs_hp_aslot(dc_i[6:0]);
+                        hs_hp_aslot(dc_i[7:0]);
                         hs_hp_alen(varr_len_rdata);
                         hs_hp_ret(S_ARR_PROMOTE);
                         hs_hp_phase(3'd1);
@@ -12125,7 +12122,7 @@ module jmr_js_vm #(
                     end else begin
                         hs_hp_cmd(HP_ASETI);
                         hs_hp_from_stack(1'b0);
-                        hs_hp_aslot(dc_i[6:0]);
+                        hs_hp_aslot(dc_i[7:0]);
                         hs_hp_wval(hp_rval);
                         hs_hp_ret(S_ARR_PROMOTE);
                         hs_hp_phase(3'd0);
@@ -12477,7 +12474,7 @@ module jmr_js_vm #(
                 S_V64_FE_ELEM: begin
                     // findIndex: the AGETI slot IS the matched index.
                     vst_wr(vfe_base, e64_vfe_findidx_q
-                        ? v64_int32_number({25'd0, hp_aslot})
+                        ? v64_int32_number({24'd0, hp_aslot})
                         : hp_rval);
                     hs_vsp(vfe_base + 12'd1);
                     hs_ip(vfe_ret);
@@ -12507,7 +12504,7 @@ module jmr_js_vm #(
                             hs_hp_cmd(HP_ASETI);
                             hs_hp_from_stack(1'b0);
                             hs_hp_aid(vfe_map[11:0]);
-                            hs_hp_aslot(fl[6:0]);
+                            hs_hp_aslot(fl[7:0]);
                             hs_hp_wval(hp_rval);
                             hs_hp_ret(S_V64_FOREACH);
                             hs_st(S_HEAP_AWR);

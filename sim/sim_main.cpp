@@ -50,7 +50,7 @@ static void finder_print_responses() {
 
 
 // CHECKPOINT/OBJPEEK peek 1-D SRAM (not a third hardware port).
-// Match rtl/engines/jmr_js_vm.sv two-tier arrays (1536×32 + 128×128).
+// Match rtl/engines/jmr_js_vm.sv two-tier arrays (1536×32 + 128×256).
 
 // The completed image lives in UltraRAM. Each palette index occupies
 // nine physical bits. Some pixels straddle a Verilator 32-bit limb.
@@ -194,7 +194,7 @@ static const unsigned VM_ARR_SHORT_CAP = 32u;
 static const unsigned VM_MAX_VARS = 1024u;   // track rtl MAX_VARS
 static const unsigned VM_MAX_ARR_LONG = 128u; // track rtl
 static const unsigned VM_MAX_ARR = 1664u;  // SHORT+LONG; track rtl
-static const unsigned VM_ARR_CAP = 128u;
+static const unsigned VM_ARR_CAP = 255u;
 static const unsigned VM_VARR_SHORT_WORDS = VM_MAX_ARR_SHORT * VM_ARR_SHORT_CAP;
 static const unsigned VM_ENV_DEPTH = 384u; // track rtl
 static const unsigned VM_ENV_SLOTS = 16u;
@@ -208,7 +208,7 @@ static inline unsigned varr_addr(Vjmr_js_core___024root* r, unsigned h, unsigned
         unsigned phys = unsigned(r->jmr_js_core__DOT__u_vm__DOT__varr_lidx[h]);
         if (phys >= VM_MAX_ARR_LONG) phys = 0;
         if (e >= VM_ARR_CAP) e = VM_ARR_CAP - 1u;
-        return VM_VARR_SHORT_WORDS + (phys * VM_ARR_CAP) + e;
+        return VM_VARR_SHORT_WORDS + (phys * 256u) + e;
     }
     if (e >= VM_ARR_SHORT_CAP) e = VM_ARR_SHORT_CAP - 1u;
     return (h * VM_ARR_SHORT_CAP) + e;
@@ -231,7 +231,7 @@ template <typename R>
 static inline uint64_t varr_word(R* r, unsigned a) {
     if (a < 32768u) return uint64_t(r->jmr_js_core__DOT__u_vm__DOT__varr_slot_c0[a]);
     if (a < 49152u) return uint64_t(r->jmr_js_core__DOT__u_vm__DOT__varr_slot_c1[a - 32768u]);
-    return uint64_t(r->jmr_js_core__DOT__u_vm__DOT__varr_slot_c2[(a - 49152u) & 16383u]);
+    return uint64_t(r->jmr_js_core__DOT__u_vm__DOT__varr_slot_c2[(a - 49152u) & 32767u]);
 }
 template <typename R>
 static inline const auto& venv_word(R* r, unsigned a) {

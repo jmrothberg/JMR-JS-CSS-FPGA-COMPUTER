@@ -38,7 +38,7 @@ c.fillStyle=glow;c.fillRect(80,50,3,1);
 c.save();c.globalCompositeOperation="lighter";c.fillStyle=2;c.fillRect(80,50,1,1);
 c.globalCompositeOperation="destination-out";c.fillRect(82,50,1,1);c.restore();
 c.fillStyle=3;c.fillRect(83,50,1,1);
-var im=new Image();im.src="jmr:spr:0";c.setTransform(0,1,-1,0,70,60);c.drawImage(im,0,0);c.setTransform();c.drawImage(im,55,67);
+var im=new Image();var unloaded=!im.complete;im.src="jmr:spr:0";var ready=im.complete,iw=im.naturalWidth,ih=im.naturalHeight;c.setTransform(0,1,-1,0,70,60);c.drawImage(im,0,0);c.setTransform();c.drawImage(im,55,67);
 c.fillStyle=3;c.font="16px monospace";c.fillText("A",12,68);
 c.font="14px monospace";c.fillText("A",32,68);
 c.fillStyle=2;c.beginPath();c.ellipse(62,36,6,3,0,0,2*Math.PI);c.fill();
@@ -48,7 +48,7 @@ var played=a.play() && b.play(),overlap=a.channel!==b.channel;
 var first=a.channel;a.currentTime=0;var restarted=a.play() && first===a.channel;
 b.pause();var stopped=b.channel===-1;var stereo=stereoPlay();var end=42;
 </script>'''
-EXPECTED = {"played": True, "overlap": True, "restarted": True, "stopped": True, "stereo": True, "end": 42}
+EXPECTED = {"unloaded":True,"ready":True,"iw":2,"ih":2,"played": True, "overlap": True, "restarted": True, "stopped": True, "stereo": True, "end": 42}
 PIXELS = {(16,52):3,(36,54):3,(62,36):2,(62,32):0,(72,29):2,(75,29):3,(72,32):4,(80,50):2,(81,50):5,(82,50):0,(83,50):3,(8,20): 0, (8,22): 2, (10,30): 2, (11,31): 5, (24,43): 3,
           (32,42): 4, (40,55): 3, (50,26): 2, (51,26): 6, (53,26): 4,
           (69,60): 2, (68,60): 4, (69,61): 3, (55,67): 2, (56,67): 3, (55,68): 4}
@@ -87,7 +87,7 @@ def check(directory):
     model.load_image(image)
     assert model.error is None, model.error
     assert model._m._media.samples[200:400] == bytes([8])*200
-    assert {key: model.globals[key] for key in EXPECTED} == EXPECTED
+    assert {key: model.globals[key] for key in EXPECTED} == EXPECTED, {k:model.globals[k] for k in EXPECTED}
     for (x,y), color in PIXELS.items():
         assert model.canvas.back[y*800+x] == color, (x,y)
     sim = SimBackend()

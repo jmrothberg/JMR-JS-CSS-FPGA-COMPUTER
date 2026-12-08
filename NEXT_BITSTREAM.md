@@ -2,7 +2,16 @@
 
 The matched build is on [main](build/). Physical acceptance is pending. Cold-boot the new disk with its matching bitstream before signing off on gameplay, sound and return to Finder.
 
-## Compatibility priorities from the 24-game replay
+## Compatibility changes
+
+- Both script modes store binary32 values in two HyperRAM words. The host compiler rounds to nearest, ties to even.
+- The exporter maps literal PNG paths to sheet indexes before compilation and preview. An unknown PNG reports its source line. A single named 2D context receives the missing session defaults. Existing explicit settings take precedence.
+- The compiler uses the sprite dimensions supplied by the VM for image readiness and natural size.
+- Ordinary arrays use an 8-bit length and a 256-word row after promotion. Index 254 is the last valid element. Eligible larger push/pop lists use 32-element pages. The object limit remains 32 fields.
+
+Physical acceptance is pending. Run `.venv/bin/python tests/check_compat.py` after `make sim` to check the model and RTL together.
+
+## Original compatibility priorities from the 24-game replay
 
 1. **Let games store lists of decimal numbers in `Float32Array`.** Both the compiler from release 9f92143 and the copy bundled with Agent_learning reject the constructor before hardware runs. Recent Super Mario 64, Particle Fireworks, Torch Dungeon, Ridge Racer, Donkey Kong, and Quake builds stopped there. Bring any existing implementation into both tools first. Test a list longer than 32 entries by writing `-1.25` and reading it back. Also check Float32 rounding and that new entries start at zero. Publish support in both script modes and the capability manifest after the compiler, KU5P model, and board agree on indexed reads and writes. Particle Fireworks separately exceeded the ordinary object-slot limit on its first Space press. Replay that press and a sustained burst to check its active-particle list as well as its numeric buffers.
 2. **Let games ask if a sprite is ready and how big it is.** Serve `width`, `height`, `naturalWidth`, `naturalHeight` and `complete` from the existing sprite-sheet entry. Start in the compiler and Toolbox, since the sheet already carries the dimensions. If runtime-handle reads need an RTL change, use the VM's existing sprite-dimension table. Across recent attempts, 14 of the 24 titles hit these checks. Test both embedded images and card sprites in Chrome and on KU5P. Check a missing sprite as well as a loaded one.

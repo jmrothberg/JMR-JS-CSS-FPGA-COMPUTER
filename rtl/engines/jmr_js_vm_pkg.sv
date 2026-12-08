@@ -113,7 +113,7 @@ package jmr_js_vm_pkg;
     localparam int CSTK = 128;
     localparam int JSON_CAP = 8192;
     localparam int JSON_STK = 32;
-    localparam int ARR_CAP = 128;
+    localparam int ARR_CAP = 255;
     localparam int MAX_CLS = 16;
     localparam int NAME_CAP = 61440;
     localparam int MAX_FN_PROTO = 64;

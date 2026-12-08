@@ -135,7 +135,7 @@ module jmr_js_vm_exec64 (
     output logic fb_swap_q,
     output logic [11:0] hp_aid_q,
     output logic [7:0] hp_alen_q,
-    output logic [6:0] hp_aslot_q,
+    output logic [7:0] hp_aslot_q,
     output logic [3:0] hp_cmd_q,
     output logic [9:0] hp_eid_q,
     output logic hp_env_q,
@@ -340,7 +340,7 @@ module jmr_js_vm_exec64 (
     input  logic [31:0] code_rdata,
     input  logic [11:0] p_hp_aid,
     input  logic [7:0] p_hp_alen,
-    input  logic [6:0] p_hp_aslot,
+    input  logic [7:0] p_hp_aslot,
     input  logic [3:0] p_hp_cmd,
     input  logic [9:0] p_hp_eid,
     input  logic p_hp_env,
@@ -911,7 +911,7 @@ module jmr_js_vm_exec64 (
     logic [7:0] stroke_style_i_n;
     logic [11:0] hp_aid_n;
     logic [7:0] hp_alen_n;
-    logic [6:0] hp_aslot_n;
+    logic [7:0] hp_aslot_n;
     logic [3:0] hp_cmd_n;
     logic [9:0] hp_eid_n;
     logic hp_env_n;
@@ -1504,7 +1504,7 @@ module jmr_js_vm_exec64 (
     assign hp_aid_q = hp_aid;
     logic [7:0] hp_alen;
     assign hp_alen_q = hp_alen;
-    logic [6:0] hp_aslot;
+    logic [7:0] hp_aslot;
     assign hp_aslot_q = hp_aslot;
     logic [3:0] hp_cmd;
     assign hp_cmd_q = hp_cmd;
@@ -3725,7 +3725,7 @@ module jmr_js_vm_exec64 (
                                     hp_cmd_n = HP_ASETI;
                                     hp_from_stack_n = 1'b0;
                                     hp_aid_n = vfe_map[11:0];
-                                    hp_aslot_n = 7'(vfe_i - 8'd1);
+                                    hp_aslot_n = 8'(vfe_i - 8'd1);
                                     hp_wval_n = V64_UNDEFINED;
                                     hp_ret_n = S_V64_FOREACH;
                                     state_n = S_HEAP_AWR;
@@ -3808,7 +3808,7 @@ module jmr_js_vm_exec64 (
                                         hp_cmd_n = HP_ASETI;
                                         hp_from_stack_n = 1'b0;
                                         hp_aid_n = vfe_map[11:0];
-                                        hp_aslot_n = 7'(vfe_i - 8'd1);
+                                        hp_aslot_n = 8'(vfe_i - 8'd1);
                                         hp_wval_n = V64_UNDEFINED;
                                         hp_ret_n = S_V64_FOREACH;
                                         state_n = S_HEAP_AWR;
@@ -5526,7 +5526,7 @@ module jmr_js_vm_exec64 (
                                         begin
                                             hp_cmd_n = HP_AGETI;
                                             hp_aid_n = vfe_arr[11:0];
-                                            hp_aslot_n = 7'(vfe_i - 8'd1);
+                                            hp_aslot_n = 8'(vfe_i - 8'd1);
                                             hp_alen_n = varr_len_rdata;
                                             hp_ret_n = S_V64_FE_ELEM;
                                             state_n = S_HEAP_WAIT;
@@ -5545,7 +5545,7 @@ module jmr_js_vm_exec64 (
                                                 hp_cmd_n = HP_ASETI;
                                                 hp_from_stack_n = 1'b0;
                                                 hp_aid_n = vfe_map[11:0];
-                                                hp_aslot_n = 7'(vfe_i - 8'd1);
+                                                hp_aslot_n = 8'(vfe_i - 8'd1);
                                                 hp_wval_n = `VST_AT(vsp - 12'd1);
                                                 hp_ret_n = S_V64_FOREACH;
                                                 state_n = S_HEAP_AWR;
@@ -5560,7 +5560,7 @@ module jmr_js_vm_exec64 (
                                             begin
                                                 hp_cmd_n = HP_AGETI;
                                                 hp_aid_n = vfe_arr[11:0];
-                                                hp_aslot_n = 7'(vfe_i - 8'd1);
+                                                hp_aslot_n = 8'(vfe_i - 8'd1);
                                                 hp_alen_n = varr_len_rdata;
                                                 hp_ret_n = S_V64_FE_FILTER;
                                                 state_n = S_HEAP_WAIT;
@@ -5759,7 +5759,7 @@ module jmr_js_vm_exec64 (
                                         hp_cmd_n = HP_ARRGET;
                                         hp_env_n = 1'b0;
                                         hp_aid_n = handle[11:0];
-                                        hp_aslot_n = array_index[6:0];
+                                        hp_aslot_n = array_index[7:0];
                                         hp_alen_n = varr_len_rdata;
                                         state_n = S_HEAP_WAIT;
                                     end
@@ -5870,7 +5870,7 @@ module jmr_js_vm_exec64 (
                                         hp_wval_n = `VST_AT(vsp - 12'd1);
                                         if (array_index > varr_len_rdata)
                                         begin
-                                            hp_aslot_n = varr_len_rdata[6:0];
+                                            hp_aslot_n = varr_len_rdata[7:0];
                                             hp_lim_n = array_index[7:0];
                                             hp_wval_n = V64_UNDEFINED;
                                             varr_len_we = 1'b1; varr_len_waddr = handle[11:0]; varr_len_wdata =
@@ -5881,7 +5881,7 @@ module jmr_js_vm_exec64 (
                                                     varr_len_rdata)
                                                 varr_len_we = 1'b1; varr_len_waddr = handle[11:0]; varr_len_wdata =
                                                     array_index[7:0] + 8'd1;
-                                            hp_aslot_n = array_index[6:0];
+                                            hp_aslot_n = array_index[7:0];
                                             state_n = S_HEAP_AWR;
                                         end
                                     end
@@ -6128,7 +6128,7 @@ module jmr_js_vm_exec64 (
                                                 hp_from_stack_n = 1'b0;
                                                 hp_aid_n = handle[11:0];
                                                 hp_aslot_n =
-                                                    varr_len_rdata[6:0];
+                                                    varr_len_rdata[7:0];
                                                 hp_lim_n = new_len[7:0];
                                                 hp_wval_n = V64_UNDEFINED;
                                                 hp_ret_n = S_FETCH_WAIT;
@@ -6501,7 +6501,7 @@ module jmr_js_vm_exec64 (
                                             hp_make_arr_n = 1'b0;
                                             hp_aid_n = receiver[11:0];
                                             hp_aslot_n =
-                                                varr_len_rdata[6:0];
+                                                varr_len_rdata[7:0];
                                             hp_lim_n =
                                                 varr_len_rdata[7:0] +
                                                 argc[7:0];
@@ -6532,7 +6532,7 @@ module jmr_js_vm_exec64 (
                                                 al - 8'd1;
                                             hp_cmd_n = HP_AGETI;
                                             hp_aid_n = receiver[11:0];
-                                            hp_aslot_n = al[6:0] - 7'd1;
+                                            hp_aslot_n = al[7:0] - 7'd1;
                                             hp_alen_n = al;
                                             hp_ret_n = S_FETCH_WAIT;
                                             state_n = S_HEAP_WAIT;
@@ -6684,7 +6684,7 @@ module jmr_js_vm_exec64 (
                                             state_n = S_FETCH_WAIT;
                                         end else begin
                                             hp_aid_n = receiver[11:0];
-                                            hp_aslot_n = s0[6:0];
+                                            hp_aslot_n = s0[7:0];
                                             hp_lim_n = 8'(s1);
                                             hp_oid_n = sfree[12:0];
                                             state_n = S_V64_SLICE;
@@ -7325,7 +7325,7 @@ module jmr_js_vm_exec64 (
                                                 hp_cmd_n = HP_UNSHIFT;
                                                 hp_from_stack_n = 1'b0;
                                                 hp_aid_n = receiver[11:0];
-                                                hp_aslot_n = al[6:0] - 7'd1;
+                                                hp_aslot_n = al[7:0] - 7'd1;
                                                 hp_alen_n = al;
                                                 hp_rval_n = (argc != 0)
                                                     ? call_arg_q[1]
@@ -7366,7 +7366,7 @@ module jmr_js_vm_exec64 (
                                         hp_cmd_n = HP_SPLICE;
                                         hp_from_stack_n = 1'b0;
                                         hp_aid_n = receiver[11:0];
-                                        hp_aslot_n = st[6:0] + cnt[6:0];
+                                        hp_aslot_n = st[7:0] + cnt[7:0];
                                         hp_alen_n = al;
                                         hp_lim_n = {1'b0, cnt};
                                         hp_ret_n = S_FETCH_WAIT;
