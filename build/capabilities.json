@@ -1,6 +1,6 @@
 {
   "board": "KU5P Rev C",
-  "source_commit": "d04a9702ba8b22decc7c63ea11104d040bdcfec9",
+  "source_commit": "5336c595504e848380781e3cea029ecf0b531663",
   "display": {
     "width": 800,
     "height": 600,
@@ -15,7 +15,8 @@
     "packed_arrays": [
       "Uint8Array",
       "Uint16Array",
-      "Int16Array"
+      "Int16Array",
+      "Float32Array"
     ],
     "number_formats": [
       "toFixed",
@@ -48,7 +49,8 @@
     "destination-out",
     "eight-lane palette search with exact RGB cache",
     "hardware HUD text and cropped sprite blits",
-    "axis-aligned ellipse spans"
+    "axis-aligned ellipse spans",
+    "Image width, height, naturalWidth, naturalHeight and complete"
   ],
   "pcm": {
     "voices": 4,
@@ -57,7 +59,7 @@
     "currentTime": true
   },
   "limits": {
-    "ordinary_array": 128,
+    "ordinary_array": 255,
     "object_properties": 32,
     "names": 2048,
     "name_bytes": 61440,
@@ -67,17 +69,22 @@
   "programs": 48,
   "resident_clients": 45,
   "routed_slack_ns": {
-    "setup": 0.121,
-    "hold": 0.009
+    "setup": 0.034,
+    "hold": 0.01
   },
   "physical_acceptance": "pending",
   "sha256": {
-    "build/board/js_ku5p.bit": "b1b8a735f334a8fd85e77e4af277d307f1c13390e259f35ebc907c58ac703968",
-    "build/development.img": "cdacee3ddfc4aab360b96576141031ad06554be570a70ae1b0ecc40dd2ead09a"
+    "build/board/js_ku5p.bit": "c5d24d251954f429290203dc59ad4c388376a00136b5f7cea83331263973dc89",
+    "build/development.img": "be91b5118cb6df816b28ffaa701aba83526b75989399ee7e98546340a7aea752"
   },
   "compiler": [
     "packed dynamic RGB styles when no readback is needed",
     "automatic temporary text reuse for eligible direct HUD draws",
     "paged static lookup tables and local append-only work queues when safe"
+  ],
+  "exporter": [
+    "PNG filename binding",
+    "automatic resident game setup",
+    "paged push/pop lists"
   ]
 }
