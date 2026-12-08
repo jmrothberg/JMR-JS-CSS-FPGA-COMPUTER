@@ -9,13 +9,13 @@ The matched build is on [main](build/). Physical acceptance is pending. Cold-boo
 - The compiler uses the sprite dimensions supplied by the VM for image readiness and natural size.
 - Ordinary arrays use an 8-bit length and a 256-word row after promotion. Index 254 is the last valid element. Eligible larger push/pop lists use 32-element pages. The object limit remains 32 fields.
 
-Physical acceptance is pending. Run `.venv/bin/python tests/check_compat.py` after `make sim` to check the model and RTL together.
+Run `.venv/bin/python tests/check_compat.py` after `make sim` to check the model and RTL together.
 
-## Complete build checklist from the 24-game replay
+## Replay cases for the three compatibility fixes
 
-1. **Let games store lists of decimal numbers in `Float32Array`.** Both the compiler from release 9f92143 and the copy bundled with Agent_learning reject this constructor in versioned scripts. The ordinary script in Particle Fireworks instead received an object and faulted writing index 32 of its Float32 buffer on the first Space press. Bring any existing implementation into both tools first. Test a list longer than 32 entries by writing `-1.25` and reading it back. Also check Float32 rounding and that new entries start at zero. Replay Fireworks through launch and a sustained burst. Update the capability manifest after both script modes, the KU5P model, and the board agree on indexed reads and writes.
-2. **Let games ask if a sprite is ready and how big it is.** Serve `width`, `height`, `naturalWidth`, `naturalHeight` and `complete` from the existing sprite-sheet entry. Start in the compiler and Toolbox, since the sheet already carries the dimensions. If runtime-handle reads need an RTL change, use the VM's existing sprite-dimension table. Across recent attempts, 14 of the 24 titles hit these checks. Test both embedded images and card sprites in Chrome and on KU5P. Check a missing sprite as well as a loaded one.
-3. **Support longer ordinary lists.** Mobile Snake and Pac-Man hit the 128-element ordinary-array limit. Check how the compiler represents indexed collections, then extend array storage where needed. Test indexed reads, `push`, truncation, and retained references. Measure memory and frame time before choosing a larger capacity.
+- **Float32 buffers.** Particle Fireworks failed on the first Space press in the earlier release. Verify launch and a sustained burst, read back fractions including `-1.25`, and check rounding and zero-filled entries.
+- **Sprite metadata.** Replay a card sprite and an embedded image. Verify readiness, dimensions, the first visible draw, and the behavior for a missing sprite.
+- **Ordinary lists.** Replay Mobile Snake and Pac-Man, which exceeded the old 128-entry limit. Verify indexed reads and writes through index 254, push, truncation, and retained references.
 
 ### Compiler and memory updates
 
@@ -27,15 +27,15 @@ Run `.venv/bin/python tests/check_game_layout.py` and `.venv/bin/python tests/ch
 
 ### Previously observed limits
 
-Retest these with the three fixes above. Change the hardware capacity if the same failure survives the software checks.
+These were observed before the expanded release. Use them to interpret any repeat failure in a replay.
 
 | Limit | Recorded example | First action |
 | --- | --- | --- |
 | 32 named fields on one object | Fighter Showcase faulted on `isJump` | Check compiler layout for named fields separately from indexed lists. |
 | 960 live objects | Roguelike Dungeon hit 961 | Check object lifetimes and reuse through play and restart. |
 | 16 parameters per call | Checkers and Super Mario 64 tried to pass 17 | Handle call layout in the compiler. |
-| About text uses a 128-entry resident list | Ridge Racer and Street Fighter hit the limit | Keep About text compact in the Toolbox and report overflow before launch. |
-| About 6.86 MB for packed art | One Fighter Showcase attempt needed 8.52 MB | Repack shared sheets and remove unused atlas space. |
+| About dialog | Ridge Racer and Street Fighter exceeded the old limit | Check the exporter wraps text and reports overflow. |
+| Former 6.86 MB art bank | One Fighter Showcase attempt needed 8.52 MB | Verify the same pack in the published 16 MiB bank. |
 
 The host model's instruction watchdog also stopped several runs. Record those as unverified and replay the same build on the board to measure its frame time.
 
