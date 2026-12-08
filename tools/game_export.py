@@ -21,6 +21,18 @@ def prepare_game(html, stem, sheets):
         except esprima.Error:
             continue  # Let the compiler issue its normal source diagnostic.
         base = script.start(2)
+
+        def bind_sheet(node):
+            value = node.get('value')
+            if not isinstance(value, str) or not value.lower().endswith('.png'):
+                return
+            key = value.removeprefix('./').casefold()
+            if key not in names:
+                line = html.count('\n', 0, base) + node['loc']['start']['line']
+                raise ValueError(f'HTML line {line}: unknown sheet {value}. Available: {", ".join(sheets)}')
+            a, b = node['range']
+            edits.append((base+a, base+b, json.dumps(f'jmr:spr:{names[key]}')))
+
         def visit(n):
             if isinstance(n, list):
                 for child in n:
@@ -40,25 +52,40 @@ def prepare_game(html, stem, sheets):
             if n.get('type') == 'AssignmentExpression' and n['operator'] == '=':
                 left, right = n['left'], n['right']
                 prop = left.get('property', {})
-                value = right.get('value')
-                if (prop.get('value' if left.get('computed') else 'name') == 'src'
-                        and isinstance(value, str) and value.lower().endswith('.png')):
-                    key = value.removeprefix('./').casefold()
-                    if key not in names:
-                        line = html.count('\n', 0, base) + right['loc']['start']['line']
-                        raise ValueError(f'HTML line {line}: unknown sheet {value}. Available: {", ".join(sheets)}')
-                    a,b = right['range']
-                    edits.append((base+a,base+b,json.dumps(f'jmr:spr:{names[key]}')))
+                if prop.get('value' if left.get('computed') else 'name') == 'src':
+                    bind_sheet(right)
+            if n.get('type') == 'ObjectExpression':
+                fields = {item['key'].get('name', item['key'].get('value')): item['value']
+                          for item in n['properties'] if item['type'] == 'Property' and not item['computed']}
+                img = fields.get('img', {})
+                if img.get('type') == 'NewExpression' and img['callee'].get('name') == 'Image':
+                    bind_sheet(fields.get('src', {}))
+                if fields.get('crops', {}).get('type') == 'ObjectExpression':
+                    bind_sheet(fields.get('file', {}))
             for child in n.values():
                 visit(child)
         visit(tree)
-        for stmt in tree['body']:
-            for decl in stmt.get('declarations', []):
-                init = decl.get('init') or {}
-                if (init.get('callee', {}).get('property', {}).get('name') == 'getContext'
-                        and init.get('arguments') and init['arguments'][0].get('value') == '2d'
-                        and decl['id']['type'] == 'Identifier'):
-                    contexts.append((base+stmt['range'][1], decl['id']['name']))
+
+        def find_startup_contexts(body):
+            for stmt in body:
+                for decl in stmt.get('declarations', []):
+                    init = decl.get('init') or {}
+                    if (init.get('callee', {}).get('property', {}).get('name') == 'getContext'
+                            and init.get('arguments') and init['arguments'][0].get('value') == '2d'
+                            and decl['id']['type'] == 'Identifier'):
+                        contexts.append((base + stmt['range'][1], decl['id']['name']))
+                if stmt['type'] != 'ExpressionStatement':
+                    continue
+                call = stmt['expression']
+                if call['type'] != 'CallExpression':
+                    continue
+                callee = call['callee']
+                if callee['type'] in ('FunctionExpression', 'ArrowFunctionExpression'):
+                    block = callee['body']
+                    if block['type'] == 'BlockStatement':
+                        find_startup_contexts(block['body'])
+
+        find_startup_contexts(tree['body'])
     if len(contexts) == 1:
         pos,ctx = contexts[0]
         setup = []
@@ -87,6 +114,11 @@ def about_text(text, line):
     def width(s):
         return sum(ord(_ADVANCES[ord(c)-32 if 32<=ord(c)<127 else 31])-64 for c in s)
     title,*parts=text.split('|')
+    if not parts and width(title) > 324:
+        heading, separator, body = title.partition(': ')
+        if heading and separator and body and width(heading) <= 324:
+            title, parts = heading, [body]
+            text = title + '|' + body
     if width(title)>324:
         raise ValueError(f'HTML line {line}: About title exceeds 324 pixels. Shorten the title.')
     if len(parts)<=5 and all(width(row)<=324 for row in parts) and len(text.encode())<=400:
