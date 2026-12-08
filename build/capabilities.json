@@ -1,6 +1,6 @@
 {
   "board": "KU5P Rev C",
-  "source_commit": "2fd19cd3744addec3e11b3fb18c93c3327d43447",
+  "source_commit": "e9b2822818c036ea203bf75e8fd0304d9149e8ab",
   "display": {
     "width": 800,
     "height": 600,
@@ -78,7 +78,7 @@
   "physical_acceptance": "pending",
   "sha256": {
     "build/board/js_ku5p.bit": "5a2567a70a6ff6f1e2bcebaed766774141afcf423c5eb793e3bac82a4bd171f4",
-    "build/development.img": "cecdb74dfdef83a5be22bd6d8b639258600fc809da21d4640f5936dbb2170917"
+    "build/development.img": "9888521cefdc057ea832453d17f54fa7e264c75c2f29d33cbcd0ef0924f2c019"
   },
   "compiler": [
     "packed dynamic RGB styles when no readback is needed",
@@ -86,7 +86,8 @@
     "paged static lookup tables and local append-only work queues when safe",
     "direct named call overflow arguments",
     "indexed fixed records",
-    "paged dense grids and homogeneous rows"
+    "paged dense grids and homogeneous rows",
+    "stable merge sorting for copied numeric record lists"
   ],
   "exporter": [
     "PNG filename binding",
