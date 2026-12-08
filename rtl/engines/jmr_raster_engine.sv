@@ -51,7 +51,7 @@ module jmr_raster_engine #(
     input  logic [7:0]  color,
     input  logic [15:0] sx, sy,          // blit_sx / blit_sy
     input  logic [15:0] qx, rxr, qy, ryr, // DDA quotient/remainder pairs
-    input  logic [22:0] sbase,     // spr_off[si] (blit) / imgd_i (imgd)
+    input  logic [23:0] sbase,     // spr_off[si] (blit) / imgd_i (imgd)
     input  logic [15:0] stride,    // spr_ww[si]
     input  logic        aset,
     // neg-xform: negative dWidth/dHeight (or ctx_sx/sy<0) mirrors the dest
@@ -95,9 +95,9 @@ module jmr_raster_engine #(
     // walk state
     logic [9:0]  x, y;
     logic [15:0] ax, ay;          // DDA remainder accumulators
-    logic [22:0] so, row_so;      // blit source offsets (byte index)
-    logic [22:0] row_step;        // stride*qy, latched at go
-    logic [22:0] row_step_s;      // stride*(qy+1), latched at go
+    logic [23:0] so, row_so;      // blit source offsets (byte index)
+    logic [23:0] row_step;        // stride*qy, latched at go
+    logic [23:0] row_step_s;      // stride*(qy+1), latched at go
     logic [18:0] imgd_i;          // linear imgd source index
     logic imgd_in_range; // advanced with imgd_i; no compare on write enable
     logic        fetch_wait;
@@ -121,10 +121,10 @@ module jmr_raster_engine #(
     // wrap compare (ay+ryr>=h), and the wrap picks between registers. The
     // compare no longer selects an adder input (was ryr_q -> nxt_row_so,
     // 7 levels). Same settle rule: valid one clock after the row registers.
-    logic [22:0] nxt_so_n, nxt_so_w;   // row_so + row_step (+stride)
+    logic [23:0] nxt_so_n, nxt_so_w;   // row_so + row_step (+stride)
     logic [15:0] nxt_ay_n, nxt_ay_w;   // ay + ryr (- h)
     logic        nxt_wrap;
-    wire  [22:0] nxt_row_so = nxt_wrap ? nxt_so_w : nxt_so_n;
+    wire  [23:0] nxt_row_so = nxt_wrap ? nxt_so_w : nxt_so_n;
     wire  [15:0] nxt_ay     = nxt_wrap ? nxt_ay_w : nxt_ay_n;
     logic        nxt_ok;
     // One-word source cache: tag is relative to the fixed per-operation base.
@@ -141,15 +141,15 @@ module jmr_raster_engine #(
     // for the next destination rows of an enlarged sprite. Cleared at every
     // `go`, like the one-word cache below.
     logic [15:0] lc_data [0:1][0:7];
-    logic [18:0] lc_tag [0:1];
+    logic [19:0] lc_tag [0:1];
     logic [7:0]  lc_v [0:1];
     logic        lc_lru, lc_fill, lc_fway, fetch_way, blit_end;
     logic [2:0]  lc_fidx, fetch_idx;
-    logic [18:0] lc_fline;   // physical line of the line being streamed
+    logic [19:0] lc_fline;   // physical line of the line being streamed
 
     // per-pixel source word address + byte lane
-    logic [21:0] px_word;
-    logic [21:0] px_key;
+    logic [22:0] px_word;
+    logic [22:0] px_key;
     logic        px_hi;
     always_comb begin
         if (m_q == M_IMGD) begin
@@ -157,8 +157,8 @@ module jmr_raster_engine #(
             px_word = IMGD_SRAM_BASE + 21'(imgd_i >> 1);
             px_hi   = imgd_i[0];
         end else if (aset_q) begin
-            px_key  = so[22:1];
-            px_word = 23'(so[22:1]);
+            px_key  = so[23:1];
+            px_word = 24'(so[23:1]);
             px_hi   = so[0];
         end else begin
             px_key  = {4'd0, so[17:0]};
@@ -167,7 +167,7 @@ module jmr_raster_engine #(
         end
     end
 
-    wire [18:0] px_line = px_key[21:3];
+    wire [19:0] px_line = px_key[22:3];
     wire [2:0]  px_wi = px_key[2:0];
     wire lc_t0 = lc_tag[0] == px_line;
     wire lc_t1 = lc_tag[1] == px_line;
@@ -220,10 +220,10 @@ module jmr_raster_engine #(
             x <= x + 10'd1;
             fb_addr <= fb_addr + 19'd1;
             if (16'(ax + rxr_q) >= {6'd0, w_q}) begin
-                so <= so + 23'(qx_q) + 22'd1;
+                so <= so + 24'(qx_q) + 22'd1;
                 ax <= 16'(ax + rxr_q) - {6'd0, w_q};
             end else begin
-                so <= so + 23'(qx_q);
+                so <= so + 24'(qx_q);
                 ax <= ax + rxr_q;
             end
         end
@@ -294,10 +294,10 @@ module jmr_raster_engine #(
                     // row-0 source base: two 16-bit DSP products, once per op
                     fb_row  <= 19'(dy) * 19'(MW) + 19'(dx);
                     fb_addr <= 19'(dy) * 19'(MW) + 19'(dx);
-                    so     <= sbase + 23'(sy) * 23'(stride) + 23'(sx);
-                    row_so <= sbase + 23'(sy) * 23'(stride) + 23'(sx);
-                    row_step <= 23'(qy) * 23'(stride);
-                    row_step_s <= 23'({1'b0, qy} + 17'd1) * 23'(stride);
+                    so     <= sbase + 24'(sy) * 24'(stride) + 24'(sx);
+                    row_so <= sbase + 24'(sy) * 24'(stride) + 24'(sx);
+                    row_step <= 24'(qy) * 24'(stride);
+                    row_step_s <= 24'({1'b0, qy} + 17'd1) * 24'(stride);
                     imgd_i <= 19'(sbase[18:0]);
                     imgd_in_range <= sbase[18:0] < 19'(FB_PIXELS);
                     fetch_wait <= 1'b0;
@@ -327,7 +327,7 @@ module jmr_raster_engine #(
                             if (lc_fill && !blit_end && !lc_v[lc_fway][lc_fidx] &&
                                 (lc_h0 || lc_h1 || (lc_fway ? lc_t1 : lc_t0))) begin
                                 // next word of the streamed line, back to back
-                                sram_addr <= {lc_fline, lc_fidx};
+                                sram_addr <= {1'b0,aset_q,lc_fline,lc_fidx};
                                 fetch_way <= lc_fway;
                                 fetch_idx <= lc_fidx;
                                 lc_fidx <= lc_fidx + 3'd1;
@@ -354,7 +354,7 @@ module jmr_raster_engine #(
                                 if (!(lc_h0 || lc_h1)) begin
                                     // demand: this pixel's word
                                     sram_req <= 1'b1;
-                                    sram_addr <= px_word;
+                                    sram_addr <= {1'b0,aset_q,px_word};
                                     fetch_wait <= 1'b1;
                                     fetch_idx <= px_wi;
                                     if (lc_t0 || lc_t1) fetch_way <= !lc_t0;
@@ -363,7 +363,7 @@ module jmr_raster_engine #(
                                         lc_tag[lc_lru] <= px_line;
                                         lc_v[lc_lru] <= 8'd0;
                                         lc_fway <= lc_lru;
-                                        lc_fline <= px_word[21:3];
+                                        lc_fline <= px_word[22:3];
                                         lc_fidx <= px_wi + 3'd1;
                                         lc_fill <= px_wi != 3'd7;
                                     end
@@ -371,7 +371,7 @@ module jmr_raster_engine #(
                                     // rest of the line, in order
                                     if (!lc_v[lc_fway][lc_fidx]) begin
                                         sram_req <= 1'b1;
-                                        sram_addr <= {lc_fline, lc_fidx};
+                                        sram_addr <= {1'b0,aset_q,lc_fline,lc_fidx};
                                         fetch_wait <= 1'b1;
                                         fetch_way <= lc_fway;
                                         fetch_idx <= lc_fidx;

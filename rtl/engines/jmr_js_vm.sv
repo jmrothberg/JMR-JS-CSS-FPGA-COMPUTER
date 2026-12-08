@@ -135,7 +135,7 @@ module jmr_js_vm #(
     output logic [15:0] rast_rxr,
     output logic [15:0] rast_qy,
     output logic [15:0] rast_ryr,
-    output logic [22:0] rast_sbase,
+    output logic [23:0] rast_sbase,
     output logic [15:0] rast_stride,
     output logic        rast_aset,
     // neg-xform: mirror dest column/row order (negative dWidth/dHeight or
@@ -1332,7 +1332,7 @@ module jmr_js_vm #(
     logic        sprb_pend; // one in-flight sprite-byte write
     // ASET sprites live in the 4 MB asset SRAM — offsets are 22-bit byte
     // addresses in the payload; DONKEY sheets are 1470×750 so w/h are u16.
-    logic [22:0] spr_off [0:MAX_SPR-1];
+    logic [23:0] spr_off [0:MAX_SPR-1];
     logic [15:0] spr_ww [0:MAX_SPR-1];
     logic [15:0] spr_hh [0:MAX_SPR-1];
     logic [4:0]  n_spr /*verilator public_flat_rd*/, spr_i; // 5-bit for 16 sprites
@@ -6399,7 +6399,7 @@ module jmr_js_vm #(
                                     3'd3: begin spr_hh[spr_i[3:0]] <= {tb, trail_acc[7:0]}; spr_hdr <= 3'd4; end
                                     3'd4: begin spr_off[spr_i[3:0]][7:0]   <= tb; spr_hdr <= 3'd5; end
                                     3'd5: begin spr_off[spr_i[3:0]][15:8]  <= tb; spr_hdr <= 3'd6; end
-                                    3'd6: begin spr_off[spr_i[3:0]][22:16] <= tb[6:0]; spr_hdr <= 3'd7; end
+                                    3'd6: begin spr_off[spr_i[3:0]][23:16] <= tb; spr_hdr <= 3'd7; end
                                     default: begin
                                         spr_hdr <= 3'd0;
                                         if (spr_i + 5'd1 >= n_spr)

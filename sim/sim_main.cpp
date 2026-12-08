@@ -1667,7 +1667,7 @@ static int jsh_load_mem(const std::vector<uint8_t>& b) {
     }
     // Match jmr_js_vm_pkg::CART_WORDS. Validate before any code/SRAM writes;
     // truncating an asset silently can corrupt system-owned cache memory.
-    constexpr uint32_t CART_MAX_BYTES = 3430400u * 2u;
+    constexpr uint32_t CART_MAX_BYTES = 16u * 1024u * 1024u;
     if (has_aset) {
         if (aset_off < 16 || (size_t)aset_off > b.size() || b.size() - aset_off < 8)
             return -1;
@@ -1707,10 +1707,10 @@ static int jsh_load_mem(const std::vector<uint8_t>& b) {
         for (uint32_t i = 0; i + 1 < plen; i += 2) {
             uint16_t w = (uint16_t)b[poff + i]
                        | ((uint16_t)b[poff + i + 1] << 8);
-            rp->jmr_js_core__DOT__g_sram__DOT__u_sram__DOT__mem[i / 2] = w;
+            rp->jmr_js_core__DOT__g_sram__DOT__u_sram__DOT__mem[0x800000u + i / 2] = w;
         }
         if (plen & 1u)
-            rp->jmr_js_core__DOT__g_sram__DOT__u_sram__DOT__mem[plen / 2] =
+            rp->jmr_js_core__DOT__g_sram__DOT__u_sram__DOT__mem[0x800000u + plen / 2] =
                 (uint16_t)b[poff + plen - 1];
         uint32_t pal_n = plen < 768u ? plen : 768u;
         // JSHLOAD bypasses the physical palette upload strobe. Mirror its

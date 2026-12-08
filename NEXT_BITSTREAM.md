@@ -17,7 +17,15 @@ Physical acceptance is pending. Run `.venv/bin/python tests/check_compat.py` aft
 2. **Let games ask if a sprite is ready and how big it is.** Serve `width`, `height`, `naturalWidth`, `naturalHeight` and `complete` from the existing sprite-sheet entry. Start in the compiler and Toolbox, since the sheet already carries the dimensions. If runtime-handle reads need an RTL change, use the VM's existing sprite-dimension table. Across recent attempts, 14 of the 24 titles hit these checks. Test both embedded images and card sprites in Chrome and on KU5P. Check a missing sprite as well as a loaded one.
 3. **Support longer ordinary lists.** Mobile Snake and Pac-Man hit the 128-element ordinary-array limit. Check how the compiler represents indexed collections, then extend array storage where needed. Test indexed reads, `push`, truncation, and retained references. Measure memory and frame time before choosing a larger capacity.
 
-### Other measured limits
+### Compiler and memory updates
+
+- Direct calls to named functions pass overflow arguments in a per-call array. Fixed records accessed only by known field names can use indexed storage. Dense loops can split a list into pages and store uniform records in the separate array pool. Dynamic and escaping objects still use the native 32-field, 960-object heap.
+- The exporter wraps literal About text to the Toolbox font widths and reports overflow before launch. The dialog displays one title and five body lines.
+- Host-built titles have 16 MiB for full-size artwork. The new bitstream moves runtime art away from Finder and the JavaScript heap.
+
+Run `.venv/bin/python tests/check_game_layout.py` and `.venv/bin/python tests/check_art_bank.py` after `make sim`.
+
+### Previously observed limits
 
 Retest these with the three fixes above. Change the hardware capacity if the same failure survives the software checks.
 

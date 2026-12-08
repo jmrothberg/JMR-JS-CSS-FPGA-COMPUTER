@@ -908,7 +908,7 @@ module jmr_js_core #(
     logic signed [11:0] rast_dx, rast_dy;
     logic [7:0]  rast_color;
     logic [15:0] rast_sx, rast_sy, rast_qx, rast_rxr, rast_qy, rast_ryr;
-    logic [22:0] rast_sbase;
+    logic [23:0] rast_sbase;
     logic [15:0] rast_stride;
     logic        rast_flip_x, rast_flip_y; // neg-xform: mirror dest col/row
     logic        rast_fb_we, rast_fb_clip_in;

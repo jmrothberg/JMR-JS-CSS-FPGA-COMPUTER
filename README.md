@@ -4,7 +4,7 @@ The Rev C KU5P runs JavaScript games and the Finder desktop at 800 × 600. Doubl
 
 [Game features](JAVASCRIPT_ADDITIONS.md) · [Build and board checks](NEXT_BITSTREAM.md)
 
-Use `Float32Array` for fractional positions and velocities. Ordinary arrays now hold 255 elements. Objects still have 32 named fields. In Agent_learning, assign the supplied PNG filename to `image.src`. The exporter maps it to the same sheet for Chrome and the card.
+Use `Float32Array` for fractional positions and velocities. The host compiler handles large grids, fixed records and extra arguments on direct calls. The new bitstream gives games 16 MiB for full-resolution artwork. In Agent_learning, assign the supplied PNG filename to `image.src`. The exporter maps it to the same sheet for Chrome and the card.
 
 Run these commands from the project root.
 

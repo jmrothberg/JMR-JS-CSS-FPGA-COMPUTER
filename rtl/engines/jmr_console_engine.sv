@@ -533,18 +533,18 @@ module jmr_console_engine (
     logic [7:0]  jsb_name_len;
     // ASET stream splitter — code bytes → code BRAM (as before), ASET
     // payload → asset SRAM (palette bytes 0..767 also tap the palette BRAM)
-    logic [22:0] jsb_boff;      // byte offset within the .JSH stream
+    logic [24:0] jsb_boff;      // byte offset within the .JSH stream
     logic [22:0] jsb_aset_off;  // header u32 at bytes 12..15 (0 = none yet)
     logic        jsb_has_aset;  // header flags bit1 (byte 10 bit1)
     logic        aset_seen;     // "ASET" magic matched at aset_off
-    logic [22:0] aset_len;      // payload length from the ASET header
-    logic [22:0] aset_pay;      // payload byte counter == SRAM byte address
+    logic [31:0] aset_len;      // payload length from the ASET header
+    logic [24:0] aset_pay;      // payload byte counter == SRAM byte address
     logic [7:0]  sram_lo;       // low byte latch for 16-bit word packing
     logic        sram_last;     // final odd-byte flush → CLOSE after ack
     logic [7:0]  pal_r, pal_g;  // palette byte packer (RGB triplets)
     logic [7:0]  pal_idx;
     logic [1:0]  pal_ph;
-    logic [22:0] aset_rel;      // byte offset inside the ASET section
+    logic [24:0] aset_rel;      // byte offset inside the ASET section
     assign aset_rel = jsb_boff - jsb_aset_off;
     // C_JSB_FEED / C_JSB_TEOF decisions, registered every clock. The state
     // before FEED is always GB, GBW, TETHER or CACHE_GAP (TEOF: one of those
@@ -557,7 +557,7 @@ module jmr_console_engine (
     logic        waddr_full_q;
     logic [1:0]  rel_lo_q;
     always_ff @(posedge clk) begin
-        feed_big_q  <= aset_seen && aset_len > 2*jmr_js_vm_pkg::CART_WORDS;
+        feed_big_q  <= aset_seen && aset_len > 32'd16777216;
         feed_aset_q <= jsb_has_aset && jsb_aset_off != 23'd0
                        && jsb_boff >= 23'd16 && jsb_boff >= jsb_aset_off;
         rel_lt4_q   <= aset_rel < 23'd4;
@@ -2015,7 +2015,7 @@ module jmr_console_engine (
                         state_q <= (117'd1 << C_JSB_CLOSE);
                     end else if (aset_seen && aset_pay[0]) begin
                         sram_req <= 1'b1; sram_we <= 1'b1;
-                        sram_addr <= aset_pay[22:1];
+                        sram_addr <= {2'b01,aset_pay[23:1]};
                         sram_wdata <= {8'h00, sram_lo};
                         sram_last <= 1'b1;
                         state_q <= (117'd1 << C_JSB_SRAMW);
@@ -2023,7 +2023,7 @@ module jmr_console_engine (
                         state_q <= (117'd1 << C_JSB_CLOSE);
                 end
                 state_q[C_JSB_FEED]: begin
-                    if(feed_big_q)begin
+                    if(feed_big_q || (feed_aset_q && aset_seen && aset_pay>=aset_len))begin
                         ld_err<=1;reply_sel<=4'd9;reply_idx<=0;state_q <= jsb_tether_mode?(117'd1 << C_JSB_DRAIN):(117'd1 << C_JSB_CLOSE);
                     end else if (feed_aset_q) begin
                         // ---- ASET section: "ASET" + u32 len, then payload → SRAM
@@ -2041,8 +2041,8 @@ module jmr_console_engine (
                             unique case (rel_lo_q)
                                 2'd0: aset_len[7:0]   <= jsb_din;
                                 2'd1: aset_len[15:8]  <= jsb_din;
-                                2'd2: aset_len[22:16] <= jsb_din[6:0];
-                                default: aset_seen <= 1'b1;
+                                2'd2: aset_len[23:16] <= jsb_din;
+                                default: begin aset_len[31:24] <= jsb_din; aset_seen <= 1'b1; end
                             endcase
                         end else begin
                             if (pay_lt768_q) begin
@@ -2063,7 +2063,7 @@ module jmr_console_engine (
                                 sram_lo <= jsb_din;
                             else begin
                                 sram_req <= 1'b1; sram_we <= 1'b1;
-                                sram_addr <= aset_pay[22:1];
+                                sram_addr <= {2'b01,aset_pay[23:1]};
                                 sram_wdata <= {jsb_din, sram_lo};
                                 state_q <= (117'd1 << C_JSB_SRAMW);
                             end

@@ -172,8 +172,8 @@ module jmr_media_span(
                     else state<=TEX_ADDR;
                 end
                 TEX_ADDR:begin tex_byte<=config_word[4]+tex_row+32'(u[30:16]);state<=TEX_READ;end
-                TEX_READ:if(tex_byte<768 || tex_byte>=6860800)state<=NEXT_PIXEL;
-                    else begin mem_req<=1;mem_addr<={3'd0,tex_byte[22:1]};state<=TEX_WAIT;end
+                TEX_READ:if(tex_byte<768 || tex_byte>=16777216)state<=NEXT_PIXEL;
+                    else begin mem_req<=1;mem_addr<={2'b01,tex_byte[23:1]};state<=TEX_WAIT;end
                 TEX_WAIT:if(mem_ack)begin
                     logic [7:0] texel;
                     texel=tex_byte[0]?mem_value[15:8]:mem_value[7:0];
