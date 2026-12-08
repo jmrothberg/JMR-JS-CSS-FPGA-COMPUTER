@@ -7,6 +7,13 @@ set_param general.maxThreads 8
 place_design -directive Explore
 write_checkpoint -force placed.dcp
 report_timing_summary -file timing_placed.rpt
+# Route the HyperRAM clock from the I/O side before optimizing data paths.
+# Unroute first or Vivado can silently keep the clock tree chosen by placement.
+set ram_net [get_nets -of_objects [get_pins ram_clock/O]]
+route_design -unroute -nets $ram_net
+set_property USER_CLOCK_ROOT X0Y1 $ram_net
+update_clock_routing
+if {[get_property CLOCK_ROOT $ram_net] ne "X0Y1"} {error "Unexpected HyperRAM clock root"}
 phys_opt_design
 route_design -directive Explore
 report_route_status -file route.rpt
