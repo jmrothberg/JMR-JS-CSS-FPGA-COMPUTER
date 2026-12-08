@@ -1,6 +1,6 @@
 {
   "board": "KU5P Rev C",
-  "source_commit": "5336c595504e848380781e3cea029ecf0b531663",
+  "source_commit": "2fd19cd3744addec3e11b3fb18c93c3327d43447",
   "display": {
     "width": 800,
     "height": 600,
@@ -64,27 +64,34 @@
     "names": 2048,
     "name_bytes": 61440,
     "globals": 1024,
-    "code_words": 49152
+    "code_words": 49152,
+    "art_bank_bytes": 16777216,
+    "native_objects": 960,
+    "native_call_slots": 16
   },
   "programs": 48,
   "resident_clients": 45,
   "routed_slack_ns": {
-    "setup": 0.034,
+    "setup": 0.066,
     "hold": 0.01
   },
   "physical_acceptance": "pending",
   "sha256": {
-    "build/board/js_ku5p.bit": "c5d24d251954f429290203dc59ad4c388376a00136b5f7cea83331263973dc89",
-    "build/development.img": "be91b5118cb6df816b28ffaa701aba83526b75989399ee7e98546340a7aea752"
+    "build/board/js_ku5p.bit": "5a2567a70a6ff6f1e2bcebaed766774141afcf423c5eb793e3bac82a4bd171f4",
+    "build/development.img": "cecdb74dfdef83a5be22bd6d8b639258600fc809da21d4640f5936dbb2170917"
   },
   "compiler": [
     "packed dynamic RGB styles when no readback is needed",
     "automatic temporary text reuse for eligible direct HUD draws",
-    "paged static lookup tables and local append-only work queues when safe"
+    "paged static lookup tables and local append-only work queues when safe",
+    "direct named call overflow arguments",
+    "indexed fixed records",
+    "paged dense grids and homogeneous rows"
   ],
   "exporter": [
     "PNG filename binding",
     "automatic resident game setup",
-    "paged push/pop lists"
+    "paged push/pop lists",
+    "About dialog wrapping and overflow checks"
   ]
 }
