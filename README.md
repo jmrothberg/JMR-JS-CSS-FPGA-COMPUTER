@@ -1,30 +1,44 @@
-# JMR JavaScript Computer · KU5P
+# JMR JavaScript Computer · KU5P Rev C
 
-The Rev C KU5P runs JavaScript games and the Finder desktop at 800 × 600. Double-click `~/Agent_learning/games/<title>.p800.html` to play in Chrome. The matching folder beside it contains the board files. Each game’s README lists exactly what to copy.
+The KU5P runs an **800 × 600 Finder desktop** and JavaScript games from microSD. The board has 64 MiB of HyperRAM, including 32 MiB for the JavaScript heap and 16 MiB for full-resolution game artwork.
 
-[Game features](JAVASCRIPT_ADDITIONS.md) · [Build and board checks](NEXT_BITSTREAM.md)
+## Install the matching pair
 
-Use `Float32Array` for fractional positions and velocities. The host compiler handles large grids, fixed records and extra arguments on direct calls. The new bitstream gives games 16 MiB for full-resolution artwork. In Agent_learning, assign the supplied PNG filename to `image.src`. The exporter maps it to the same sheet for Chrome and the card.
+[Complete package](build/JS_KU5P.zip) · [Bitstream](build/board/js_ku5p.bit) · [microSD image](build/development.img) · [Checksums](build/SHA256SUMS) · [Capabilities](build/capabilities.json).
 
-Run these commands from the project root.
+1. Follow the [board instructions](board/README.md) to flash `build/board/js_ku5p.bit` over FT2232 JTAG.
+2. Write `build/development.img` to the **whole microSD card**. This overwrites its contents. Insert the card with power off, then start the board.
+
+For game-only updates, keep the installed bitstream and use either transfer method below.
+
+## Add games to the disk image
+
+[Agent_learning](https://github.com/jmrothberg/Agent_learning) creates a Chrome preview at `games/<title>.p800.html` and a separate board package in `games/<title>/`. Copy the uppercase `.HTML`, any `.ARTX` and referenced `.WAV` files into [storage/](storage/). The disk builder compiles the game and generates its icon.
+
+From the KU5P project root, replace `doom` and `DOOM` with your game’s folder and filename.
 
 | Task | One line |
 |---|---|
 | Add one file to game storage | `cp ~/Agent_learning/games/doom/DOOM.HTML storage/` |
 | Add a whole game with its artwork and sound | `rsync -a --include='*.HTML' --include='*.ARTX' --include='*.WAV' --exclude='*' ~/Agent_learning/games/doom/ storage/` (replace `doom` with the game folder) |
 | Rebuild the local disk image from storage | `make disk` writes `build/development.img`, replacing its previous contents. |
+
+Write the rebuilt image to the card to apply these changes.
+
+## Send games directly to the card
+
+Connect FT2232 and leave the board at Finder. Selecting the HTML includes its artwork, icon and referenced sounds. Direct transfers leave the local disk image unchanged.
+
+| Task | One line |
+|---|---|
 | Send one game to the board over FT2232 JTAG | `.venv/bin/python tools/send_to_board.py --host storage/DOOM.HTML` |
 | Send several games in one transfer | `.venv/bin/python tools/send_to_board.py --host storage/DOOM.HTML storage/TANK.HTML` |
 | Use the file picker | `make gui` → **F8** → **Local disk image** or **KU5P microSD over FT2232 JTAG** → **Host file** → select one or more files. |
 
-For a board transfer, connect the FT2232 cable and return the board to Finder. Selecting a game’s HTML compiles it and includes its artwork, icon and referenced WAV files when present.
+## JavaScript and graphics
 
-The disk includes the six [Agent_learning exports](https://github.com/jmrothberg/Agent_learning/tree/01ae775c7ba50e08de6c89459aaafa168ba8b96e/goodgame/800png-3d-20261206). Finder lists them as DOOM, OUTRUN63, QUAKE, RIDGERAC, STARWARS and SUPERMAR. DOOM3DFI remains separate.
+The host compiler handles large grids, fixed-layout records and extra arguments on direct calls. Use `Float32Array` for fractional motion. Assign the supplied PNG filename to `image.src` for matching artwork in Chrome and on the board.
 
-## Current release
-
-[Complete package](build/JS_KU5P.zip) · [Bitstream](build/board/js_ku5p.bit) · [microSD image](build/development.img) · [Checksums](build/SHA256SUMS) · [Capabilities](build/capabilities.json). The 83.33 MHz build passed routed timing and RTL checks. Physical board acceptance is pending.
-
-Install the bitstream and disk together before using new Agent_learning exports. The VM supports 2,048 names. The compiler reuses temporary score and timer text in direct `fillText` calls and handles larger lookup tables and work queues automatically when safe.
+[Game features](JAVASCRIPT_ADDITIONS.md) · [Build and board checks](NEXT_BITSTREAM.md)
 
 [Game storage](storage/) · [P800 game-writing guide](P800.md) · [KU5P board and installation](board/) · [Processor RTL](rtl/) · [Disk and transfer tools](tools/) · [Archived machines](archive/)
