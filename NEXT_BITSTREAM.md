@@ -11,19 +11,36 @@ The matched build is on [main](build/). Physical acceptance is pending. Cold-boo
 
 Physical acceptance is pending. Run `.venv/bin/python tests/check_compat.py` after `make sim` to check the model and RTL together.
 
-## Original compatibility priorities from the 24-game replay
+## Complete build checklist from the 24-game replay
 
-1. **Let games store lists of decimal numbers in `Float32Array`.** Both the compiler from release 9f92143 and the copy bundled with Agent_learning reject the constructor before hardware runs. Recent Super Mario 64, Particle Fireworks, Torch Dungeon, Ridge Racer, Donkey Kong, and Quake builds stopped there. Bring any existing implementation into both tools first. Test a list longer than 32 entries by writing `-1.25` and reading it back. Also check Float32 rounding and that new entries start at zero. Publish support in both script modes and the capability manifest after the compiler, KU5P model, and board agree on indexed reads and writes. Particle Fireworks separately exceeded the ordinary object-slot limit on its first Space press. Replay that press and a sustained burst to check its active-particle list as well as its numeric buffers.
+1. **Let games store lists of decimal numbers in `Float32Array`.** Both the compiler from release 9f92143 and the copy bundled with Agent_learning reject this constructor in versioned scripts. The ordinary script in Particle Fireworks instead received an object and faulted writing index 32 of its Float32 buffer on the first Space press. Bring any existing implementation into both tools first. Test a list longer than 32 entries by writing `-1.25` and reading it back. Also check Float32 rounding and that new entries start at zero. Replay Fireworks through launch and a sustained burst. Update the capability manifest after both script modes, the KU5P model, and the board agree on indexed reads and writes.
 2. **Let games ask if a sprite is ready and how big it is.** Serve `width`, `height`, `naturalWidth`, `naturalHeight` and `complete` from the existing sprite-sheet entry. Start in the compiler and Toolbox, since the sheet already carries the dimensions. If runtime-handle reads need an RTL change, use the VM's existing sprite-dimension table. Across recent attempts, 14 of the 24 titles hit these checks. Test both embedded images and card sprites in Chrome and on KU5P. Check a missing sprite as well as a loaded one.
-3. **Move recurring target setup into the exporter.** Bind supplied sprite paths to the same atlas entry in Chrome and on KU5P. Across recent attempts, 17 of the 24 titles had missing or invalid card-sprite bindings. Give unknown paths a line-specific diagnostic. Have the exporter set up the selected script mode and resident session when the source is unambiguous. Check ordinary-object enumeration support in the compiler against Pinball before putting any new collection primitive into the bitstream. These changes keep target mechanics out of the default game prompt.
-4. **Qualify larger ordinary arrays as a separate change.** Mobile Snake and Pac-Man hit the 128-element limit in the KU5P model. Test a growable ordinary array beyond that boundary with indexed reads, `push`, truncation, and retained references. Measure memory and frame time against the current release before selecting a larger capacity. Keep the indexed-array and object-field diagnostics distinct. Fighter Showcase separately hit the 32-field limit on a named field.
+3. **Support longer ordinary lists.** Mobile Snake and Pac-Man hit the 128-element ordinary-array limit. Check how the compiler represents indexed collections, then extend array storage where needed. Test indexed reads, `push`, truncation, and retained references. Measure memory and frame time before choosing a larger capacity.
+
+### Other measured limits
+
+Retest these with the three fixes above. Change the hardware capacity if the same failure survives the software checks.
+
+| Limit | Recorded example | First action |
+| --- | --- | --- |
+| 32 named fields on one object | Fighter Showcase faulted on `isJump` | Check compiler layout for named fields separately from indexed lists. |
+| 960 live objects | Roguelike Dungeon hit 961 | Check object lifetimes and reuse through play and restart. |
+| 16 parameters per call | Checkers and Super Mario 64 tried to pass 17 | Handle call layout in the compiler. |
+| About text uses a 128-entry resident list | Ridge Racer and Street Fighter hit the limit | Keep About text compact in the Toolbox and report overflow before launch. |
+| About 6.86 MB for packed art | One Fighter Showcase attempt needed 8.52 MB | Repack shared sheets and remove unused atlas space. |
+
+The host model's instruction watchdog also stopped several runs. Record those as unverified and replay the same build on the board to measure its frame time.
+
+### Compiler and exporter work
+
+Bind supplied sprite paths to the same atlas entry in Chrome and on KU5P. Across recent attempts, 17 of the 24 titles had missing or invalid card-sprite bindings. Give unknown paths a line-specific diagnostic. Set up the selected script mode and resident session when the source is unambiguous. Check ordinary object enumeration, loops, and nested functions in the compiler against the failing games. Keep these target details out of the default game prompt.
 
 The published name capacity is already 2,048. All 24 saved builds fit at link time, with a maximum of 1,159 names. Use the capacity checks below to verify the release and distinguish long-session string growth from static name count.
 
 ## Build requirements
 
 1. **Verify the published 2,048-name capacity.** Check the 11-bit property, string and color indexes throughout the compiler, image loader, model and RTL. Check that counts can represent 2,048. Track the separate 61,440-byte string budget. Keep existing programs and the resident Toolbox compatible.
-2. **Reuse temporary HUD text automatically.** A larger table alone delays exhaustion. Reclaim temporary strings or use managed text behind ordinary concatenation and number formatting. Preserve strings held in variables, arrays, objects and property keys. Require no special game code.
+2. **Verify temporary HUD text reuse.** Exercise ordinary concatenation and number formatting through a sustained run. Check that strings held in variables, arrays, objects and property keys still read back exactly.
 3. **Move capacity handling into the tools.** Report the failing resource, usage, limit and location on failure. Distinguish name entries from bytes, object fields and local slots. Handle local spills in the compiler. Send only the relevant diagnostic to the coding model on repair.
 
 ## Agent_learning handoff
