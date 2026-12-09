@@ -4,7 +4,7 @@ The RTL and software VM support 1,024 elements per ordinary array and 64 named p
 
 ## Separate limit found in saved games
 
-The board and software model also share a pool of 960 live objects. Roguelike Dungeon and Dig Dug both stopped on allocation 961. That number identifies the first failed allocation. Dig Dug’s saved opening tries to keep 1,100 soil speckles alone. Its Chrome preview also stopped while setting up the drawing context.
+The board and software model also share a pool of 960 live objects. Roguelike Dungeon and an earlier Dig Dug build both stopped on allocation 961. That number identifies the first failed allocation. That Dig Dug opening tried to keep 1,100 soil speckles alone. Its Chrome preview also stopped while setting up the drawing context. Dig Dug’s third repair opened in P800 Chrome and passed the KU5P software model with the same 960-object pool.
 
 The live-object pool holds 960 objects. To support these allocations in hardware, measure peak live objects through opening, play and restart first. The current object tables have 1,024 physical rows and use 10-bit indices. Supporting more than 1,024 requires widening the indices and sizing the object, function and garbage-collection tables together. Verify memory fit and timing with the 64-property change included. No larger pool has been verified on the board.
 
