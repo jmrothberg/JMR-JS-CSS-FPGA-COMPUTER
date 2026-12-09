@@ -1,6 +1,6 @@
 # KU5P build and board checks for `/800png`
 
-The next two capacity changes are in [the P800 heap build instructions](P800_HEAP_BUILD.md).
+For ordinary arrays and objects, see the [heap capacities and boundary checks](P800_HEAP_BUILD.md).
 
 The matched build is on [main](build/). Physical acceptance is pending. Cold-boot the new disk with its matching bitstream before signing off on gameplay, sound and return to Finder.
 
