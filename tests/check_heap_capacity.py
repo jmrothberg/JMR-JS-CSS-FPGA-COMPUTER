@@ -52,3 +52,9 @@ if __name__ == "__main__":
     """, dict(end=1023,n=5,tail=1023,size=1023))
     expect_limit("var a=[];a[1023]=17;a[1024]=99;", "array index", 0xF3)
     expect_limit("var a={};var hold=[a];" + "".join(f"hold[0].p{i}={i};" for i in range(65)), "object", 3)
+    # Keep the final property as the only root for a nested object through GC.
+    fields = "".join(f"root.p{i}={i};" for i in range(63))
+    compare("var root={};" + fields +
+            "root.p63={alive:73};var aliases=[root];"
+            "for(var i=0;i<1100;i++){var scratch={temp:i};}"
+            "var preserved=aliases[0].p63.alive;", dict(preserved=73))
