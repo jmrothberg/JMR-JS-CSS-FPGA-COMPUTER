@@ -1,6 +1,6 @@
 {
   "board": "KU5P Rev C",
-  "source_commit": "e9b2822818c036ea203bf75e8fd0304d9149e8ab",
+  "source_commit": "90a1cebce53096bcb8ee8af578d9cd5328de5b0e",
   "display": {
     "width": 800,
     "height": 600,
@@ -59,8 +59,8 @@
     "currentTime": true
   },
   "limits": {
-    "ordinary_array": 255,
-    "object_properties": 32,
+    "ordinary_array": 1024,
+    "object_properties": 64,
     "names": 2048,
     "name_bytes": 61440,
     "globals": 1024,
@@ -72,13 +72,13 @@
   "programs": 48,
   "resident_clients": 45,
   "routed_slack_ns": {
-    "setup": 0.066,
+    "setup": 0.065,
     "hold": 0.01
   },
   "physical_acceptance": "pending",
   "sha256": {
-    "build/board/js_ku5p.bit": "5a2567a70a6ff6f1e2bcebaed766774141afcf423c5eb793e3bac82a4bd171f4",
-    "build/development.img": "9888521cefdc057ea832453d17f54fa7e264c75c2f29d33cbcd0ef0924f2c019"
+    "build/board/js_ku5p.bit": "2c411ea2be1ea88df02bd2ebf968a53dd25e214b2326778d62b62ed03723bdd1",
+    "build/development.img": "00c6dbe3145923c54bfbb867a191e056112c5405b19b27a656620978553ccbc1"
   },
   "compiler": [
     "packed dynamic RGB styles when no readback is needed",
