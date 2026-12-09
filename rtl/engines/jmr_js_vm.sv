@@ -359,7 +359,7 @@ module jmr_js_vm #(
     logic [1:0]  vobj_alloc_wdata;
     logic [12:0] vobj_alloc_raddr;
     (* ram_style = "block" *) logic [11:0] vobj_gen [0:OBJ_PHYS-1] /*verilator public_flat_rd*/;
-    (* ram_style = "block" *) logic [5:0] vobj_len [0:OBJ_PHYS-1] /*verilator public_flat_rd*/;
+    (* ram_style = "block" *) logic [6:0] vobj_len [0:OBJ_PHYS-1] /*verilator public_flat_rd*/;
     // NEW_OBJ stores the interned class name so CALL_METH can find the
     // class-table method (PYTHON _value_object_classes). 16'hFFFF = none.
     (* ram_style = "block" *) logic [15:0] vobj_cls [0:OBJ_PHYS-1] /*verilator public_flat_rd*/;
@@ -383,10 +383,10 @@ module jmr_js_vm #(
     logic [2:0] vfn_flags [0:OBJ_PHYS-1] /*verilator public_flat_rd*/;
     (* ram_style = "distributed" *) logic varr_valid [0:MAX_ARR-1] /*verilator public_flat_rd*/;
     (* ram_style = "block" *) logic [11:0] varr_gen [0:MAX_ARR-1] /*verilator public_flat_rd*/;
-    (* ram_style = "block" *) logic [7:0] varr_len [0:MAX_ARR-1] /*verilator public_flat_rd*/;
+    (* ram_style = "block" *) logic [10:0] varr_len [0:MAX_ARR-1] /*verilator public_flat_rd*/;
     logic        varr_len_we;
     logic [11:0] varr_len_waddr;
-    logic [7:0]  varr_len_wdata;
+    logic [10:0]  varr_len_wdata;
     logic [11:0] varr_len_raddr;
     (* ram_style = "distributed" *) logic varr_long [0:MAX_ARR-1] /*verilator public_flat_rd*/;
     (* ram_style = "block" *) logic [7:0] varr_lidx [0:MAX_ARR-1] /*verilator public_flat_rd*/;
@@ -418,7 +418,7 @@ module jmr_js_vm #(
     logic [13:0] vgc_qr /*verilator public_flat_rd*/, vgc_qw /*verilator public_flat_rd*/, vgc_clear_i;
     logic [12:0] vgc_obj_i;
     logic [11:0] vgc_arr_i;
-    logic [7:0] vgc_slot_i;
+    logic [10:0] vgc_slot_i;
     logic [63:0] vgc_cur;
     logic [11:0] vgc_root_i;
     logic [13:0] valloc_i_ff;
@@ -491,7 +491,7 @@ module jmr_js_vm #(
     logic v64_frame_armed;
     logic vcallback_key, vcallback_fe /*verilator public_flat_rd*/;
     logic [63:0] vfe_arr, vfe_fn;
-    logic [7:0] vfe_i;
+    logic [10:0] vfe_i;
     logic [15:0] vfe_ret;
     // forEach completion must not share vnat_base with fillRect/getContext
     // inside the callback (that left two extras on animate's RET_VAL).
@@ -499,7 +499,7 @@ module jmr_js_vm #(
     // Nested forEach (grids.forEach → invaders.forEach → projectiles.forEach).
     logic [63:0] vfe_arr_s [0:7];
     logic [63:0] vfe_fn_s [0:7];
-    logic [7:0] vfe_i_s [0:7];
+    logic [10:0] vfe_i_s [0:7];
     logic [15:0] vfe_ret_s [0:7];
     logic [11:0] vfe_base_s [0:7];
     logic [3:0] vfe_sp;
@@ -511,7 +511,7 @@ module jmr_js_vm #(
     // Length latched from varr_len_rdata on FOREACH pin (CALL_METHOD raddr).
     // Combo varr_len[vfe_arr[11:0]] / varr_valid[] in the unique case is a
     // BRAM mux that reads 0, so FOREACH took the done path with i>=0.
-    logic [7:0] vfe_len;
+    logic [10:0] vfe_len;
     // Coherent asynchronous Value64 subset: rAF and timer queues use stable
     // function handles and explicit callback frames. Listener/key dispatch
     // remains an unsupported native surface until its event objects land.
@@ -609,9 +609,8 @@ module jmr_js_vm #(
     localparam int ENV_PHYS  = 512;  // 2^9  - write slices are [8:0]
     localparam int LONG_PHYS = 128;  // 2^7  - write slices are [6:0]
     localparam int OBJ_RING = MAX_OBJ / 2; // wrap point: boot heap stays below
-    localparam int OBJ_SLOTS = 32; // property slots per object (Object.assign)
-    // Each short array keeps its handle when promoted to a 256-word row.
-    // The 8-bit length leaves the final word unused.
+    localparam int OBJ_SLOTS = 64; // property slots per object (Object.assign)
+    // Each short array keeps its handle when promoted to a 1024-word row.
     localparam int MAX_ARR_SHORT = 1536;
     localparam int ARR_SHORT_CAP = 32;
     // Measured long-array (len>32) peak in play is 2; INVADERS bunkers use 4.
@@ -639,17 +638,17 @@ module jmr_js_vm #(
     localparam logic [15:0] CLS_ENV = 16'hFFEA;    // live lexical env (FM env dict)
     localparam int JSON_CAP = 8192; // VM-capped scratch; loud overflow, not title-sized
     localparam int JSON_STK = 32;
-    localparam int ARR_CAP = 255;
+    localparam int ARR_CAP = 1024;
     // 1-D slot SRAM: two-tier concat, not MAX_ARR×ARR_CAP (that would be
     // 1280×128). Short aid*32+slot with aid[10:0] (0..1535); long
-    // VARR_SHORT_WORDS+lidx*256+slot. aid[9:0] aliased 1024..1535 onto
+    // VARR_SHORT_WORDS+lidx*1024+slot. aid[9:0] aliased 1024..1535 onto
     // 0..511 (PACMAN map[0].length undefined at arr>1024 → finder 241).
-    // Object slot field is 5 bits (OBJ_SLOTS=32). Array slot field is
-    // 8 bits (ARR_CAP=255). Same memories for tagged and Value64
+    // Object slots use 6 bits. Promoted array indices use
+    // 10 bits and lengths use 11. Same memories for tagged and Value64
     // (tagged val is the low 32 bits).
     localparam int VOBJ_WORDS = MAX_OBJ * OBJ_SLOTS;
     localparam int VARR_SHORT_WORDS = MAX_ARR_SHORT * ARR_SHORT_CAP;
-    localparam int VARR_WORDS = VARR_SHORT_WORDS + MAX_ARR_LONG * 256;
+    localparam int VARR_WORDS = VARR_SHORT_WORDS + MAX_ARR_LONG * 1024;
     localparam int VENV_WORDS = ENV_DEPTH * ENV_SLOTS;
     localparam int VOBJ_AW = $clog2(VOBJ_WORDS);
     localparam int VARR_AW = $clog2(VARR_WORDS);
@@ -913,7 +912,7 @@ module jmr_js_vm #(
     logic        namcpy_armed; // wait 1 cycle for registered name_rdata
     logic [63:0] vjs_val [0:JSON_STK-1]; // Value64 stringify/parse walk
     logic [15:0] dbg_json_ovf /*verilator public_flat_rd*/;
-    logic [7:0]  js_i   [0:JSON_STK-1];
+    logic [10:0]  js_i   [0:JSON_STK-1];
     logic [2:0]  js_ph  [0:JSON_STK-1];
     logic [5:0]  js_sp;
     logic [2:0]  json_pph; // parse substate (0=value 3=number 7=skipstr)
@@ -1062,7 +1061,7 @@ module jmr_js_vm #(
     logic [1:0] text_scope;
     logic [11:0]  jn_arr;
     logic [15:0] jn_i, jn_h;
-    logic [7:0]  jn_len;
+    logic [10:0]  jn_len;
     // Last-4 intern FIND cache (VM-wide). One Port-A probe/clock via jn_i;
     // not a CAM in unique case. CONCAT/JOIN enter FIND with state already
     // FIND, so the overlay beat never plants — plant on !jn_cache_try.
@@ -1140,8 +1139,8 @@ module jmr_js_vm #(
     logic [31:0] valloc_regex_pack_ff;
     logic [31:0] valloc_regex_pack;
     // Array(n) hole count for native 34 (PYTHON length-n undefined slots).
-    logic [7:0]  valloc_arr_n_ff;
-    logic [7:0]  valloc_arr_n;
+    logic [10:0]  valloc_arr_n_ff;
+    logic [10:0]  valloc_arr_n;
     // MAKE_FN entry/a1 latched at fetch. S_V64_ALLOC must not re-read
     // code_rdata — GC resume (or a JUMP-to-MAKE_FN with a skipped RET_VAL
     // a0=0 in the previous word) would store entry 0, and CALL_METHOD
@@ -1516,9 +1515,12 @@ module jmr_js_vm #(
     (* ram_style = "block" *) logic [79:0] vobj_slot_c1 [0:8191]  /*verilator public_flat_rd*/;
     (* ram_style = "block" *) logic [79:0] vobj_slot_c2 [0:4095]  /*verilator public_flat_rd*/;
     (* ram_style = "block" *) logic [79:0] vobj_slot_c3 [0:2047]  /*verilator public_flat_rd*/;
+    (* ram_style = "ultra" *) logic [79:0] vobj_upper [0:32767] /*verilator public_flat_rd*/;
+    logic [79:0] vobj_upper_data;
+    logic vobj_upper_sel;
     (* ram_style = "block" *) logic [63:0] varr_slot_c0 [0:32767] /*verilator public_flat_rd*/;
     (* ram_style = "block" *) logic [63:0] varr_slot_c1 [0:16383] /*verilator public_flat_rd*/;
-    (* ram_style = "ultra" *) logic [63:0] varr_slot_c2 [0:32767]  /*verilator public_flat_rd*/;
+    (* ram_style = "ultra" *) logic [63:0] varr_slot_c2 [0:131071]  /*verilator public_flat_rd*/;
     // Packed env slot {key[9:0], val[63:0]} in low 74 of 80. 1W1R like vobj.
     (* ram_style = "block" *) logic [79:0] venv_slot_c0 [0:4095] /*verilator public_flat_rd*/;
     (* ram_style = "block" *) logic [79:0] venv_slot_c1 [0:2047] /*verilator public_flat_rd*/;
@@ -1564,7 +1566,7 @@ module jmr_js_vm #(
     logic [12:0] vobj_len_ridx;
     logic [9:0]  venv_len_ridx /*verilator public_flat_rd*/;
     logic [12:0] vol_wa;
-    logic [5:0]  vol_wd;
+    logic [6:0]  vol_wd;
     logic [8:0]  vel_wa /*verilator public_flat_rd*/;
     logic [4:0]  vel_wd /*verilator public_flat_rd*/;
     always_ff @(posedge clk) begin
@@ -1710,7 +1712,7 @@ module jmr_js_vm #(
     // raddr this clock, varr_long_rdata / varr_lidx_rdata next (never peek).
     function automatic [VARR_AW-1:0] varr_slot_addr;
         input [11:0] aid;
-        input [7:0] slot;
+        input [9:0] slot;
         begin
             // Linear 1-D (same as sim/sim_main.cpp varr_addr). Packed
             // {1'b0,aid[9:0],slot[4:0]} only had 1024 unique short rows.
@@ -1749,14 +1751,14 @@ module jmr_js_vm #(
     logic        hp_env; // S_HEAP_* talks to venv_slot (LOAD/STORE/LET/ctor)
     logic [9:0]  hp_eid_ff /*verilator public_flat_rd*/;
     logic [9:0]  hp_eid /*verilator public_flat_rd*/;
-    logic [4:0]  hp_slot_ff;
-    logic [4:0]  hp_slot;
-    logic [7:0]  hp_aslot_ff;
-    logic [7:0]  hp_aslot;
-    logic [5:0]  hp_len_ff;
-    logic [5:0]  hp_len;
-    logic [7:0]  hp_alen_ff, hp_lim_ff;
-    logic [7:0]  hp_alen, hp_lim;
+    logic [5:0]  hp_slot_ff;
+    logic [5:0]  hp_slot;
+    logic [10:0]  hp_aslot_ff;
+    logic [10:0]  hp_aslot;
+    logic [6:0]  hp_len_ff;
+    logic [6:0]  hp_len;
+    logic [10:0]  hp_alen_ff, hp_lim_ff;
+    logic [10:0]  hp_alen, hp_lim;
     logic [15:0] hp_key_ff /*verilator public_flat_rd*/;
     logic [15:0] hp_key /*verilator public_flat_rd*/;
     logic [63:0] hp_wval_ff, hp_rval_ff;
@@ -1828,10 +1830,10 @@ module jmr_js_vm #(
     logic [16:0] vgc_queue_rdata;
     logic [12:0] hp_si_ff, hp_ti;
     logic [12:0] hp_si;
-    logic [4:0]  hp_ss_ff;
-    logic [4:0]  hp_ss;
-    logic [5:0]  hp_tn_ff;
-    logic [5:0]  hp_tn;
+    logic [5:0]  hp_ss_ff;
+    logic [5:0]  hp_ss;
+    logic [6:0]  hp_tn_ff;
+    logic [6:0]  hp_tn;
     // Sequential array init copies stack[hp_vbase+i] (regs, not SRAM mux).
     logic        hp_from_stack_ff;
     logic        hp_from_stack;
@@ -1847,9 +1849,9 @@ module jmr_js_vm #(
 
     // #40 Array.slice scratch
     logic [11:0] sl_src, sl_dst;
-    logic [7:0] sl_i, sl_end, sl_di;
+    logic [10:0] sl_i, sl_end, sl_di;
     // #41 Array.sort scratch: j cursor, pass-swapped flag, the two elements.
-    logic [7:0] so_j;
+    logic [10:0] so_j;
     logic so_swapped;
     // #60: listener-count snapshot at key-event dispatch — listeners added
     // DURING a dispatch must not run for the same event (browser defers to
@@ -1857,7 +1859,7 @@ module jmr_js_vm #(
     // handler it had just registered, skipping that screen).
     logic [4:0] vkey_ln;
     logic [63:0] so_a, so_b;
-    logic [7:0]  dc_i;
+    logic [10:0]  dc_i;
 
     logic [15:0] c_i;
     // 10-bit coords for 800×600 (was 8-bit mini after scale4)
@@ -2224,7 +2226,7 @@ module jmr_js_vm #(
             jn_hit_v  <= {jn_hit_v[2:0], 1'b1};
         end
     endtask
-    task automatic varr_len_wr(input logic [11:0] addr, input logic [7:0] data);
+    task automatic varr_len_wr(input logic [11:0] addr, input logic [10:0] data);
         varr_len_we <= 1'b1;
         varr_len_waddr <= addr;
         varr_len_wdata <= data;
@@ -2425,7 +2427,7 @@ module jmr_js_vm #(
     task automatic hs_hp_aid(input logic [11:0] v); hp_aid_ff <= v; hs_m_hp_aid <= 1'b1; endtask
     task automatic hs_hp_env(input logic v); hp_env_ff <= v; hs_m_hp_env <= 1'b1; endtask
     task automatic hs_hp_eid(input logic [9:0] v); hp_eid_ff <= v; hs_m_hp_eid <= 1'b1; endtask
-    task automatic hs_hp_slot(input logic [4:0] v); hp_slot_ff <= v; hs_m_hp_slot <= 1'b1; endtask
+    task automatic hs_hp_slot(input logic [5:0] v); hp_slot_ff <= v; hs_m_hp_slot <= 1'b1; endtask
     // Next key on the same object/env: one Port-A wait in HEAP_CMP.
     task automatic hp_next_slot();
         begin
@@ -2433,10 +2435,10 @@ module jmr_js_vm #(
             hp_slot_pend <= 1'b1;
         end
     endtask
-    task automatic hs_hp_aslot(input logic [7:0] v); hp_aslot_ff <= v; hs_m_hp_aslot <= 1'b1; endtask
-    task automatic hs_hp_len(input logic [5:0] v); hp_len_ff <= v; hs_m_hp_len <= 1'b1; endtask
-    task automatic hs_hp_alen(input logic [7:0] v); hp_alen_ff <= v; hs_m_hp_alen <= 1'b1; endtask
-    task automatic hs_hp_lim(input logic [7:0] v); hp_lim_ff <= v; hs_m_hp_lim <= 1'b1; endtask
+    task automatic hs_hp_aslot(input logic [10:0] v); hp_aslot_ff <= v; hs_m_hp_aslot <= 1'b1; endtask
+    task automatic hs_hp_len(input logic [6:0] v); hp_len_ff <= v; hs_m_hp_len <= 1'b1; endtask
+    task automatic hs_hp_alen(input logic [10:0] v); hp_alen_ff <= v; hs_m_hp_alen <= 1'b1; endtask
+    task automatic hs_hp_lim(input logic [10:0] v); hp_lim_ff <= v; hs_m_hp_lim <= 1'b1; endtask
     task automatic hs_hp_key(input logic [15:0] v); hp_key_ff <= v; hs_m_hp_key <= 1'b1; endtask
     task automatic hs_hp_wval(input logic [63:0] v); hp_wval_ff <= v; hs_m_hp_wval <= 1'b1; endtask
     task automatic hs_hp_rval(input logic [63:0] v); hp_rval_ff <= v; hs_m_hp_rval <= 1'b1; endtask
@@ -2446,8 +2448,8 @@ module jmr_js_vm #(
     task automatic hs_hp_qn(input logic [2:0] v); hp_qn_ff <= v; hs_m_hp_qn <= 1'b1; endtask
     task automatic hs_hp_qi(input logic [2:0] v); hp_qi_ff <= v; hs_m_hp_qi <= 1'b1; endtask
     task automatic hs_hp_si(input logic [12:0] v); hp_si_ff <= v; hs_m_hp_si <= 1'b1; endtask
-    task automatic hs_hp_ss(input logic [4:0] v); hp_ss_ff <= v; hs_m_hp_ss <= 1'b1; endtask
-    task automatic hs_hp_tn(input logic [5:0] v); hp_tn_ff <= v; hs_m_hp_tn <= 1'b1; endtask
+    task automatic hs_hp_ss(input logic [5:0] v); hp_ss_ff <= v; hs_m_hp_ss <= 1'b1; endtask
+    task automatic hs_hp_tn(input logic [6:0] v); hp_tn_ff <= v; hs_m_hp_tn <= 1'b1; endtask
     task automatic hs_hp_from_stack(input logic v); hp_from_stack_ff <= v; hs_m_hp_from_stack <= 1'b1; endtask
     task automatic hs_hp_make_arr(input logic v); hp_make_arr_ff <= v; hs_m_hp_make_arr <= 1'b1; endtask
     task automatic hs_hp_vbase(input logic [11:0] v); hp_vbase_ff <= v; hs_m_hp_vbase <= 1'b1; endtask
@@ -2456,7 +2458,7 @@ module jmr_js_vm #(
     task automatic hs_hp_nat(input logic [3:0] v); hp_nat_ff <= v; hs_m_hp_nat <= 1'b1; endtask
     task automatic hs_valloc_kind(input [1:0] v); valloc_kind_ff <= v; hs_m_valloc_kind <= 1'b1; endtask
     task automatic hs_valloc_i(input [13:0] v); valloc_i_ff <= v; hs_m_valloc_i <= 1'b1; endtask
-    task automatic hs_valloc_arr_n(input [7:0] v); valloc_arr_n_ff <= v; hs_m_valloc_arr_n <= 1'b1; endtask
+    task automatic hs_valloc_arr_n(input [10:0] v); valloc_arr_n_ff <= v; hs_m_valloc_arr_n <= 1'b1; endtask
     task automatic hs_valloc_retried(input logic v); valloc_retried_ff <= v; hs_m_valloc_retried <= 1'b1; endtask
     task automatic hs_vnat_dom(input [2:0] v); vnat_dom_ff <= v; hs_m_vnat_dom <= 1'b1; endtask
     task automatic hs_vnat_base(input [11:0] v); vnat_base_ff <= v; hs_m_vnat_base <= 1'b1; endtask
@@ -2540,9 +2542,12 @@ module jmr_js_vm #(
                 vobj_slot_c1[vobj_waddr[12:0] & 13'h1FFF] <= vobj_wdata;
             else if (vobj_waddr < 15'd28672)
                 vobj_slot_c2[vobj_waddr[11:0] & 12'hFFF] <= vobj_wdata;
-            else
+            else if (vobj_waddr < 16'd30720)
                 vobj_slot_c3[vobj_waddr[10:0] & 11'h7FF] <= vobj_wdata;
+            else vobj_upper[vobj_waddr[14:0]] <= vobj_wdata;
         end
+        vobj_upper_data <= vobj_upper[vobj_raddr[14:0]];
+        vobj_upper_sel <= vobj_raddr >= 16'd30720;
         vobj_r_c0 <= vobj_slot_c0[vobj_raddr[13:0]];
         vobj_r_c1 <= vobj_slot_c1[(vobj_raddr - 15'd16384) & 15'h1FFF];
         vobj_r_c2 <= vobj_slot_c2[(vobj_raddr - 15'd24576) & 15'hFFF];
@@ -2556,11 +2561,11 @@ module jmr_js_vm #(
             else if (varr_waddr < 16'd49152)
                 varr_slot_c1[varr_waddr[13:0] & 14'h3FFF] <= varr_wdata;
             else
-                varr_slot_c2[varr_waddr[14:0] ^ 15'h4000] <= varr_wdata;
+                varr_slot_c2[17'(varr_waddr - VARR_SHORT_WORDS)] <= varr_wdata;
         end
         varr_r_c0 <= varr_slot_c0[varr_raddr[14:0]];
         varr_r_c1 <= varr_slot_c1[(varr_raddr - 16'd32768) & 16'h3FFF];
-        varr_r_c2 <= varr_slot_c2[varr_raddr[14:0] ^ 15'h4000];
+        varr_r_c2 <= varr_slot_c2[17'(varr_raddr - VARR_SHORT_WORDS)];
         varr_rsel <= (varr_raddr < 16'd32768) ? 2'd0 :
                      (varr_raddr < 16'd49152) ? 2'd1 : 2'd2;
         if (venv_we) begin
@@ -2573,7 +2578,7 @@ module jmr_js_vm #(
         venv_r_c1 <= venv_slot_c1[(venv_raddr - 13'd4096) & 13'h7FF];
         venv_rsel <= (venv_raddr >= 13'd4096);
     end
-    assign vobj_rdata = (vobj_rsel == 2'd0) ? vobj_r_c0 :
+    assign vobj_rdata = vobj_upper_sel ? vobj_upper_data : (vobj_rsel == 2'd0) ? vobj_r_c0 :
                         (vobj_rsel == 2'd1) ? vobj_r_c1 :
                         (vobj_rsel == 2'd2) ? vobj_r_c2 : vobj_r_c3;
     assign varr_rdata = (varr_rsel == 2'd0) ? varr_r_c0 :
@@ -2631,7 +2636,7 @@ module jmr_js_vm #(
         varr_we = (state == S_HEAP_AWR && hp_slot_arm) ||
             (state == S_HEAP_FILL && hp_phase == 3'd1);
         varr_waddr = hp_prom_wr
-            ? VARR_AW'(VARR_SHORT_WORDS + {1'b0, hp_prom_phys, hp_aslot})
+            ? VARR_AW'(VARR_SHORT_WORDS + {1'b0, hp_prom_phys, hp_aslot[9:0]})
             : varr_slot_addr(hp_aid, hp_aslot);
         varr_wdata = hp_from_stack
             ? vst_rdata
@@ -2650,25 +2655,25 @@ module jmr_js_vm #(
         // unique case (casestate) on the parent FSM, not this raddr comb.
         unique case (state)
             S_V64_GC_OBJ:
-                vobj_raddr = VOBJ_AW'({vgc_cur[12:0], vgc_slot_i[4:0]});
+                vobj_raddr = VOBJ_AW'({vgc_cur[12:0], vgc_slot_i[5:0]});
             S_V64_GC_ARR:
-                varr_raddr = varr_slot_addr(vgc_cur[11:0], vgc_slot_i[7:0]);
+                varr_raddr = varr_slot_addr(vgc_cur[11:0], vgc_slot_i[10:0]);
             S_V64_GC_ENV:
                 if (vgc_slot_i != 0)
                     venv_raddr = VENV_AW'(
                         {vgc_cur[9:0], vgc_slot_i[3:0] - 4'd1}
                     );
             S_V64_FOREACH:
-                varr_raddr = varr_slot_addr(e64_vfe_arr_q[11:0], e64_vfe_i_q[7:0]);
+                varr_raddr = varr_slot_addr(e64_vfe_arr_q[11:0], e64_vfe_i_q[10:0]);
             S_JOIN:
-                varr_raddr = varr_slot_addr(jn_arr, jn_i[7:0]);
+                varr_raddr = varr_slot_addr(jn_arr, jn_i[10:0]);
             S_V64_JSON:
                 if (js_sp != 0) begin
                     varr_raddr = varr_slot_addr(
-                        vjs_val[js_sp - 6'd1][11:0], js_i[js_sp - 6'd1][7:0]
+                        vjs_val[js_sp - 6'd1][11:0], js_i[js_sp - 6'd1][9:0]
                     );
                     vobj_raddr = VOBJ_AW'(
-                        {vjs_val[js_sp - 6'd1][12:0], js_i[js_sp - 6'd1][4:0]}
+                        {vjs_val[js_sp - 6'd1][12:0], js_i[js_sp - 6'd1][5:0]}
                     );
                 end
             default: ;
@@ -2827,16 +2832,16 @@ module jmr_js_vm #(
     logic [18:0] e64_fb_dump_addr_q;
     logic e64_fb_swap_q;
     logic [11:0] e64_hp_aid_q;
-    logic [7:0] e64_hp_alen_q;
-    logic [7:0] e64_hp_aslot_q;
+    logic [10:0] e64_hp_alen_q;
+    logic [10:0] e64_hp_aslot_q;
     logic [3:0] e64_hp_cmd_q;
     logic [9:0] e64_hp_eid_q /*verilator public_flat_rd*/;
     logic e64_hp_env_q;
     logic e64_hp_from_stack_q;
     logic e64_hp_hit_q;
     logic [15:0] e64_hp_key_q;
-    logic [5:0] e64_hp_len_q;
-    logic [7:0] e64_hp_lim_q;
+    logic [6:0] e64_hp_len_q;
+    logic [10:0] e64_hp_lim_q;
     logic e64_hp_make_arr_q;
     logic [3:0] e64_hp_nat_q;
     logic [12:0] e64_hp_oid_q;
@@ -2847,11 +2852,11 @@ module jmr_js_vm #(
     logic [6:0] e64_hp_ret_q;
     logic [63:0] e64_hp_rval_q;
     logic [12:0] e64_hp_si_q;
-    logic [4:0] e64_hp_slot_q;
+    logic [5:0] e64_hp_slot_q;
     logic [15:0] e64_hp_spr_h_q;
     logic [15:0] e64_hp_spr_w_q;
-    logic [4:0] e64_hp_ss_q;
-    logic [5:0] e64_hp_tn_q;
+    logic [5:0] e64_hp_ss_q;
+    logic [6:0] e64_hp_tn_q;
     logic [11:0] e64_hp_vbase_q;
     logic [63:0] e64_hp_wval_q;
     logic [9:0] e64_imgd_h_q;
@@ -2894,7 +2899,7 @@ module jmr_js_vm #(
     // #54: stringify seed mirror
     logic e64_js_we_q;
     logic [4:0] e64_js_waddr_q;
-    logic [7:0] e64_js_i_wdata_q;
+    logic [10:0] e64_js_i_wdata_q;
     logic [2:0] e64_js_ph_wdata_q;
     logic [63:0] e64_vjs_val_wdata_q;
     logic e64_pc_we_q;
@@ -2924,7 +2929,7 @@ module jmr_js_vm #(
     logic e64_v64_concat_q;
     logic e64_v64_join_q;
     logic e64_v64_sqrt_q;
-    logic [7:0] e64_valloc_arr_n_q;
+    logic [10:0] e64_valloc_arr_n_q;
     logic e64_valloc_bind_q;
     logic [12:0] e64_valloc_bind_src_q;
     logic [63:0] e64_valloc_bind_this_q;
@@ -2963,8 +2968,8 @@ module jmr_js_vm #(
     logic [63:0] e64_vfe_arr_q;
     logic [11:0] e64_vfe_base_q;
     logic [63:0] e64_vfe_fn_q;
-    logic [7:0] e64_vfe_i_q;
-    logic [7:0] e64_vfe_len_q;
+    logic [10:0] e64_vfe_i_q;
+    logic [10:0] e64_vfe_len_q;
     logic [63:0] e64_vfe_map_q;
     logic e64_vfe_reduce_q;
     logic e64_vfe_findidx_q;
@@ -3034,7 +3039,7 @@ module jmr_js_vm #(
     logic [4:0] venv_len_rdata /*verilator public_flat_rd*/;
     logic [11:0] venv_gen_rdata;
     logic venv_valid_rdata /*verilator public_flat_rd*/;
-    logic [7:0] varr_len_rdata /*verilator public_flat_rd*/;
+    logic [10:0] varr_len_rdata /*verilator public_flat_rd*/;
     logic varr_valid_rdata /*verilator public_flat_rd*/;
     logic [11:0] varr_gen_rdata;
     logic varr_long_rdata /*verilator public_flat_rd*/;
@@ -3044,7 +3049,7 @@ module jmr_js_vm #(
     logic vobj_mark_rdata, vfn_mark_rdata, varr_mark_rdata, venv_mark_rdata;
     logic [63:0] vobj_proto_rdata;
     logic [15:0] vobj_cls_rdata;
-    logic [5:0] vobj_len_rdata;
+    logic [6:0] vobj_len_rdata;
     logic [3:0] vobj_builtin_rdata;
     logic vfn_valid_rdata;
     logic [11:0] vfn_gen_rdata;
@@ -3072,7 +3077,7 @@ module jmr_js_vm #(
     logic [15:0] name_off_rdata;
     logic e64_varr_len_we;
     logic [11:0] e64_varr_len_waddr;
-    logic [7:0] e64_varr_len_wdata;
+    logic [10:0] e64_varr_len_wdata;
     logic e64_varr_lidx_we;
     logic [11:0] e64_varr_lidx_waddr;
     logic [7:0] e64_varr_lidx_wdata;
@@ -4207,7 +4212,7 @@ module jmr_js_vm #(
         ((state == S_V64_EXEC) && e64_varr_len_we);
     wire [11:0] varr_len_ram_waddr = varr_len_we ? varr_len_waddr
         : e64_varr_len_waddr;
-    wire [7:0] varr_len_ram_wdata = varr_len_we ? varr_len_wdata
+    wire [10:0] varr_len_ram_wdata = varr_len_we ? varr_len_wdata
         : e64_varr_len_wdata;
     wire vvars_ram_we = vvars_we ||
         ((state == S_V64_EXEC) && e64_vvars_we);
@@ -6630,7 +6635,7 @@ module jmr_js_vm #(
                                      vobj_gen_rdata != hp_rval[43:32]) begin
                             machine_fault <= 1'b1; fault_code <= 8'd4;
                             fault_site <= 16'd19041; running <= 1'b0; hs_st(S_DONE);
-                        end else if (vobj_len_rdata > 6'd32 ||
+                        end else if (vobj_len_rdata > 7'(OBJ_SLOTS) ||
                             {1'b0,hp_vbase} + {7'd0,vobj_len_rdata} > 13'(STACK_DEPTH)) begin
                             machine_fault <= 1'b1; fault_code <= 8'd1;
                             fault_site <= 16'd19042; running <= 1'b0; hs_st(S_DONE);
@@ -6684,7 +6689,7 @@ module jmr_js_vm #(
                         end else begin
                             hs_hp_cmd(HP_AGETI);
                             hs_hp_aid(sl_src);
-                            hs_hp_aslot(sl_i[7:0]);
+                            hs_hp_aslot(sl_i[10:0]);
                             hs_hp_alen(sl_end);
                             hs_hp_ret(S_V64_SLICE);
                             hs_hp_phase(3'd1);
@@ -6694,7 +6699,7 @@ module jmr_js_vm #(
                         hs_hp_cmd(HP_ASETI);
                         hs_hp_from_stack(1'b0);
                         hs_hp_aid(sl_dst);
-                        hs_hp_aslot(sl_di[7:0]);
+                        hs_hp_aslot(sl_di[10:0]);
                         hs_hp_wval(hp_rval);
                         hs_hp_ret(S_V64_SLICE);
                         hs_hp_phase(3'd0);
@@ -6767,7 +6772,7 @@ module jmr_js_vm #(
                         end else begin
                             hs_hp_cmd(HP_AGETI);
                             hs_hp_aid(e64_vfe_arr_q[11:0]);
-                            hs_hp_aslot(so_j[7:0]);
+                            hs_hp_aslot(so_j[10:0]);
                             hs_hp_alen(e64_vfe_len_q);
                             hs_hp_ret(S_V64_SORT);
                             hs_hp_phase(3'd1);
@@ -6777,7 +6782,7 @@ module jmr_js_vm #(
                         so_a <= hp_rval;
                         hs_hp_cmd(HP_AGETI);
                         hs_hp_aid(e64_vfe_arr_q[11:0]);
-                        hs_hp_aslot(8'(so_j + 8'd1));
+                        hs_hp_aslot(11'(so_j + 8'd1));
                         hs_hp_alen(e64_vfe_len_q);
                         hs_hp_ret(S_V64_SORT);
                         hs_hp_phase(3'd2);
@@ -6821,7 +6826,7 @@ module jmr_js_vm #(
                             hs_hp_cmd(HP_ASETI);
                             hs_hp_from_stack(1'b0);
                             hs_hp_aid(e64_vfe_arr_q[11:0]);
-                            hs_hp_aslot(so_j[7:0]);
+                            hs_hp_aslot(so_j[10:0]);
                             hs_hp_wval(so_b);
                             hs_hp_ret(S_V64_SORT);
                             hs_hp_phase(3'd4);
@@ -6834,7 +6839,7 @@ module jmr_js_vm #(
                         hs_hp_cmd(HP_ASETI);
                         hs_hp_from_stack(1'b0);
                         hs_hp_aid(e64_vfe_arr_q[11:0]);
-                        hs_hp_aslot(8'(so_j + 8'd1));
+                        hs_hp_aslot(11'(so_j + 8'd1));
                         hs_hp_wval(so_a);
                         hs_hp_ret(S_V64_SORT);
                         hs_hp_phase(3'd0);
@@ -9099,10 +9104,10 @@ module jmr_js_vm #(
                             take_long = need_long ||
                                 (valloc_i >= 14'(MAX_ARR_SHORT));
                             begin vav_we <= 1'b1; vav_wa <= valloc_i[10:0]; vav_wd <= 1'b1; end
-                            varr_len_wr(valloc_i[11:0], count[7:0]);
+                            varr_len_wr(valloc_i[11:0], count[10:0]);
                             begin vlo_we <= 1'b1; vlo_wa <= valloc_i[10:0]; vlo_wd <= take_long; end
                             e64_poke(6'd45, {4'd0, valloc_i[11:0]},
-                                     {55'd0, take_long, count[7:0]});
+                                     {55'd0, take_long, count[10:0]});
                             e64_p_addr2 <= {8'd0, valloc_i[7:0]};
                             if (take_long) begin
                                 begin vli_we <= 1'b1; vli_wa <= valloc_i[10:0]; vli_wd <= valloc_i[7:0]; end
@@ -9142,7 +9147,7 @@ module jmr_js_vm #(
                                 hs_hp_from_stack((vnat_dom != 3'd7));
                                 hs_hp_aid(valloc_i[11:0]);
                                 hs_hp_aslot(7'd0);
-                                hs_hp_lim(count[7:0]);
+                                hs_hp_lim(count[10:0]);
                                 hs_hp_vbase((vnat_dom == 3'd7)
                                     ? 12'd0 : (vsp - count));
                                 hs_hp_wval(V64_UNDEFINED);
@@ -11088,8 +11093,8 @@ module jmr_js_vm #(
                                     vst_wr(vsp-(hp_cmd==HP_SETIDX ? 12'd3:12'd2),hp_wval);
                                     hs_vsp(vsp-(hp_cmd==HP_SETIDX ? 12'd2:12'd1));
                                     hs_ip(ip+16'd1);hs_code(16'(ops_base+ip+16'd1));hs_st(S_FETCH_WAIT);
-                                end else if (vobj_len_rdata < OBJ_SLOTS[5:0]) begin
-                                    hs_hp_slot(vobj_len_rdata[4:0]);
+                                end else if (vobj_len_rdata < OBJ_SLOTS[6:0]) begin
+                                    hs_hp_slot(vobj_len_rdata[5:0]);
                                     vol_we<=1;vol_wa<=hp_oid;vol_wd<=vobj_len_rdata+6'd1;
                                     e64_poke(6'd2,{3'd0,hp_oid},{58'd0,vobj_len_rdata+6'd1});
                                     hs_st(S_HEAP_WR);
@@ -11414,7 +11419,7 @@ module jmr_js_vm #(
                             hs_st(hp_ret);
                     end else if (hp_cmd == HP_SPLICE) begin
                         hs_hp_wval(varr_rdata);
-                        hs_hp_aslot(hp_aslot - hp_lim[7:0]);
+                        hs_hp_aslot(hp_aslot - hp_lim[10:0]);
                         hs_st(S_HEAP_AWR);
                     end else if (hp_cmd == HP_ASSIGN) begin
                         if (hp_phase == 3'd3) begin
@@ -11464,7 +11469,7 @@ module jmr_js_vm #(
                                 hs_st(S_HEAP_WAIT);
                             end else begin
                                 valloc_rd_arm <= 1'b0;
-                                hs_hp_tn(vobj_len_rdata[5:0]);
+                                hs_hp_tn(vobj_len_rdata);
                                 hs_hp_phase(hp_hit ? 3'd0 : 3'd3);
                                 hs_st(S_HEAP_WAIT);
                             end
@@ -11503,8 +11508,8 @@ module jmr_js_vm #(
                                 hs_st(S_HEAP_WR);
                             end else if ({1'b0, hp_slot} + 6'd1 < hp_tn) begin
                                 hp_next_slot();
-                            end else if (hp_tn < OBJ_SLOTS[5:0]) begin
-                                hs_hp_slot(hp_tn[4:0]);
+                            end else if (hp_tn < OBJ_SLOTS[6:0]) begin
+                                hs_hp_slot(hp_tn[5:0]);
                                 hs_hp_tn(hp_tn + 6'd1);
                                 begin vol_we <= 1'b1; vol_wa <= hp_oid; vol_wd <= hp_tn + 6'd1; end
                                 e64_poke(6'd2, {3'd0, hp_oid},
@@ -11620,8 +11625,8 @@ module jmr_js_vm #(
                             end
                         end else if ((hp_cmd == HP_SETPROP ||
                                       hp_cmd == HP_SETIDX) &&
-                                     vobj_len_rdata < OBJ_SLOTS[5:0]) begin
-                            hs_hp_slot(vobj_len_rdata[4:0]);
+                                     vobj_len_rdata < OBJ_SLOTS[6:0]) begin
+                            hs_hp_slot(vobj_len_rdata[5:0]);
                             begin vol_we <= 1'b1; vol_wa <= hp_oid; vol_wd <= vobj_len_rdata + 6'd1; end
                             e64_poke(6'd2, {3'd0, hp_oid},
                                      {58'd0, vobj_len_rdata + 6'd1});
@@ -11737,8 +11742,8 @@ module jmr_js_vm #(
                         end
                     end else if (hp_cmd == HP_ASSIGN) begin
                         hs_hp_ss(hp_ss + 5'd1);
-                        // Slot31 is the last physical slot, not a wrap to0.
-                        hs_hp_phase(hp_ss == 5'd31 ? 3'd3 : 3'd0);
+                        // Finish the source object before its slot counter wraps.
+                        hs_hp_phase(hp_ss == 6'd63 ? 3'd3 : 3'd0);
                         hs_st(S_HEAP_WAIT);
                     end else
                         hs_st(hp_ret);
@@ -11778,8 +11783,8 @@ module jmr_js_vm #(
                             hs_st(S_HEAP_AWR);
                         end
                     end else if (hp_cmd == HP_SPLICE) begin
-                        if (hp_aslot + hp_lim[7:0] + 7'd1 < hp_alen) begin
-                            hs_hp_aslot(hp_aslot + hp_lim[7:0] + 7'd1);
+                        if (hp_aslot + hp_lim[10:0] + 7'd1 < hp_alen) begin
+                            hs_hp_aslot(hp_aslot + hp_lim[10:0] + 7'd1);
                             hs_st(S_HEAP_WAIT);
                         end else
                             hs_st(hp_ret);
@@ -11827,7 +11832,7 @@ module jmr_js_vm #(
                         hs_hp_phase(3'd0);
                         hs_st(S_HEAP_FILL);
                     end else if (hp_cmd == HP_ARRSET) begin
-                        hs_hp_aslot(hp_lim[7:0]);
+                        hs_hp_aslot(hp_lim[10:0]);
                         hs_hp_wval(hp_rval);
                         hs_hp_phase(3'd0);
                         hs_st(S_HEAP_AWR);
@@ -12113,7 +12118,7 @@ module jmr_js_vm #(
                         end
                     end else if (hp_phase == 3'd0) begin
                         hs_hp_cmd(HP_AGETI);
-                        hs_hp_aslot(dc_i[7:0]);
+                        hs_hp_aslot(dc_i[10:0]);
                         hs_hp_alen(varr_len_rdata);
                         hs_hp_ret(S_ARR_PROMOTE);
                         hs_hp_phase(3'd1);
@@ -12122,7 +12127,7 @@ module jmr_js_vm #(
                     end else begin
                         hs_hp_cmd(HP_ASETI);
                         hs_hp_from_stack(1'b0);
-                        hs_hp_aslot(dc_i[7:0]);
+                        hs_hp_aslot(dc_i[10:0]);
                         hs_hp_wval(hp_rval);
                         hs_hp_ret(S_ARR_PROMOTE);
                         hs_hp_phase(3'd0);
@@ -12494,17 +12499,17 @@ module jmr_js_vm #(
                     if (!vfe_rd_arm) begin
                         vfe_rd_arm <= 1'b1;
                     end else begin
-                        logic [7:0] fl;
+                        logic [10:0] fl;
                         fl = varr_len_rdata;
                         vfe_rd_arm <= 1'b0;
-                        if (fl < ARR_CAP[7:0]) begin
+                        if (fl < ARR_CAP[10:0]) begin
                             varr_len_wr(vfe_map[11:0], fl + 8'd1);
                             e64_poke(6'd6, {4'd0, vfe_map[11:0]},
                                      {56'd0, fl + 8'd1});
                             hs_hp_cmd(HP_ASETI);
                             hs_hp_from_stack(1'b0);
                             hs_hp_aid(vfe_map[11:0]);
-                            hs_hp_aslot(fl[7:0]);
+                            hs_hp_aslot(fl[10:0]);
                             hs_hp_wval(hp_rval);
                             hs_hp_ret(S_V64_FOREACH);
                             hs_st(S_HEAP_AWR);
@@ -12775,7 +12780,7 @@ module jmr_js_vm #(
                             vkey_ln <= e64_vlistener_n_q;
                             bind_rd_arm <= 1'b0;
                             hs_st(S_V64_FRAME_KEY);
-                        end else if (hp_slot == 5'd31) begin
+                        end else if (hp_slot == 6'd63) begin
                             // A full object with no type must terminate,
                             // not wrap the five-bit cursor back to slot0.
                             bind_rd_arm <= 1'b0;

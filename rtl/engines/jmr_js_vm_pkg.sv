@@ -101,7 +101,7 @@ package jmr_js_vm_pkg;
     localparam int MH = 600;
     localparam int FB_PIXELS = MW * MH;
     localparam int MAX_OBJ = 960;      // 2026-08-21(final): see parent
-    localparam int OBJ_SLOTS = 32;
+    localparam int OBJ_SLOTS = 64;
     localparam int MAX_ARR_SHORT = 1536;
     localparam int ARR_SHORT_CAP = 32;
     localparam int MAX_ARR_LONG = 128;
@@ -113,7 +113,7 @@ package jmr_js_vm_pkg;
     localparam int CSTK = 128;
     localparam int JSON_CAP = 8192;
     localparam int JSON_STK = 32;
-    localparam int ARR_CAP = 255;
+    localparam int ARR_CAP = 1024;
     localparam int MAX_CLS = 16;
     localparam int NAME_CAP = 61440;
     localparam int MAX_FN_PROTO = 64;
