@@ -13,21 +13,7 @@
 </head>
 <body>
 <div id="wrap"><canvas id="c" width="800" height="600"></canvas></div>
-<script data-host="chrome" src="BOMBFAST.ARTJS"></script>
-<script data-host="chrome">
-window.JMR_SPR = ["BOMBERMA-0.png", "BOMBERMA-1.png", "BOMBERMA-2.png", "BOMBERMA-3.png", "BOMBERMA-4.png", "BOMBERMA-5.png", "BOMBERMA-6.png", "BOMBERMA-7.png", "BOMBERMA-8.png", "BOMBERMA-9.png", "BOMBERMA-10.png", "BOMBERMA-11.png", "BOMBERMA-12.png", "BOMBERMA-13.png"];
-(function () {
-  if (typeof __jmrSpr === "undefined") { return; }
-  var d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
-  Object.defineProperty(HTMLImageElement.prototype, "src", {
-    get: function () { return d.get.call(this); },
-    set: function (v) {
-      var m = /^jmr:spr:(\d+)$/.exec(String(v));
-      d.set.call(this, m ? (__jmrSpr[+m[1]] || v) : v);
-    }
-  });
-})();
-</script>
+
 <script>
 (function(){
 "use strict";
@@ -42,12 +28,12 @@ var cvs=document.getElementById("c");
 var ctx=cvs.getContext("2d");
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(ctx,0,8);
-tbSessionProperty(ctx,1,2);
-tbSessionProperty(ctx,2,"Bomberman|Bomb a way through the maze, and keep|clear of the blast. Arrows move,|Space drops a bomb.");
+tbSessionProperty(ctx,1,0);
+tbSessionProperty(ctx,2,"BOMBERMAN FAST|Bomb through the maze.|Arrows move, Space|drops bombs, R restarts.");
 
 ctx.imageSmoothingEnabled=false;
 if(!window.JMR_SPR){window.JMR_SPR=["BOMBERMA-0.png","BOMBERMA-1.png","BOMBERMA-2.png","BOMBERMA-3.png","BOMBERMA-4.png","BOMBERMA-5.png","BOMBERMA-6.png","BOMBERMA-7.png","BOMBERMA-8.png","BOMBERMA-9.png","BOMBERMA-10.png","BOMBERMA-11.png","BOMBERMA-12.png","BOMBERMA-13.png"];}
-var COLS=20,ROWS=15,TILE=32;
+var COLS=20,ROWS=15,TILE=36,MX=64,MY=46,GY=46,GH=554;
 var IMG=[];
 /* RTL Image.src binds ASET only when "jmr:spr:N" is an interned literal. */
 IMG[0]=new Image();IMG[0].src="jmr:spr:0";
@@ -71,7 +57,7 @@ var F={DX:[1,-1,0,0],DY:[0,0,1,-1],oi:[0,0,0,0],oj:[0,0,0,0],
   exp:[],dc:[],dr:[],dn:0,full:1};
 
 var state={maze:[],player:null,bombs:[],explosions:[],enemies:[],powerups:[],
-  score:0,lives:3,level:1,over:false,win:false,exitX:0,exitY:0,spawnX:1,spawnY:1,enemiesLeft:0,tick:0,canBombAt:0};
+  score:0,lives:3,level:1,over:false,win:false,exitX:0,exitY:0,spawnX:1,spawnY:1,enemiesLeft:0,tick:0,canBombAt:0,chainN:0,chainT:0,dodgeT:0,escapeT:0};
 window.state=state;
 
 var keys={left:0,right:0,up:0,down:0,fire:0};
@@ -82,7 +68,7 @@ function onDown(e){
   if(k==="ArrowUp"||k==="w"||k==="W"||c===38||c===87)keys.up=1;
   if(k==="ArrowDown"||k==="s"||k==="S"||c===40||c===83)keys.down=1;
   if(k===" "||c===32)keys.fire=1;
-  if(k==="r"||k==="R"||c===82)doReset();
+  if(k==="r"||k==="R"||c===82){doReset();F.full=1;}
 }
 function onUp(e){
   var k=e.key,c=e.keyCode;
@@ -110,15 +96,16 @@ function bombAt(tx,ty){
   }
   return null;
 }
+function exitOpen(){return state.enemiesLeft<=0;}
 /* Maze: 0 floor, 1 hard, 2 soft, 3 bomb. No bombAt in the move hot path.
    A bomb he is already touching is not a wall, or the drop pins him. */
-function solid(tx,ty){var v=cell(tx,ty);return v===1||v===2||v===3;}
 function blocks(p,tx,ty){
-  var v;
+  var v,hb;
   v=cell(tx,ty);
   if(v===1||v===2)return 1;
   if(v!==3)return 0;
-  if(p.x+10>tx*TILE&&p.x-10<(tx+1)*TILE&&p.y+10>ty*TILE&&p.y-10<(ty+1)*TILE)return 0;
+  hb=TILE*0.3125;
+  if(p.x+hb>tx*TILE&&p.x-hb<(tx+1)*TILE&&p.y+hb>ty*TILE&&p.y-hb<(ty+1)*TILE)return 0;
   return 1;
 }
 function walkable(tx,ty){return inb(tx,ty)&&state.maze[ty][tx]===0;}
@@ -128,13 +115,23 @@ function dirtyTile(tx,ty){
   if(F.dn>=128){F.full=1;return;}
   F.dc[F.dn]=tx;F.dr[F.dn]=ty;F.dn=F.dn+1;
 }
+function clearDanger(){
+  var i,j,b,ti,r,c;
+  for(i=0;i<state.bombs.length;i++){
+    b=state.bombs[i];if(b.dead||!b.blastList)continue;
+    for(j=0;j<b.blastList.length;j++){
+      ti=b.blastList[j];r=Math.floor(ti/COLS);c=ti%COLS;dirtyTile(c,r);
+    }
+    dirtyTile(b.tx,b.ty);
+  }
+}
 function dirtyPix(px,py){
   var x0,y0,x1,y1,tx,ty;
   /* dest is [px-16,px+16)×[py-16,py+16). Speed 2.3 / 1.4 leaves fractional
      coords; that 32×32 blit spills onto the next pillar tile. Corners-only
      also misses the middle tile when the padded box spans 3 cells. */
-  x0=Math.floor((px-17)/TILE);y0=Math.floor((py-17)/TILE);
-  x1=Math.floor((px+16)/TILE);y1=Math.floor((py+16)/TILE);
+  x0=Math.floor((px-TILE/2-1)/TILE);y0=Math.floor((py-TILE/2-1)/TILE);
+  x1=Math.floor((px+TILE/2)/TILE);y1=Math.floor((py+TILE/2)/TILE);
   for(ty=y0;ty<=y1;ty++){
     for(tx=x0;tx<=x1;tx++)dirtyTile(tx,ty);
   }
@@ -173,6 +170,7 @@ function buildMaze(){
     }
   }
   ex=COLS-2;ey=ROWS-2;state.exitX=ex;state.exitY=ey;
+  state.escapeT=0;
   state.spawnX=1;state.spawnY=1;
   for(r=1;r<ROWS-1;r++){for(c=1;c<COLS-1;c++){
     if(m[r][c]!==0)continue;
@@ -206,7 +204,7 @@ function spawnEnemies(n){
     if(tx<=3&&ty<=3)continue;
     if(tx===state.exitX&&ty===state.exitY)continue;
     e=allocEnemy();
-    e.tx=tx;e.ty=ty;e.px=tx*TILE+16;e.py=ty*TILE+16;
+    e.tx=tx;e.ty=ty;e.px=tx*TILE+TILE/2;e.py=ty*TILE+TILE/2;
     e.lx=e.px;e.ly=e.py;e.dirx=0;e.diry=0;e.animT=0;
     placed++;
   }
@@ -220,7 +218,7 @@ function resetLevel(full){
   p=state.player;
   if(!p){p={x:0,y:0,dir:0,moving:false,animT:0,bombMax:1,bombRange:2,alive:true,inv:0,tx:1,ty:1,lx:0,ly:0};state.player=p;}
   if(full){p.bombMax=1;p.bombRange=2;}
-  p.x=state.spawnX*TILE+16;p.y=state.spawnY*TILE+16;p.alive=true;p.inv=90;p.moving=false;
+  p.x=state.spawnX*TILE+TILE/2;p.y=state.spawnY*TILE+TILE/2;p.alive=true;p.inv=90;p.moving=false;
   p.tx=state.spawnX;p.ty=state.spawnY;p.lx=p.x;p.ly=p.y;
   state.canBombAt=0;
   spawnEnemies(3+state.level);
@@ -244,6 +242,21 @@ function allocBomb(){
   state.bombs.push(b);
   return b;
 }
+function getBlastTiles(b){
+  var d,s,nx,ny,v,list,len;
+  list=[];len=0;
+  for(d=0;d<4;d++){
+    for(s=1;s<=b.range;s++){
+      nx=b.tx+F.DX[d]*s;ny=b.ty+F.DY[d]*s;
+      if(!inb(nx,ny))break;
+      v=state.maze[ny][nx];
+      if(v===1)break;
+      list.push(ny*COLS+nx);len++;
+      if(v===2)break;
+    }
+  }
+  return list;
+}
 function dropBomb(){
   var p,tx,ty,mine,i,b;
   if(!state.player||!state.player.alive||state.over||state.win)return;
@@ -257,8 +270,10 @@ function dropBomb(){
   state.canBombAt=state.tick+9;
   b=allocBomb();
   b.tx=tx;b.ty=ty;b.fuse=150;b.range=p.bombRange;b.owner=1;
+  b.blastList=getBlastTiles(b);
   state.maze[ty][tx]=3;
   dirtyTile(tx,ty);
+  sound(1,220,10,4,0);sound(3,150,8,3,-30);
 }
 
 function allocExpl(){
@@ -300,9 +315,12 @@ function destroySoft(tx,ty){
   }
 }
 
-function triggerBomb(b){
+var chainDepth=0;
+function triggerBomb(b,isChain){
   var d,s,nx,ny,v,ob;
   if(b.done)return;b.done=true;
+  if(isChain){chainDepth++;state.chainN++;state.chainT=90;sound(0,800+chainDepth*200,12,6,-80);sound(3,500+chainDepth*120,10,5,-100);}
+  else{chainDepth=0;state.chainN=0;state.chainT=0;sound(0,400,12,8,-40);sound(3,100,14,10,-8);}
   addExplosion(b.tx,b.ty);
   for(d=0;d<4;d++){
     for(s=1;s<=b.range;s++){
@@ -312,14 +330,14 @@ function triggerBomb(b){
       if(v===1)break;
       if(v===2){addExplosion(nx,ny);destroySoft(nx,ny);break;}
       addExplosion(nx,ny);
-      ob=bombAt(nx,ny);if(ob&&ob!==b)ob.fuse=1;
+      ob=bombAt(nx,ny);if(ob&&ob!==b&&ob.fuse>1){ob.fuse=1;triggerBomb(ob,true);}
     }
   }
 }
 
 function tryMoveX(p,dx,sp){
   var nx,cy1,cy2,cx,ok,r,half;
-  half=10;
+  half=TILE*0.3125;
   nx=p.x+dx*sp;
   cy1=Math.floor((p.y-half)/TILE);cy2=Math.floor((p.y+half)/TILE);
   cx=Math.floor((nx+dx*half)/TILE);
@@ -328,7 +346,7 @@ function tryMoveX(p,dx,sp){
 }
 function tryMoveY(p,dy,sp){
   var ny,cx1,cx2,cy,ok,c,half;
-  half=10;
+  half=TILE*0.3125;
   ny=p.y+dy*sp;
   cx1=Math.floor((p.x-half)/TILE);cx2=Math.floor((p.x+half)/TILE);
   cy=Math.floor((ny+dy*half)/TILE);
@@ -344,9 +362,10 @@ function inExplosion(tx,ty){
 function killPlayer(){
   var p=state.player;if(!p.alive)return;
   dirtyPix(p.x,p.y);dirtyPix(p.lx,p.ly);
-  p.alive=false;state.lives--;
+  p.alive=false;state.lives--;state.dodgeT=0;
+  sound(3,300,14,10,-20);sound(0,600,12,6,-100);sound(2,200,10,8,-25);
   if(state.lives<=0){state.over=true;F.full=1;}
-  else{p.x=state.spawnX*TILE+16;p.y=state.spawnY*TILE+16;p.inv=90;p.alive=true;p.tx=state.spawnX;p.ty=state.spawnY;p.lx=p.x;p.ly=p.y;F.full=1;}
+  else{  p.x=state.spawnX*TILE+TILE/2;p.y=state.spawnY*TILE+TILE/2;p.inv=90;p.alive=true;p.tx=state.spawnX;p.ty=state.spawnY;p.lx=p.x;p.ly=p.y;clearDanger();F.full=1;}
 }
 
 /* Same choice as BOMBERMA (60% forward, else uniform among non-reverse) — no new arrays. */
@@ -380,7 +399,7 @@ function updateEnemies(){
   for(i=0;i<state.enemies.length;i++){
     e=state.enemies[i];
     if(e.dead)continue;
-    gx=e.tx*TILE+16;gy=e.ty*TILE+16;
+    gx=e.tx*TILE+TILE/2;gy=e.ty*TILE+TILE/2;
     dx=gx-e.px;dy=gy-e.py;
     if(dx>sp||dx<-sp||dy>sp||dy<-sp){
       e.px+=dx>sp?sp:dx<-sp?-sp:0;
@@ -395,7 +414,7 @@ function updateEnemies(){
 
 function near(ax,ay,bx,by,r){var dx=ax-bx,dy=ay-by;return dx*dx+dy*dy<r*r;}
 
-function updatePlayer(){
+function updatePlayer(minFuse){
   var p,sp,dx,dy,j,ptx,pty,i,pu,en;
   p=state.player;if(!p.alive)return;
   p.tx=Math.floor(p.x/TILE);p.ty=Math.floor(p.y/TILE);
@@ -419,29 +438,56 @@ function updatePlayer(){
       state.score+=50;pu.dead=true;dirtyTile(ptx,pty);
     }
   }
-  if(ptx===state.exitX&&pty===state.exitY&&state.enemiesLeft<=0)state.win=true;
-  if(p.inv<=0&&inExplosion(ptx,pty))killPlayer();
+  if(ptx===state.exitX&&pty===state.exitY&&exitOpen()){state.win=true;sound(0,523,12,8,0);sound(1,659,12,8,0);sound(2,784,12,8,0);sound(0,1047,14,14,0);}
+  if(p.inv<=0&&inExplosion(ptx,pty)){state.dodgeT=0;killPlayer();}
+  else  if(p.inv<=0&&minFuse<30&&minFuse<9999&&state.dodgeT===0){
+    state.dodgeT=60;sound(1,1200,10,5,200);sound(2,900,8,4,300);
+  }
+  if(exitOpen()&&!state.win){
+    if(state.escapeT===0)sound(1,660,8,5,0);
+    state.escapeT++;
+  }else state.escapeT=0;
   if(p.inv<=0){
     for(i=0;i<state.enemies.length;i++){
       en=state.enemies[i];
-      if(!en.dead&&near(p.x,p.y,en.px,en.py,20)){killPlayer();break;}
+      if(!en.dead&&near(p.x,p.y,en.px,en.py,TILE*0.625)){killPlayer();break;}
     }
   }
 }
 
 function update(){
-  var i,b,en;
+  var i,b,en,p,ptx,pty,minFuse,dist;
   state.tick++;
+  minFuse=9999;dist=9999;
   for(i=0;i<state.bombs.length;i++){
     b=state.bombs[i];
     if(b.dead)continue;
     b.fuse--;
+    if(b.fuse<minFuse)minFuse=b.fuse;
     if(b.fuse<=0){
-      triggerBomb(b);b.dead=true;
+      triggerBomb(b,false);b.dead=true;
       if(state.maze[b.ty][b.tx]===3)state.maze[b.ty][b.tx]=0;
       dirtyTile(b.tx,b.ty);
     }
   }
+  p=state.player;
+  if(p&&p.alive&&minFuse<9999){
+    for(i=0;i<state.bombs.length;i++){
+      b=state.bombs[i];
+      if(b.dead)continue;
+      dist=Math.abs(Math.floor(p.x/TILE)-b.tx)+Math.abs(Math.floor(p.y/TILE)-b.ty);
+      if(dist<=b.range+1)break;
+    }
+    if(dist<=b.range+1){
+      if(minFuse===45)sound(2,500,6,4,0);
+      if(minFuse===30)sound(2,650,8,3,0);
+      if(minFuse===15)sound(2,850,9,3,0);
+      if(minFuse<=7)sound(2,1100,10,2,0);
+    }else{state.dodgeT=0;}
+  }
+  if(state.chainT>0)state.chainT--;
+  if(state.chainT<=0)state.chainN=0;
+  if(p&&p.alive&&state.dodgeT>0)state.dodgeT--;
   for(i=0;i<state.explosions.length;i++){
     b=state.explosions[i];
     if(b.dead)continue;
@@ -455,34 +501,29 @@ function update(){
     if(!en.dead&&inExplosion(en.tx,en.ty)){
       en.dead=true;state.score+=100;state.enemiesLeft--;
       dirtyPix(en.px,en.py);dirtyPix(en.lx,en.ly);
+      sound(0,600,10,5,200);
+      if(state.enemiesLeft===0){sound(1,523,12,6,0);sound(2,784,12,6,0);sound(0,1047,14,10,0);}
     }
   }
-  if(!state.over&&!state.win){updatePlayer();updateEnemies();}
+  if(!state.over&&!state.win){updatePlayer(minFuse);updateEnemies();}
 }
 
 function blit(idx,x,y,w,h){ctx.drawImage(IMG[idx],0,0,64,64,x|0,y|0,w,h);}
 
-// The rasterizer rounds the origin and size separately. Use the distance
-// between adjacent scaled tile edges when restoring a maze row.
-var mazeRowH=[];
-for(var mazeRow=0;mazeRow<ROWS;mazeRow++){
-  var tileTop=mazeRow*TILE;
-  mazeRowH.push(TILE+Math.floor((tileTop+TILE)*tbGameScaleY)-Math.floor(tileTop*tbGameScaleY)-Math.floor(TILE*tbGameScaleY));
-}
 function drawTile(c,r){
   var x,y,v;
   x=c*TILE;y=r*TILE;
-  blit(13,x,y,TILE,mazeRowH[r]);
+  blit(13,x,y,TILE,TILE);
   v=state.maze[r][c];
-  if(v===1)blit(9,x,y,TILE,mazeRowH[r]);
-  else if(v===2)blit(8,x,y,TILE,mazeRowH[r]);
-  if(c===state.exitX&&r===state.exitY)blit(12,x,y,TILE,mazeRowH[r]);
+  if(v===1)blit(9,x,y,TILE,TILE);
+  else if(v===2)blit(8,x,y,TILE,TILE);
+  if(c===state.exitX&&r===state.exitY)blit(12,x,y,TILE,TILE);
 }
 
 function drawMazeFull(){
   var r,c;
   /* BLIT skip-0 cannot restore black holes in wall/floor sheets. */
-  ctx.fillStyle="#000000";ctx.fillRect(0,0,640,480);
+  ctx.fillStyle="#000000";ctx.fillRect(0,0,800,600);
   for(r=0;r<ROWS;r++){
     for(c=0;c<COLS;c++)drawTile(c,r);
   }
@@ -509,14 +550,43 @@ function flushDrawTiles(){
   ctx.fillStyle="#000000";
   for(i=0;i<F.dn;i++){
     c=F.dc[i];r=F.dr[i];
-    ctx.fillRect(c*TILE,r*TILE,TILE,mazeRowH[r]);
+    ctx.fillRect(c*TILE,r*TILE,TILE,TILE);
     drawTile(c,r);
   }
   F.dn=0;
 }
 
+function drawDangerOverlay(){
+  var i,b,j,ti,dtc,dtr,pulse,fu,ox,oy,a,fl;
+  pulse=0.7+0.3*Math.sin(state.tick*0.35);
+  for(i=0;i<state.bombs.length;i++){
+    b=state.bombs[i];
+    if(b.dead||!b.blastList)continue;
+    fu=b.fuse;
+    if(fu<30){a=0.85*pulse;ctx.strokeStyle="#ffffff";ctx.lineWidth=3;fl="#ff2200";}
+    else if(fu<60){a=0.65*pulse;ctx.strokeStyle="#ffee00";ctx.lineWidth=2;fl="#dd3300";}
+    else if(fu<100){a=0.45*pulse;ctx.strokeStyle="#ffaa00";ctx.lineWidth=2;fl="#bb3300";}
+    else{a=0.3*pulse;ctx.strokeStyle="#ff6600";ctx.lineWidth=1;fl="#882200";}
+    ox=b.tx*TILE;oy=b.ty*TILE;
+    ctx.globalAlpha=a;
+    ctx.fillStyle=fl;
+    ctx.fillRect(ox,oy,TILE,TILE);
+    ctx.strokeRect(ox,oy,TILE,TILE);
+    for(j=0;j<b.blastList.length;j++){
+      ti=b.blastList[j];dtr=Math.floor(ti/COLS);dtc=ti%COLS;
+      ctx.fillRect(dtc*TILE,dtr*TILE,TILE,TILE);
+      ctx.strokeRect(dtc*TILE,dtr*TILE,TILE,TILE);
+    }
+    if(fu<45){
+      ctx.globalAlpha=pulse;ctx.fillStyle="#ffffff";ctx.font="bold 14px monospace";
+      ctx.fillText(String(Math.ceil(fu/15)),ox+TILE/2-4,oy+TILE/2+5);
+    }
+  }
+  ctx.globalAlpha=1;ctx.lineWidth=1;
+}
 function drawItems(){
   var i,pu,b,bl,ex;
+  drawDangerOverlay();
   for(i=0;i<state.powerups.length;i++){
     pu=state.powerups[i];
     if(pu.dead)continue;
@@ -541,7 +611,7 @@ function drawMovers(){
     e=state.enemies[i];
     if(e.dead)continue;
     ef=(Math.floor(e.animT/8)%2===0)?4:5;
-    blit(ef,e.px-16,e.py-16,TILE,TILE);
+    blit(ef,e.px-TILE/2,e.py-TILE/2,TILE,TILE);
     e.lx=e.px;e.ly=e.py;
   }
   p=state.player;
@@ -550,41 +620,86 @@ function drawMovers(){
     if(!hide){
       if(p.dir===3)fr=3;else if(p.dir===2)fr=2;else fr=(p.moving&&Math.floor(p.animT/6)%2===0)?1:0;
       /* Sheets 0/1 face right. Left is that picture mirrored in place. */
-      if(p.dir===1)blit(fr,p.x+16,p.y-16,-TILE,TILE);
-      else blit(fr,p.x-16,p.y-16,TILE,TILE);
+      if(p.dir===1)blit(fr,p.x+TILE/2,p.y-TILE/2,-TILE,TILE);
+      else blit(fr,p.x-TILE/2,p.y-TILE/2,TILE,TILE);
     }
     p.lx=p.x;p.ly=p.y;
   }
 }
 
 function drawHud(){
-  var p,msg;
+  var p,msg,sw,ox,oy;
   p=state.player;
-  ctx.fillStyle="#000000";ctx.fillRect(0,0,640,26);
-  ctx.fillStyle="#ffffff";ctx.font="16px monospace";ctx.textBaseline="middle";
-  ctx.fillText("SCORE",10,14);ctx.fillText(state.score,70,14);
-  ctx.fillText("LIVES",200,14);ctx.fillText(state.lives,260,14);
-  ctx.fillText("BOMBS",330,14);ctx.fillText(p?p.bombMax:0,390,14);
-  ctx.fillText("FLAME",460,14);ctx.fillText(p?p.bombRange:0,520,14);
-  ctx.fillText("LV",560,14);ctx.fillText(state.level,590,14);
+  ctx.fillStyle="#1a2a1a";ctx.fillRect(0,22,800,24);
+  ctx.fillStyle="#44ff44";ctx.font="bold 16px monospace";ctx.textBaseline="middle";
+  ctx.fillText("SCORE "+state.score,8,34);
+  ctx.fillText("LIVES "+state.lives,180,34);
+  ctx.fillStyle="#66ccff";
+  ctx.fillText("BOMB "+(p?p.bombMax:0),310,34);
+  ctx.fillText("FLAME "+(p?p.bombRange:0),430,34);
+  ctx.fillStyle="#ffcc00";
+  ctx.fillText("LV "+state.level,570,34);
+  if(state.chainN>0&&state.chainT>0){
+    ctx.fillStyle="#ff4400";ctx.font="bold 18px monospace";
+    ctx.fillText("CHAIN x"+state.chainN+"!",640,34);
+  }
   if(state.over||state.win){
-    ctx.fillStyle="#000000";ctx.fillRect(0,180,640,120);
-    ctx.fillStyle=state.win?"#88ff88":"#ff6666";ctx.font="32px monospace";
+    ox=(800-400)/2;oy=GY+(GH)/2-60;
+    ctx.fillStyle="rgba(0,0,0,0.85)";ctx.fillRect(ox,oy,400,120);
+    ctx.fillStyle=state.win?"#88ff88":"#ff6666";ctx.font="bold 32px monospace";
     msg=state.win?"LEVEL CLEAR!":"GAME OVER";
-    ctx.fillText(msg,320-msg.length*10,220);
+    sw=ctx.measureText(msg).width;
+    ctx.fillText(msg,ox+(400-sw)/2,oy+40);
     ctx.fillStyle="#ffffff";ctx.font="16px monospace";
-    ctx.fillText("Press R to restart",230,260);
+    ctx.fillText("Press R to restart",ox+120,oy+80);
   }else{
-    ctx.fillStyle="#ffffee";ctx.font="16px monospace";
-    ctx.fillText("Arrows:move  Space:bomb  R:restart",10,470);
+    ctx.fillStyle="#aabbcc";ctx.font="13px monospace";
+    ctx.fillText("Arrows:move  Space:bomb  R:restart",4,592);
   }
 }
 
+function drawDodgeWarn(){
+  var p,i,b,dx,dy,len,sx,sy,t,r;
+  p=state.player;if(!p||!p.alive||state.dodgeT<=0)return;
+  t=state.dodgeT;
+  r=t%12;
+  if(r<6){
+    sx=p.x;sy=p.y-TILE/2-14;
+    ctx.fillStyle=t>30?"#ffcc00":"#ff4400";
+    ctx.font="bold 16px monospace";
+    ctx.fillText("! DANGER !",sx-34,sy);
+    for(i=0;i<state.bombs.length;i++){
+      b=state.bombs[i];if(b.dead)continue;
+      dx=(b.tx*TILE+TILE/2)-sx;dy=(b.ty*TILE+TILE/2)-sy;
+      len=Math.sqrt(dx*dx+dy*dy);if(len<1)len=1;
+      ctx.fillStyle="#ff4400";ctx.font="bold 18px monospace";
+      ctx.fillText("!",sx+dx/len*22-4,sy+dy/len*22+6);
+      break;
+    }
+  }
+}
+function drawEscapeHint(){
+  var ex,ey,glow;
+  if(!exitOpen()||state.over||state.win)return;
+  glow=0.6+0.4*Math.sin(state.tick*0.15);
+  ctx.globalAlpha=glow;
+  ctx.fillStyle="#003322";
+  ctx.fillRect(state.exitX*TILE-4,state.exitY*TILE-4,TILE+8,TILE+8);
+  ctx.globalAlpha=1;
+  ctx.fillStyle="#44ffaa";ctx.font="bold 14px monospace";
+  ctx.fillText("EXIT OPEN ->",state.exitX*TILE-10,state.exitY*TILE-6);
+}
 function draw(){
+  ctx.save();
+  ctx.translate(MX,GY);
+  ctx.beginPath();ctx.rect(0,0,720,540);ctx.clip();
   if(F.full)drawMazeFull();
   else{queueMoverDirty();flushDrawTiles();}
   drawItems();
   drawMovers();
+  drawDodgeWarn();
+  drawEscapeHint();
+  ctx.restore();
   drawHud();
 }
 

@@ -7,12 +7,16 @@
 var ctx = document.getElementById("c").getContext("2d");
 tbSessionProperty(ctx, 0, 8);
 tbSessionProperty(ctx, 1, 0);
-tbSessionProperty(ctx, 2, "Asteroids|Left/Right rotate, Up thrusts, Space fires, R restarts.");
+tbSessionProperty(ctx, 2, "Asteroids|Left/Right rotate, Up thrusts, Space fires, R|restarts.");
 
 var TOP = 22, BOT = 600, W = 800;
 var state = {};
 var keys = { left: 0, right: 0, up: 0, fire: 0 };
 var fireCooldown = 0;
+var thrustHeld = 0;
+var thrustSfxT = 0;
+var turnSfxT = 0;
+var safeTimer = 0;
 
 function rnd(lo, hi) { return lo + Math.random() * (hi - lo); }
 function randomRadius(r) { return r * (0.65 + 0.35 * Math.random()); }
@@ -23,9 +27,9 @@ function sfx(hz, vol, frames, slide) {
 
 function wrap(o) {
   if (o.x < 0) o.x += W;
-  if (o.x > W) o.x -= W;
+  if (o.x >= W) o.x -= W;
   if (o.y < TOP) o.y += (BOT - TOP);
-  if (o.y > BOT) o.y -= (BOT - TOP);
+  if (o.y >= BOT) o.y -= (BOT - TOP);
 }
 
 function makeRock(x, y, size) {
@@ -59,7 +63,7 @@ function burst(x, y, n, col) {
 
 function reset() {
   state = {
-    player: { x: 400, y: (TOP + BOT) / 2, angle: -Math.PI / 2, vx: 0, vy: 0, alive: true, respawn: 0, invuln: 120 },
+    player: { x: 400, y: (TOP + BOT) / 2, angle: -Math.PI / 2, vx: 0, vy: 0, va: 0, alive: true, respawn: 0, invuln: 180 },
     startAngle: -Math.PI / 2,
     bullets: [],
     saucerBullets: [],
@@ -73,6 +77,10 @@ function reset() {
     over: false
   };
   fireCooldown = 0;
+  thrustHeld = 0;
+  thrustSfxT = 0;
+  turnSfxT = 0;
+  safeTimer = 0;
   spawnWave(1);
 }
 
@@ -123,23 +131,51 @@ function spawnSaucer() {
   sfx(440, 0.15, 8, 120);
 }
 
+function clearZone(cx, cy, rad) {
+  for (var i = state.rocks.length - 1; i >= 0; i--) {
+    var r = state.rocks[i];
+    if (Math.hypot(r.x - cx, r.y - cy) < rad) {
+      burst(r.x, r.y, 6, "#7FDBFF");
+      removeAt(state.rocks, i);
+    }
+  }
+  state.saucerBullets.length = 0;
+  state.saucer = null;
+}
+
 function update() {
   var p = state.player;
 
+  if (safeTimer > 0) {
+    safeTimer--;
+    if (safeTimer === 0) clearZone(p.x, p.y, 120);
+  }
+
   if (!state.over) {
     if (p.alive) {
-      if (keys.left) p.angle -= 0.07;
-      if (keys.right) p.angle += 0.07;
+      var turning = 0;
+      if (keys.left) { p.va -= 0.016; turning = -1; }
+      if (keys.right) { p.va += 0.016; turning = 1; }
+      p.va *= 0.88;
+      p.angle += p.va;
+      if (turning && turnSfxT <= 0) { sound(1, 130, 3, 4, 0); turnSfxT = 10; }
+      turnSfxT--;
       if (keys.up) {
         p.vx += Math.cos(p.angle) * 0.12;
         p.vy += Math.sin(p.angle) * 0.12;
-        if (Math.random() < 0.5) {
+        thrustHeld++;
+        if (thrustSfxT <= 0) { sound(3, 60, 5, 6, 0); thrustSfxT = 6; }
+        thrustSfxT--;
+        for (var ti = 0; ti < 2; ti++) {
           state.particles.push({ x: p.x - Math.cos(p.angle) * 14, y: p.y - Math.sin(p.angle) * 14,
-            vx: -Math.cos(p.angle) * 2 + rnd(-0.5, 0.5), vy: -Math.sin(p.angle) * 2 + rnd(-0.5, 0.5),
-            life: 12, col: "#FFA500" });
+            vx: -Math.cos(p.angle) * 2.5 + rnd(-0.6, 0.6), vy: -Math.sin(p.angle) * 2.5 + rnd(-0.6, 0.6),
+            life: rnd(8, 16), col: ti === 0 ? "#FFA500" : "#FFFF00" });
         }
+      } else {
+        thrustHeld = 0;
+        thrustSfxT = 0;
       }
-      p.vx *= 0.99; p.vy *= 0.99;
+      p.vx *= 0.995; p.vy *= 0.995;
       var spd = Math.hypot(p.vx, p.vy);
       if (spd > 7) { p.vx = p.vx / spd * 7; p.vy = p.vy / spd * 7; }
       p.x += p.vx; p.y += p.vy;
@@ -161,8 +197,10 @@ function update() {
         p.alive = true;
         p.x = 400; p.y = (TOP + BOT) / 2;
         p.angle = state.startAngle;
-        p.vx = 0; p.vy = 0;
-        p.invuln = 120;
+        p.vx = 0; p.vy = 0; p.va = 0;
+        p.invuln = 180;
+        safeTimer = 90;
+        sound(2, 330, 12, 30);
       }
     }
   }
@@ -272,11 +310,27 @@ function drawShip() {
   ctx.closePath();
   ctx.stroke();
   if (keys.up) {
-    ctx.strokeStyle = "#FFA500";
+    var fl = 20 + thrustHeld * 1.2 + rnd(0, 6);
+    ctx.strokeStyle = "#FF4500";
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(p.x + Math.cos(p.angle + 2.2) * 11, p.y + Math.sin(p.angle + 2.2) * 11);
-    ctx.lineTo(p.x + Math.cos(p.angle) * (20 + rnd(0, 6)), p.y + Math.sin(p.angle) * (20 + rnd(0, 6)));
-    ctx.lineTo(p.x + Math.cos(p.angle - 2.2) * 11, p.y + Math.sin(p.angle - 2.2) * 11);
+    ctx.moveTo(p.x + Math.cos(p.angle + 2.0) * 10, p.y + Math.sin(p.angle + 2.0) * 10);
+    ctx.lineTo(p.x + Math.cos(p.angle) * fl, p.y + Math.sin(p.angle) * fl);
+    ctx.lineTo(p.x + Math.cos(p.angle - 2.0) * 10, p.y + Math.sin(p.angle - 2.0) * 10);
+    ctx.stroke();
+    ctx.strokeStyle = "#FFFF00";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(p.x + Math.cos(p.angle + 1.4) * 7, p.y + Math.sin(p.angle + 1.4) * 7);
+    ctx.lineTo(p.x + Math.cos(p.angle) * (fl * 0.6), p.y + Math.sin(p.angle) * (fl * 0.6));
+    ctx.lineTo(p.x + Math.cos(p.angle - 1.4) * 7, p.y + Math.sin(p.angle - 1.4) * 7);
+    ctx.stroke();
+  }
+  if (p.invuln > 0) {
+    ctx.strokeStyle = "rgba(100,200,255,0.4)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 22, 0, Math.PI * 2);
     ctx.stroke();
   }
 }

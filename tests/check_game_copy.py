@@ -1,4 +1,4 @@
-"""Compare centered and full-size KU5P viewport operations on the model and installed RTL."""
+"""Compare native KU5P screen and cache operations on the model and installed RTL."""
 import base64
 import os
 import shutil
@@ -23,17 +23,19 @@ def main(work):
     source = """
     var ctx=document.getElementById("c").getContext("2d");
     ctx.fillRect(0,0,800,600,0);
-    tbSessionProperty(ctx,0,8);tbSessionProperty(ctx,1,2);
-    ctx.fillRect(0,-30,640,40,203);ctx.fillRect(0,0,640,480,203);
-    var mapped=_tbSessionMap({clientX:799,clientY:599,movementX:10,movementY:12});
+    tbSessionProperty(ctx,0,8);tbSessionProperty(ctx,1,0);
+    ctx.fillRect(0,-30,800,40,203);ctx.fillRect(0,0,800,600,203);
+    var mapped=_tbSessionMap({clientX:799,clientY:599,offsetX:799,offsetY:599,movementX:10,movementY:12});
     var gameX=Math.floor(mapped.offsetX),gameY=Math.floor(mapped.clientY),deltaX=mapped.movementX;
     tbPortReset();
     var screen=308000, saved=308064, small=308128;
-    tbScreen(screen);tbSurface(saved,0,640,480,640,8);
+    tbScreen(screen);tbSurface(saved,0,800,384,800,8);
+    tbRect(screen,799,599,1,1);tbPlace(screen,799,599,1);
+    tbRect(saved,799,383,1,1);tbPlace(saved,799,383,1);
     stgWrite(307199,203);
-    var restored=tbGameCopy(screen,saved,1,639,479,1,1);
+    var restored=tbCopyBits(saved,screen);
     stgWrite(307199,0);
-    var captured=tbGameCopy(screen,saved,0,639,479,1,1);
+    var captured=tbCopyBits(screen,saved);
     var pixel=stgRead(307199);
     tbSurface(small,320000,1,1,1,8);stgWrite(320000,111);
     tbRect(screen,799,599,1,1);tbPlace(screen,799,599,1);
@@ -47,7 +49,7 @@ def main(work):
     var window=[8,34,772,540];tbWindowAdjust(window,100,100,1);
     var windowW=window[2],windowH=window[3];
     """
-    expected = dict(gameX=639,gameY=479,deltaX=8,restored=1,captured=1,pixel=203,cornerWrite=1,cornerRead=1,corner=111,windowW=792,windowH=566,strip=128)
+    expected = dict(gameX=799,gameY=599,deltaX=10,restored=1,captured=1,pixel=203,cornerWrite=1,cornerRead=1,corner=111,windowW=792,windowH=566,strip=128)
     image = ProgramImage.from_chunk(compile_linked(source), v2=True, value64=True)
     model = JsHwVm()
     model.load_image(image)
@@ -87,7 +89,7 @@ def main(work):
         assert (width, height) == ("800", "600")
         assert base64.b64decode(data) == bytes(model.canvas.back), "full Python/RTL canvas mismatch"
         print("PASS pixel-for-pixel Python/RTL comparison of the entire 800x600 drawing surface")
-        print("PASS resident CopyBits save/restore at game (639,479) and physical (799,599), window resize to 792x566")
+        print("PASS resident CopyBits save/restore at cache (799,383) and screen (799,599), window resize to 792x566")
     finally:
         sim.shutdown()
 

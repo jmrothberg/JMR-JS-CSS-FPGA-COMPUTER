@@ -23,14 +23,16 @@
 212 REM *** MICROSOFT RND(1) IS A FRACTION; LEVEL II RND(1) IS THE CONSTANT
 213 REM *** 1 AND ONLY RND(0) IS A FRACTION, SO EVERY CALL IS NOW RND(0)
 215 REM
-220 PRINT:PRINT:PRINT:PRINT:PRINT:PRINT:PRINT:PRINT:PRINT:PRINT:PRINT
-221 PRINT"                              ,------*------,"
-222 PRINT"                  ,-------------   `---  ------'"
-223 PRINT"                   `-------- --'      / /"
-224 PRINT"                              ,---' `-------/ /--,"
-225 PRINT"                               `----------------'"
-226 PRINT"                     THE USS ENTERPRISE --- NCC-1701"
-227 PRINT:PRINT
+220 PRINT:PRINT:PRINT:PRINT
+221 PRINT"     +----------------------------------------------+"
+222 PRINT"     |          ,------*------,                     |"
+223 PRINT"     | ,-------------   `---  ------'               |"
+224 PRINT"     |  `-------- --'      / /                       |"
+225 PRINT"     |          ,---' `-------/ /--,                 |"
+226 PRINT"     |           `----------------'                   |"
+227 PRINT"     |    THE USS ENTERPRISE --- NCC-1701             |"
+228 PRINT"     +----------------------------------------------+"
+229 PRINT
 260 REM CLEAR
 270 Z$="                        "
 330 DIM G(8,8)
@@ -79,7 +81,7 @@
 1490 PRINT"NOW ENTERING ";G2$;" QUADRANT . . ."
 1500 K3=INT(G(Q1,Q2)*.01):B3=INT(G(Q1,Q2)*.1)-10*K3
 1540 S3=G(Q1,Q2)-100*K3-10*B3:IF K3=0 THEN 1590
-1560 PRINT"COMBAT AREA CONDITION RED":IF S>200 THEN 1590
+1560 PRINT CHR$(7);"COMBAT AREA CONDITION RED":IF S>200 THEN 1590
 1580 PRINT" SHIELDS DANGEROUSLY LOW"
 1590 FOR I=1 TO 3:K(I,1)=0:K(I,2)=0:NEXT I
 1600 FOR I=1 TO 3:K(I,3)=0:NEXT I:Q$=Z$+Z$+Z$+Z$+Z$+Z$+Z$+Z$
@@ -102,7 +104,7 @@
 2062 IF LEFT$(A$,4)="HELP" OR A$="?" THEN GOSUB 9300:GOTO 1990
 2080 FOR I=1 TO 9:IF LEFT$(A$,3)<>MID$(A1$,3*I-2,3) THEN 2160
 2140 ON I GOTO 2290,1980,4000,4260,4700,5530,5690,7290,6270
-2160 NEXT I:PRINT"ENTER ONE OF THE FOLLOWING:"
+2160 NEXT I:PRINT"ENTER ONE OF THE FOLLOWING (OR HELP OR ?):"
 2180 PRINT" NAV (TO SET COURSE)"
 2190 PRINT" SRS (FOR SHORT RANGE SENSOR SCAN)"
 2200 PRINT" LRS (FOR LONG RANGE SENSOR SCAN)"

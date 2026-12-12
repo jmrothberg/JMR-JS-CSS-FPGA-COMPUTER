@@ -5,18 +5,19 @@
 <head><meta charset="utf-8"><title>Asteroids — JMR</title></head>
 <body style="margin:0;background:#000">
 <!-- Self-contained vector Asteroids: Chrome authoring or LOAD "ASTEROID.HTML" then RUN. -->
-<!-- Native 640x480 glass. Stroke polylines only — no bitmaps, no Audio. -->
+<!-- Native 800x600 glass. Stroke polylines only — no bitmaps, no Audio. -->
 <canvas id="gameCanvas" width="800" height="600"></canvas>
 <script>
 var canvas = document.querySelector("canvas");
 var c = canvas.getContext("2d");
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(c,0,8);
-tbSessionProperty(c,1,2);
+tbSessionProperty(c,1,0);
 tbSessionProperty(c,2,"Asteroids|Shoot the rocks before they hit your ship.|Left and Right turn, Up thrusts,|Space fires.");
 
-var W = 640;
-var H = 480;
+var W = 800;
+var H = 578;
+var OY = 22;
 
 /* Chrome SFX: playSfx(packed). Packed = freq,vol,frames,slide,ch repeating.
    ch 0-2 square, 3 noise. Missing r is silent. Chrome: _chromePlay. Card: sound() nid 42. */
@@ -38,6 +39,10 @@ var sfxExplode = [70, 12, 14, 0, 3, 90, 8, 10, -6, 1];
 var sfxDie = [200, 12, 28, -6, 0, 60, 10, 20, 0, 3];
 var sfxUfo = [400, 8, 36, 6, 1, 280, 8, 36, -4, 0];
 var sfxThump = [55, 10, 8, 0, 0];
+var sfxSmallBreak = [600, 9, 8, -300, 0, 300, 7, 6, -200, 3];
+var sfxImpact = [180, 11, 10, -100, 0, 80, 9, 8, 0, 3];
+var sfxRespawn = [220, 6, 8, 40, 0, 440, 7, 10, 60, 0, 660, 8, 12, 0, 0];
+var sfxThrust = [95, 3, 3, 0, 0];
 
 // Heading 0 = up. 64-entry unit vectors (Math.sin/cos are not V1 natives).
 var UX = [0,0.098,0.1951,0.2903,0.3827,0.4714,0.5556,0.6344,0.7071,0.773,0.8315,0.8819,0.9239,0.9569,0.9808,0.9952,1,0.9952,0.9808,0.9569,0.9239,0.8819,0.8315,0.773,0.7071,0.6344,0.5556,0.4714,0.3827,0.2903,0.1951,0.098,0,-0.098,-0.1951,-0.2903,-0.3827,-0.4714,-0.5556,-0.6344,-0.7071,-0.773,-0.8315,-0.8819,-0.9239,-0.9569,-0.9808,-0.9952,-1,-0.9952,-0.9808,-0.9569,-0.9239,-0.8819,-0.8315,-0.773,-0.7071,-0.6344,-0.5556,-0.4714,-0.3827,-0.2903,-0.1951,-0.098];
@@ -80,7 +85,7 @@ var startHeld = 0;
 var startWas = 0;
 var _stickSeen = 0; // TEMP: RTL can drop stick keyup (R57 jam)
 
-var ship = { x: 320, y: 240, vx: 0, vy: 0, h: 0, hyper: 0, blink: 0 };
+var ship = { x: W/2, y: H/2, vx: 0, vy: 0, h: 0, hyper: 0, blink: 0 };
 var rocks = [];
 var shots = [];
 var sshots = [];
@@ -90,7 +95,19 @@ var ufoWait = 0;
 var thrustFlick = 0;
 
 var hs = localStorage.getItem("ASTEROID_HI");
-if (hs) hi = hs - 0;
+// Storage returns text. Decode decimal digits explicitly on the native VM.
+function readBest(text) {
+  if (!text) return 0;
+  var value = 0;
+  for (var i = 0; i < 16; i++) {
+    var digit = strByte(text, i);
+    if (digit < 0) return value;
+    if (digit < 48 || digit > 57) return 0;
+    value = value * 10 + (digit - 48);
+  }
+  return 0;
+}
+hi = readBest(hs);
 /* rule 3: fillText takes the number */
 
 function wrapN(n, m) {
@@ -151,14 +168,14 @@ function astFlush() {
   var i;
   c.fillStyle = "#000000";
   if (_astFull) {
-    c.fillRect(0, 0, W, H);
+    c.fillRect(0, OY, W, H);
     _astFull = 0;
     _an = 0;
     return;
   }
   i = 0;
   while (i < _an) {
-    c.fillRect(_ax[i], _ay[i], _aw[i], _ah[i]);
+    c.fillRect(_ax[i], _ay[i] + OY, _aw[i], _ah[i]);
     i = i + 1;
   }
   _an = 0;
@@ -252,9 +269,9 @@ function rockPts(shape) {
 }
 
 function rockRad(sz) {
-  if (sz === 3) return 36;
-  if (sz === 2) return 18;
-  return 9;
+  if (sz === 3) return 40;
+  if (sz === 2) return 20;
+  return 12;
 }
 
 function rockPtsScore(sz) {
@@ -354,8 +371,8 @@ function startWave() {
 }
 
 function resetShip() {
-  ship.x = 320;
-  ship.y = 240;
+  ship.x = W/2;
+  ship.y = H/2;
   ship.vx = 0;
   ship.vy = 0;
   ship.h = 0;
@@ -373,6 +390,9 @@ function startGame() {
   resetShip();
   startWave();
   mode = PLAY;
+  // Consume Start before the same button is sampled for hyperspace.
+  hyperWas = 1;
+  fireWait = 0;
   canShootAt = 0;
 }
 
@@ -380,11 +400,19 @@ function splitRock(i) {
   var r = rocks[i];
   var sz = r.sz;
   addScore(rockPtsScore(sz));
-  playSfx(sfxExplode);
+  if (sz === 1) playSfx(sfxSmallBreak); else playSfx(sfxExplode);
   var x = r.x;
   var y = r.y;
   var vx = r.vx;
   var vy = r.vy;
+  var nb = sz === 1 ? 4 : 6;
+  var bi = 0;
+  while (bi < nb) {
+    var bh = rndH();
+    var bs = 1.5 + rnd() * 2.5;
+    bits.push({ x: x, y: y, vx: dirx(bh) * bs, vy: diry(bh) * bs, h: bh, life: 12 + Math.floor(rnd() * 12) });
+    bi = bi + 1;
+  }
   rocks[i] = rocks[rocks.length - 1];
   rocks.pop();
   if (sz <= 1) return;
@@ -518,7 +546,9 @@ function strokeClosed(pts, ox, oy, scale, h) {
 }
 
 function drawRockAt(r, ox, oy) {
+  c.lineWidth = r.sz === 1 ? 2 : 1;
   strokeClosed(rockPts(r.shape), ox, oy, rockRad(r.sz), r.h);
+  c.lineWidth = 1;
 }
 
 function drawRockWrapped(r) {
@@ -586,15 +616,18 @@ function drawShipWrapped() {
 }
 
 function drawHud() {
+  c.save();
+  c.translate(0, OY);
   c.fillStyle = "#ffffff";
   c.fillText(score, 24, 20);
-  c.fillText("HI", 280, 20);
-  c.fillText(hi, 304, 20);
+  c.fillText("HI", 360, 20);
+  c.fillText(hi, 384, 20);
   var i = 0;
   while (i < lives && i < 8) {
     drawShipAt(28 + i * 18, 42, 0, 0);
     i = i + 1;
   }
+  c.restore();
 }
 
 function drawAttract() {
@@ -662,10 +695,10 @@ function shipClear() {
   var i = 0;
   while (i < rocks.length) {
     var r = rocks[i];
-    if (hit(320, 240, 28, r.x, r.y, rockRad(r.sz))) return 0;
+    if (hit(W/2, H/2, 28, r.x, r.y, rockRad(r.sz))) return 0;
     i = i + 1;
   }
-  if (ufo.live && hit(320, 240, 28, ufo.x, ufo.y, ufoRad())) return 0;
+  if (ufo.live && hit(W/2, H/2, 28, ufo.x, ufo.y, ufoRad())) return 0;
   return 1;
 }
 
@@ -715,6 +748,7 @@ function collidePlay() {
     i = 0;
     while (i < rocks.length) {
       if (hit(ship.x, ship.y, 9, rocks[i].x, rocks[i].y, rockRad(rocks[i].sz))) {
+        playSfx(sfxImpact);
         explodeShip();
         splitRock(i);
         return;
@@ -722,6 +756,7 @@ function collidePlay() {
       i = i + 1;
     }
     if (ufo.live && hit(ship.x, ship.y, 9, ufo.x, ufo.y, ufoRad())) {
+      playSfx(sfxImpact);
       explodeShip();
       addScore(ufo.small ? 1000 : 200);
       ufo.live = 0;
@@ -731,6 +766,7 @@ function collidePlay() {
     i = 0;
     while (i < sshots.length) {
       if (hit(ship.x, ship.y, 8, sshots[i].x, sshots[i].y, 2)) {
+        playSfx(sfxImpact);
         explodeShip();
         return;
       }
@@ -768,6 +804,7 @@ function stepShip() {
     ship.vx = ship.vx + dirx(ship.h) * 0.18;
     ship.vy = ship.vy + diry(ship.h) * 0.18;
     thrustFlick = 1 - thrustFlick;
+    if (thrustFlick && tick % 6 === 0) playSfx(sfxThrust);
   } else {
     thrustFlick = 0;
   }
@@ -786,12 +823,14 @@ function stepShip() {
     ship.hyper = ship.hyper - 1;
     if (ship.hyper === 0) {
       if (rnd() < 0.16) {
+        playSfx(sfxImpact);
         explodeShip();
         return;
       }
       ship.x = 40 + rnd() * (W - 80);
       ship.y = 40 + rnd() * (H - 80);
       ship.blink = 24;
+      playSfx(sfxRespawn);
     }
   }
   if (fireWait > 0) fireWait = fireWait - 1;
@@ -856,6 +895,7 @@ function tickGame() {
       } else if (shipClear()) {
         resetShip();
         mode = PLAY;
+        playSfx(sfxRespawn);
       } else {
         wait = 12;
       }
@@ -887,6 +927,11 @@ function paint() {
   astFlush();
   c.strokeStyle = "#ffffff";
   c.lineWidth = 1;
+  c.save();
+  c.translate(0, OY);
+  c.beginPath();
+  c.rect(0, 0, W, H);
+  c.clip();
   var i = 0;
   while (i < rocks.length) {
     drawRockWrapped(rocks[i]);
@@ -896,23 +941,20 @@ function paint() {
   i = 0;
   while (i < shots.length) {
     var s = shots[i];
-    c.beginPath();
-    c.moveTo(s.x, s.y);
-    c.lineTo(s.x + s.vx * 0.4, s.y + s.vy * 0.4);
-    c.stroke();
+    c.fillStyle = "#ffffff";
+    c.fillRect(s.x - 2, s.y - 2, 4, 4);
     astMark(s.x - 8, s.y - 8, 16, 16);
     i = i + 1;
   }
   i = 0;
   while (i < sshots.length) {
     var u = sshots[i];
-    c.beginPath();
-    c.moveTo(u.x, u.y);
-    c.lineTo(u.x + u.vx * 0.35, u.y + u.vy * 0.35);
-    c.stroke();
+    c.fillStyle = "#ff8844";
+    c.fillRect(u.x - 2, u.y - 2, 4, 4);
     astMark(u.x - 8, u.y - 8, 16, 16);
     i = i + 1;
   }
+  c.strokeStyle = "#ffffff";
   if (ufo.live) {
     drawUfoWrapped();
     astMark(ufo.x - 28, ufo.y - 16, 56, 32);
@@ -938,9 +980,10 @@ function paint() {
   if (mode === ATTRACT) drawAttract();
   if (mode === OVER) {
     c.fillStyle = "#ffffff";
-    c.fillText("GAME OVER", 276, 230);
-    c.fillText("ENTER TO START", 240, 258);
+    c.fillText("GAME OVER", 340, 230);
+    c.fillText("ENTER TO START", 304, 258);
   }
+  c.restore();
 }
 
 function loop() {

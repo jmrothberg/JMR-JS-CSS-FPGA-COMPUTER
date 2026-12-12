@@ -260,6 +260,55 @@ def game_script_blocks(html):
             yield block
 
 
+class CanvasSize(HTMLParser):
+    sizes = ()
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "canvas":
+            values = dict(attrs)
+            self.sizes += ((values.get("width"), values.get("height")),)
+
+
+class GameFormatError(ValueError):
+    """A deprecated game may not silently ship as source-only HTML."""
+
+
+def native_game(html):
+    """Check the resident role and viewport declarations in executable scripts."""
+    from functional_model.compiler import _tokenize
+    game = False
+    bad_view = False
+    for script in game_script_blocks(html):
+        if "tbSessionProperty" not in script[2]:
+            continue
+        tokens = _tokenize(script[2])
+        words = [token[1] for token in tokens]
+        for i, token in enumerate(tokens):
+            if token[:2] != ("ID", "tbSessionProperty") or words[i+1:i+2] != ["("]:
+                continue
+            # Skip the context expression, which may itself contain calls.
+            depth = 0
+            for j in range(i + 2, len(words)):
+                if words[j] == "," and depth == 0:
+                    if words[j+1:j+5] == ["0", ",", "8", ")"]:
+                        game = True
+                    if words[j+1:j+3] == ["1", ","] and words[j+3:j+5] != ["0", ")"]:
+                        bad_view = True
+                    break
+                if words[j] in ("(", "[", "{"):
+                    depth += 1
+                elif words[j] in (")", "]", "}"):
+                    depth -= 1
+                    if depth < 0:
+                        break
+    if game:
+        canvas = CanvasSize()
+        canvas.feed(html)
+        if bad_view or canvas.sizes != (("800", "600"),):
+            raise GameFormatError("Games require one native 800x600 canvas and viewport 0. Reserve rows 0-21 for the menu.")
+    return game
+
+
 def lower_game_logic(html, *, chrome_float32=False):
     """Prepare an explicitly marked versioned module in a mixed Canvas game."""
     from functional_model.compiler import CompileError
@@ -321,6 +370,7 @@ def compile_html_text(html: str, *, sound: bool = True, source_path=None, artx=N
 
     input_html = html
     html = lower_game_logic(html)
+    native_game(html)
     marker="jmr-toolbox: resident-v2"
     if "jmr-toolbox: resident-v1" in html:
         raise CompileError("Relink this legacy resident-v1 client for the clean resident-v2 ROM",1)

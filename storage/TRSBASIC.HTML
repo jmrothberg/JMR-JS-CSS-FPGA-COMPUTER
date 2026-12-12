@@ -97,6 +97,8 @@ function putc(c){
  if(sink==2){if(toLen<250){stgWrite(20992+toLen,c);toLen=toLen+1;}return;}
  if(c>=32&&c<192){stgWrite(4096+cur,c);RD[Math.floor(cur/64)]=1;cur=cur+1;if(cur>=1024)scrl();return;}
  if(c>=192){r=c-192;while(r>0){putc(32);r=r-1;}return;}
+ // ASCII BEL is a terminal operation. File and tape output above retain the byte.
+ if(c==7){sound(0,880,7,5,-30);return;}
  if(c==13||c==10){nl();return;}
  if(c==8){if(cur>0){cur=cur-1;stgWrite(4096+cur,32);RD[Math.floor(cur/64)]=1;}return;}
  if(c==28){cur=0;return;}

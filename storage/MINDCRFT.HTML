@@ -1,48 +1,72 @@
 <!-- jmr-clean-ui: session-v3-explicit -->
 <!-- jmr-toolbox: resident-v2 -->
-<!DOCTYPE html><html><head><title>Mindcraft 3D</title></head><body>
+<!DOCTYPE html><html><head><title>Minecraft</title></head><body>
 <canvas id="c" width="800" height="600"></canvas><script>
-// Software voxel DDA. Textured software renderer for run99; no WebGL or browser-only APIs.
-// 20x20x16 editable voxels; each row is a short array on the FPGA VM.
+// The same cell grid drives visibility, collision, mining and building.
+var tiles=new Image(),sky=new Image(),stars=new Image();
+tiles.src="jmr:spr:0"; sky.src="jmr:spr:1"; stars.src="jmr:spr:2";
 var ctx=document.getElementById("c").getContext("2d");
-tbSessionProperty(ctx,0,8);tbSessionProperty(ctx,1,2);
-tbSessionProperty(ctx,2,"Mindcraft 3D|WASD walk. Arrows look. Space jump.|Move mouse to look; stop to hold view.|Left click mines; right click places.|1-8 select. E pack. C craft. P pause.");
+tbSessionProperty(ctx,0,8);tbSessionProperty(ctx,1,0);
+tbSessionProperty(ctx,2,"Minecraft|W/S or Up/Down walk. A/D strafe.|Left/Right turn. I/K look up/down. Space jumps.|Move mouse to look; stop to hold view.|Left click mines; right click places.|1-8 select. E pack. C craft. P pause.");
 tbSessionMenus(ctx,"Game|New World=160|Pause=161|Help=162;World|Creative Flight=163|Walking=164|Morning=165|Night=166;View|Fast=167|Fine=168|Balanced=171;Player|Inventory=169|Craft=170");
-var world=[], inv=[], keys=[], palette=["#88BBEE","#5C9D3B","#8B623D","#929599","#6C7078","#765134","#39763D","#DCCA83","#C49558","#D8B68A","#52545C","#C4AA7D","#62DDE6","#353844","#F1DA62"];
+var world=[], inv=[], keys=[];
 var names=["Air","Grass","Dirt","Stone","Cobble","Logs","Leaves","Sand","Planks","Table","Coal","Iron","Diamond","Bedrock","Torch"];
 var bar=[2,4,5,7,8,9,14,12];
 var px=10.5,py=9,pz=10.5,yaw=0,pitch=-0.15,fly=0,vel=0,ground=0;
-var sel=0,mode=0,night=0,quality=8,row=0,dirty=1,painting=0;
-var cx=0,cy=0,cz=0,ca=0,cp=0,cs=0,sn=0,pc=0,ps=0;
+var detail=8,sel=0,mode=0,night=0,quality=8,dirty=1;
+var floors=[],heights=[],sn=0,cs=1,oldHole=-1;
 var mx=320,my=208,mouseOn=0,lookX=0,lookY=0,dx=0,dy=0,dz=0;
 var hx=-1,hy=-1,hz=-1,bx=0,by=0,bz=0,hit=0,face=0,dist=0;
-var msg="Left click: mine. Right click: place.",ttl=120,seed=1729,frames=0;
+var msg="",ttl=120,seed=1729,frames=0;
 function sine(a){var b;a=a%6.2831853;if(a>3.14159265)a=a-6.2831853;if(a<-3.14159265)a=a+6.2831853;b=a*a;return a*(1-b/6+b*b/120-b*b*b/5040+b*b*b*b/362880);}
 function cosine(a){return sine(a+1.57079633);}
 function rnd(n){seed=(seed*16807)%2147483647;return Math.floor(seed/2147483647*n);}
 function get(x,y,z){if(x<0||z<0||x>=20||z>=20||y<0)return 13;if(y>=16)return 0;return world[z][y][x];}
-function put(x,y,z,id){if(x>=0&&z>=0&&x<20&&z<20&&y>0&&y<16)world[z][y][x]=id;}
+function put(x,y,z,id){
+ if(x<0||z<0||x>=20||z>=20||y<=0||y>=16)return;
+ world[z][y][x]=id;
+ var i=z*20+x,h=heights[i];
+ if(id&&y>=h)h=y+1;
+ while(h>1&&!world[z][h-1][x])h--;
+ heights[i]=h;
+ // Cache the continuous ground separately from bridges and tree crowns.
+ var base=floors[i];
+ if(!id&&y<base)base=y;
+ while(base<h&&world[z][base][x])base++;
+ floors[i]=base;
+}
 function say(s){msg=s;ttl=100;dirty=1;}
 function newWorld(){
  mouseOn=0;lookX=0;lookY=0;
  var z,y,x,h,a,b;
- world=[];inv=[];keys=[];
+ world=[];inv=[];keys=[];floors=[];heights=[];oldHole=-1;
+ for(a=0;a<400;a++){heights.push(1);floors.push(1);}
  for(a=0;a<90;a=a+1)keys.push(0);
  for(a=0;a<15;a=a+1)inv.push(0);
  for(z=0;z<20;z=z+1){b=[];for(y=0;y<16;y=y+1){a=[];for(x=0;x<20;x=x+1)a.push(0);b.push(a);}world.push(b);}
  for(z=0;z<20;z=z+1){for(x=0;x<20;x=x+1){
- h=4+Math.floor(1.7*sine(x*0.47)+1.4*cosine(z*0.39));
+ h=3+Math.floor(1.3*sine(x*0.6)+1.1*cosine(z*0.4));if(x>=6&&x<=14&&z>=7&&z<=15)h=3;
  for(y=0;y<=h;y=y+1){a=3;if(y===0)a=13;else if(y===h)a=1;else if(y>h-3)a=2;else if(rnd(25)===0)a=10;else if(rnd(35)===0)a=11;else if(y<3&&rnd(45)===0)a=12;put(x,y,z,a);}
  world[z][0][x]=13;
  }}
- for(a=0;a<15;a=a+1){x=2+rnd(16);z=2+rnd(16);if(x<6&&z<6)continue;
+ for(a=0;a<15;a=a+1){x=2+rnd(16);z=2+rnd(16);if(x>=5&&x<=15&&z>=6&&z<=17)continue;
  h=15;while(h>0&&get(x,h,z)===0)h=h-1;
  for(y=h+1;y<h+4;y=y+1)put(x,y,z,5);
  for(y=h+3;y<h+6;y=y+1){for(b=-1;b<=1;b=b+1){put(x+b,y,z,6);put(x,y,z+b,6);}}
  }
- px=3.5;pz=3.5;py=15;while(py>2&&get(3,Math.floor(py-1.7),3)===0)py=py-1;py=py+0.45;
- yaw=0.7;pitch=-0.2;vel=0;fly=0;mode=0;painting=0;dirty=1;
- inv[5]=8;inv[2]=32;inv[14]=8;sel=0;say("Left mine. Right place. WASD walk.");
+ // A clear path, a nearby editable grass block and a stand of trees.
+ for(a=0;a<2;a++){
+  x=7+a*6; z=15+a;
+  for(y=4;y<8;y++)put(x,y,z,5);
+  for(b=-1;b<=1;b++)for(h=-1;h<=1;h++){
+   put(x+b,7,z+h,6);if(!b||!h)put(x+b,8,z+h,6);
+  }
+ }
+ put(10,4,13,1);put(11,4,15,3);put(11,5,15,4);
+ put(8,4,15,8);put(8,5,15,9);put(12,4,14,7);
+ px=10.5;pz=10.5;py=5.57;yaw=0;pitch=-0.245;vel=0;fly=0;ground=1;mode=0;dirty=1;
+ bar=[1,4,5,7,8,9,14,12];inv[1]=12;inv[4]=6;inv[5]=8;inv[7]=4;inv[8]=8;inv[2]=32;inv[14]=8;sel=0;
+ say("WASD or arrows walk    I/K look    H help");
 }
 // DDA: advance exactly to the next voxel boundary. Also returns the empty
 // neighboring voxel, so placement always attaches to the face being aimed at.
@@ -67,26 +91,32 @@ function cast(ox,oy,oz,rx,ry,rz,limit){
  }
 }
 function aim(){
- var cpAim=cosine(pitch);dx=sine(yaw)*cpAim;dy=sine(pitch);dz=cosine(yaw)*cpAim;
+ dx=Math.sin(yaw);dy=pitch;dz=Math.cos(yaw);
  cast(px,py,pz,dx,dy,dz,5);
 }
 function solid(x,y,z){return get(Math.floor(x),Math.floor(y),Math.floor(z))!==0;}
 function free(x,y,z){
  if(x<0.3||z<0.3||x>19.7||z>19.7||y>15.5||y<1.7)return 0;
  if(solid(x-0.22,y,z-0.22)||solid(x+0.22,y,z+0.22))return 0;
- if(solid(x-0.22,y-1.4,z-0.22)||solid(x+0.22,y-1.4,z+0.22))return 0;
+ if(solid(x+0.22,y,z-0.22)||solid(x-0.22,y,z+0.22))return 0;
+ if(solid(x-0.22,y-1.55,z-0.22)||solid(x+0.22,y-1.55,z+0.22))return 0;
+ if(solid(x+0.22,y-1.55,z-0.22)||solid(x-0.22,y-1.55,z+0.22))return 0;
  return 1;
 }
 function mine(){
  if(mode!==0)return;aim();if(hit===0){say("Aim at a block within five blocks.");return;}
  if(hit===13){say("Bedrock cannot be broken.");return;}
- inv[hit]=inv[hit]+1;put(hx,hy,hz,0);dirty=1;
+ inv[hit]++;put(hx,hy,hz,0);oldHole=hx+hz*20+hy*400;
+ say(names[hit]+" +1");sound(3,94,9,5,-8);sound(1,236,5,4,-24);
 }
 function place(){
- var id; if(mode!==0)return;aim();if(hit===0)return;id=bar[sel];
+ var id; if(mode!==0)return;aim();if(oldHole>=0){
+  bx=oldHole%20;bz=Math.floor(oldHole/20)%20;by=Math.floor(oldHole/400);
+ }else if(hit===0){say("Aim at a nearby face");return;}
+ id=bar[sel];
  if(inv[id]<1&&fly===0){say("No blocks of that type. Mine or craft some.");return;}
- if(bx===Math.floor(px)&&bz===Math.floor(pz)&&by>=Math.floor(py-1.5)&&by<=Math.floor(py))return;
- if(by<=0||by>=16)return;put(bx,by,bz,id);if(fly===0)inv[id]=inv[id]-1;dirty=1;
+ if(Math.abs(px-bx-0.5)<0.72&&Math.abs(pz-bz-0.5)<0.72&&by>=Math.floor(py-1.55)&&by<=Math.floor(py)){say("Step back to build here");return;}
+ if(by<=0||by>=16)return;put(bx,by,bz,id);if(fly===0)inv[id]--;oldHole=-1;say(names[id]+" placed");sound(0,294,8,4,22);sound(2,147,6,6,-4);
 }
 function craft(k){
  if(k===49){if(inv[5]>0){inv[5]=inv[5]-1;inv[8]=inv[8]+4;say("Made four planks.");}else say("Need a log.");}
@@ -97,29 +127,35 @@ function craft(k){
 function key(e){
  mouseOn=0;lookX=0;lookY=0;
  var k;k=e.keyCode;
- if(k>=160){if(k===160)newWorld();if(k===161)mode=1-mode;if(k===162)mode=4;
+ if(k>=160){if(k===160)newWorld();if(k===161)mode=mode===1?0:1;if(k===162)mode=4;
  if(k===163){fly=1;say("Creative: Space rises; Shift lowers. Unlimited blocks.");}
  if(k===164){fly=0;say("Walking: Space jumps.");}if(k===165)night=0;if(k===166)night=1;
- if(k===167)quality=10;if(k===168)quality=4;if(k===171)quality=8;if(k===169)mode=2;if(k===170)mode=3;dirty=1;return;}
+ if(k===167)detail=16;if(k===168)detail=5;if(k===171)detail=8;if(k===169)mode=2;if(k===170)mode=3;dirty=1;return;}
+ if(k===82){newWorld();return;}
+ if(k===86){fly=1-fly;vel=0;say(fly?"Creative flight    Space up    Shift down":"Walking");return;}
+ if(k===78){night=1-night;dirty=1;return;}
+ if(k===72){mode=4;dirty=1;return;}
  if(k===80){if(mode===0)mode=1;else mode=0;dirty=1;return;}
  if(k===69){if(mode===2)mode=0;else mode=2;dirty=1;return;}
  if(k===67){if(mode===3)mode=0;else mode=3;dirty=1;return;}
  if(k===13&&mode!==0){mode=0;dirty=1;return;}
  if(mode===3){craft(k);dirty=1;return;}
- if(k>=49&&k<=56){sel=k-49;dirty=1;return;}
+ if(mode)return;
+ if(k>=49&&k<=56){sel=k-49;sound(1,320+sel*40,4,2,0);dirty=1;return;}
  if(k===88)place();if(k===70)mine();
  if(k<90)keys[k]=1;
 }
 function up(e){if(e.keyCode<90)keys[e.keyCode]=0;}
 function click(e){
- if(e.clientY<0)return;mx=320;my=208;mouseOn=0;
- if(e.clientY>=420){sel=Math.floor((e.clientX-112)/52);if(sel<0)sel=0;if(sel>7)sel=7;dirty=1;return;}
+ if(e.clientY<22)return;
+ mouseOn=0;
  if(mode!==0){mode=0;dirty=1;return;}
+ if(e.clientY>=535){if(e.clientX>=152&&e.clientX<648)sel=Math.floor((e.clientX-152)/62);dirty=1;return;}
  if(e.button===2)place();else if(e.button===0)mine();
 }
 function mouse(e){
  var x,y,ax,ay;x=e.clientX;y=e.clientY;
- if(mode!==0||y<0||y>=416){mouseOn=0;return;}
+ if(mode!==0||y<22||y>=530){mouseOn=0;return;}
  if(mouseOn){ax=x-mx;ay=y-my;
  // Ignore re-entry/warp jumps. Only pointer displacement turns the view.
  if(Math.abs(ax)<100&&Math.abs(ay)<100){lookX=lookX+ax*0.005;lookY=lookY-ay*0.005;}}
@@ -128,109 +164,161 @@ function mouse(e){
 function motion(){
  var f,s,nx,nz,v,a,change;
  change=0;
- a=0;if(keys[37])a=-0.10;if(keys[39])a=0.10;
+ a=0;if(keys[37])a=-0.068;if(keys[39])a=0.068;
  a=a+lookX;lookX=0;
  if(a!==0){yaw=yaw+a;change=1;}
- a=0;if(keys[38])a=0.07;if(keys[40])a=-0.07;
+ a=0;if(keys[73])a=0.05;if(keys[75])a=-0.05;
  a=a+lookY;lookY=0;
  if(a!==0){pitch=pitch+a;if(pitch>1.1)pitch=1.1;if(pitch<-1.1)pitch=-1.1;change=1;}
- f=0;s=0;if(keys[87])f=0.18;if(keys[83])f=-0.18;if(keys[65])s=-0.18;if(keys[68])s=0.18;
- var syaw=sine(yaw),cyaw=cosine(yaw);
+ f=0;s=0;if(keys[87]||keys[38])f=0.18;if(keys[83]||keys[40])f=f-0.18;if(keys[65])s=-0.18;if(keys[68])s=0.18;
+ var syaw=Math.sin(yaw),cyaw=Math.cos(yaw);
  nx=px+syaw*f+cyaw*s;nz=pz+cyaw*f-syaw*s;
  if(nx!==px&&free(nx,py,pz)){px=nx;change=1;}if(nz!==pz&&free(px,py,nz)){pz=nz;change=1;}
  v=py;if(fly){if(keys[32])v=v+0.18;if(keys[16])v=v-0.18;vel=0;}
- else{if(keys[32]&&ground){vel=0.32;ground=0;}vel=vel-0.045;if(vel<-0.5)vel=-0.5;v=v+vel;}
+ else{if(keys[32]&&ground){vel=0.35;ground=0;sound(0,215,5,4,30);}vel=vel-0.045;if(vel<-0.5)vel=-0.5;v=v+vel;}
  if(free(px,v,pz)){if(v!==py){py=v;change=1;}ground=0;}else{if(vel<0)ground=1;vel=0;}
- if(change)dirty=1;
+ if(change){oldHole=-1;dirty=1;}return change;
 }
-function text(s,x,y){ctx.fillText(s,x,y);}
+// One horizontal grid traversal per screen strip. Near slopes occlude
+// everything below them. Isolated canopy and bridge cells are composited
+// after the terrain, from far to near.
+var cover=[],hy0=[],hd0=[],hu0=[],hs0=[],limit0=[];
+var tops=["#232437","#83C449","#A26743","#A8B0BB","#858693","#BE8851","#5DA743","#F6D992","#D5A361","#BD7641","#465362","#DFB979","#52E2DB","#393845","#FFF49D"];
+var cool=["#18192B","#6FB03F","#895335","#9298A3","#707886","#AC753D","#498939","#E2C379","#BC8846","#A36434","#3E4452","#CCA067","#43BABA","#323346","#FFE075"];
+var shadow=["#151426","#354C51","#4F3952","#53566F","#454963","#493344","#295052","#776378","#685161","#5C415A","#27293F","#624654","#3B767E","#222235","#FFDB61"];
+var horizon=270;
+function wall(x,id,side,u,top,bot,clip){
+ var t=Math.max(top,22),b=Math.min(bot,clip);
+ if(t>=b)return;
+ // Crop at the viewport in texture space to keep close walls bounded.
+ var a=Math.floor((t-top)*16/(bot-top)),z=Math.ceil((b-top)*16/(bot-top));
+ ctx.drawImage(tiles,(night?32:side)+u,16*id+a,1,Math.max(1,z-a),x,t,quality,b-t);
+}
+function strip(x){
+ var right=(x+quality*0.5-400)/417,rx=sn+cs*right,rz=cs-sn*right;
+ var i=Math.floor(px),j=Math.floor(pz),sx=rx<0?-1:1,sz=rz<0?-1:1;
+ var ax=1/Math.max(0.00001,Math.abs(rx)),az=1/Math.max(0.00001,Math.abs(rz));
+ var tx=(sx>0?i+1-px:px-i)*ax,tz=(sz>0?j+1-pz:pz-j)*az;
+ var idx,cap,level,d=0.055,end,h,t,b,k,n=0,uv=0,side=0,clip=530,id,u,near,far,a,bottom,shade;
+ for(k=0;k<14&&clip>22&&d<8;k++){
+  if(i<0||i>=20||j<0||j>=20)break;
+  end=tx<tz?tx:tz;near=417/d;far=417/Math.max(0.055,end);
+  idx=j*20+i;h=floors[idx];cap=heights[idx];
+  if(cap>h){
+   for(level=cap-1;level>h;level--){
+    id=world[j][level][i];
+    if(id&&horizon+(py-level)*near>22){
+     cover[n]=id;hd0[n]=near;hu0[n]=Math.floor(16*(uv-Math.floor(uv)));
+     hs0[n]=side;limit0[n]=clip;hy0[n]=level;n++;
+    }
+   }
+  }
+  t=Math.floor(horizon+(py-h)*near);
+  b=Math.floor(horizon+(py-h)*far);
+  if(t<clip){
+   u=Math.floor(16*(uv-Math.floor(uv)));
+   if(k>0){
+    for(a=h-1;a>=0&&t<clip;a--){
+     id=world[j][a][i];if(!id)break;
+     bottom=Math.floor(horizon+(py-a)*near);
+     wall(x,id,side,u,t,bottom,clip);t=bottom;
+    }
+   }
+   clip=Math.min(clip,Math.floor(horizon+(py-h)*near));
+  }
+  if(b<clip&&py>h){
+   id=world[j][h-1][i];
+   shade=((i+j)&1)?tops[id]:cool[id];
+   ctx.fillStyle=night?shadow[id]:shade;ctx.fillRect(x,b,quality,clip-b);
+   if(!night&&clip-b>10){
+    ctx.fillStyle=cool[id];ctx.fillRect(x,b,quality,2);
+    if((x+j*7)%5===0)ctx.fillRect(x,b+Math.floor((clip-b)*0.43),quality,3);
+   }
+   clip=b;
+  }
+  d=end;
+  if(tx<tz){i+=sx;tx+=ax;uv=pz+d*rz;side=16;}
+  else{j+=sz;tz+=az;uv=px+d*rx;side=0;}
+ }
+ while(n>0){
+  n--;near=hd0[n];h=hy0[n]+1;
+  t=Math.floor(horizon+(py-h)*near);b=Math.floor(horizon+(py-h+1)*near);
+  wall(x,cover[n],hs0[n],hu0[n],t,b,limit0[n]);
+ }
+}
+function box(x,y,w,h,color){
+ ctx.fillStyle=color;ctx.fillRect(x,y,w,h);
+}
+function label(s,x,y,color){
+ ctx.fillStyle=color;ctx.fillText(s,x,y);
+}
 function hud(){
- var i,id;
- ctx.fillStyle="#20262D";ctx.fillRect(0,416,640,64);ctx.fillStyle="#FFFFFF";ctx.font="12px monospace";
- for(i=0;i<8;i=i+1){ctx.fillStyle="#59616D";if(i===sel)ctx.fillStyle="#EAC66C";ctx.fillRect(112+i*52,422,48,40);id=bar[i];ctx.fillStyle=palette[id];ctx.fillRect(118+i*52,428,16,16);ctx.fillStyle="#FFFFFF";text(i+1,138+i*52,439);text(inv[id],118+i*52,457);}
- ctx.fillStyle="#FFFFFF";text(names[bar[sel]],8,435);text("E:pack",8,451);text("C:craft",8,467);
- ctx.fillRect(313,207,14,2);ctx.fillRect(319,201,2,14);
- if(ttl>0){ctx.fillStyle="#20262D";ctx.fillRect(0,394,640,22);ctx.fillStyle="#FFFFFF";text(msg,8,409);}
+ var i,id,x;
+ box(0,530,800,70,"#142037");box(0,530,800,3,"#36475B");
+ ctx.font="8px monospace";
+ for(i=0;i<8;i++){
+  id=bar[i];x=154+i*62;
+  box(x,539,58,54,i===sel?"#FFDB61":"#47546D");
+  box(x+3,542,52,48,i===sel?"#534635":"#21304B");
+  ctx.drawImage(tiles,0,id*16,16,16,x+13,545,32,32);
+  label(i+1,x+5,553,"#FFFFFF");label(fly?"*":inv[id],x+22,587,"#FFFFFF");
+ }
+ label("E  PACK",18,555,"#FFFFFF");label("C  CRAFT",18,575,"#FFDB61");
+ label("F  MINE",680,555,"#FFFFFF");label("X  PLACE",680,575,"#FFDB61");
+ box(12,34,154,26,"#142037");
+ label(fly?"FLIGHT":"WALK",22,52,"#94D7FF"); label(names[bar[sel]],88,52,"#FFFFFF");
+ box(682,34,106,26,"#142037");label("H  HELP",704,52,"#FFFFFF");
+ box(390,275,21,5,"#142037");box(398,267,5,21,"#142037");
+ var col=hit?"#FFDB61":"#FFFFFF";box(391,276,19,3,col);box(399,268,3,19,col);
+ if(hit){box(351,298,98,20,"#142037");label(names[hit],370,312,"#FFFFFF");}
+ if(ttl>0){box(148,497,504,25,"#142037");label(msg,165,514,"#FFFFFF");}
 }
 function panel(){
  var i;
- ctx.fillStyle="#20262D";ctx.fillRect(70,80,500,290);ctx.fillStyle="#FFFFFF";ctx.font="16px monospace";
- if(mode===1){text("MINDCRAFT 3D - PAUSED",100,114);text("Enter or click to return",100,154);text("Game menu: new world / help",100,194);text("World menu: walk or creative flight",100,234);}
- if(mode===2){text("INVENTORY - E closes",100,112);for(i=1;i<15;i=i+1){text(names[i],100+Math.floor((i-1)/7)*230,148+((i-1)%7)*27);text(inv[i],270+Math.floor((i-1)/7)*230,148+((i-1)%7)*27);}}
- if(mode===3){text("CRAFT - press a recipe number",100,112);text("1  Log -> 4 planks",100,160);text("2  4 planks -> table",100,200);text("3  Plank + coal -> 4 torches",100,240);text("4  4 stone -> 4 cobble",100,280);text("C closes",100,330);}
- if(mode===4){text("FIRST PERSON VOXEL WORLD",100,112);text("WASD walk; arrows or mouse look",100,154);text("Space jump. Creative: Shift down",100,188);text("Left click mine, right click place",100,222);text("1-8 select. F mines. X places.",100,256);text("Move mouse to look; stop to hold view",100,290);text("Enter returns",100,330);}
-}
-// Render in four-row bands to keep menus and input serviced between bands.
-// Freeze the camera for a complete picture: no mismatched ray origins.
-
-// 8x8 face textures packed in two bits per texel; all colors are static.
-var shades=[["#264017","#31531E","#3A6324","#487A2D","#5D9D3A","#6EBA45"],["#362517","#46301E","#533924","#67462D","#855B3A","#9E6C45"],["#393C3E","#494D4F","#575C5E","#6C7175","#8B9296","#A5ADB2"],["#322211","#402C16","#4C341B","#5F4121","#7A542B","#916333"],["#173013","#1E3E18","#24491D","#2D5B24","#3A752F","#458B37"],["#5A533C","#746B4D","#8A805C","#AA9E72","#DBCB93","#FFF1AE"],["#49361D","#5E4626","#70532D","#8A6738","#B28548","#D39E55"],["#16191C","#1D2024","#22272A","#2A3035","#373E44","#414950"],["#493A2B","#5E4A38","#705842","#8B6D52","#B38D6A","#D5A77E"],["#1A5557","#216D6F","#288185","#31A0A4","#40CED3","#4CF5FB"],["#644C1B","#806122","#997429","#BD8F33","#F3B842","#FFDA4E"]];
-var tex=[[21909,25236,21925,8597,18709,39205,38225,20505],[9489,17813,5477,409,38229,5205,21638,9557],[5716,22613,22881,25193,25990,18854,23062,9812],[20817,24929,24929,24929,20817,24929,24929,24929],[8320,4372,20801,16660,9381,2449,1552,33925],[21845,25898,21669,16470,21780,17768,22101,18768],[65535,26004,26004,38500,65535,38054,22613,37974],[0,0,160,160,0,8192,0,0],[21845,21845,21925,21925,21845,25941,21845,21845],[21845,21845,21925,21925,21845,25941,21845,21845],[43690,43690,43690,21824,21824,21824,21824,21824],[32768,35496,34824,34952,34824,35496,32768,43690],[65535,22359,22359,22359,65535,22359,22359,22359],[65535,2888,22304,6025,65535,18971,10839,41027]];
-var powers=[1,4,16,64,256,1024,4096,16384];
-var material=[0,0,1,2,2,3,4,5,6,6,7,8,9,7,10];
-var daylight=["#4C85BE","#5894CA","#6AA5D6","#7FB5DF","#97C5E8","#B6D6ED"];
-var moonlight=["#111B32","#19273F","#25344B","#334258","#455469","#59677A"];
-var haze=["#89A4AA","#718792","#586F7D"];
-function surfaceColor(u,v,ry){
- var mat,pat,tone,shade,tx,ty,edge;
- mat=material[hit];pat=mat;shade=1;
- if(face===1)shade=0;
- if(face===2&&ry>0)shade=0;
- if(hit===1&&face!==2&&v<0.83){mat=1;pat=1;}
- if(hit===5&&face===2)pat=11;
- if(hit===9)pat=12;
- if(hit===4)pat=13;
- tx=Math.floor(u*8);ty=Math.floor((1-v)*8);if(ty>7)ty=7;
- tone=Math.floor(tex[pat][ty]/powers[tx])%4;
- if(tone===3){tone=0;shade=0;}
- // Contact shadows sample neighbors on the empty side of the face.
- edge=0;
- if(face===2){
- if(u<0.15&&get(bx-1,by,bz))edge=1;if(u>0.85&&get(bx+1,by,bz))edge=1;
- if(v<0.15&&get(bx,by,bz-1))edge=1;if(v>0.85&&get(bx,by,bz+1))edge=1;
- }else if(face===1){
- if(v<0.15&&get(bx,by-1,bz))edge=1;if(v>0.85&&get(bx,by+1,bz))edge=1;
- }else{if(v<0.15&&get(bx,by-1,bz))edge=1;if(v>0.85&&get(bx,by+1,bz))edge=1;}
- if(edge||night)shade=0;
- if(hit===14){mat=10;shade=1;}
- if(dist>15){if(night)return moonlight[3];return haze[0];}
- if(dist>11){if(night)return moonlight[2];return haze[1];}
- return shades[mat][shade*3+tone];
-}
-
-function renderBand(){
- var x,y,u,v,rx,ry,rz,col,size;
- size=quality;
- if(painting===0){cx=px;cy=py;cz=pz;ca=yaw;cp=pitch;cs=cosine(ca);sn=sine(ca);pc=cosine(cp);ps=sine(cp);row=0;painting=1;dirty=0;}
- for(y=row;y<row+size*4&&y<416;y=y+size){
- var rowV=(208-y-size*0.5)/360;
- var xSlope=rowV*sn*ps,zSlope=rowV*cs*ps;
- ry=ps+rowV*pc;
- for(x=0;x<640;x=x+size){
- u=(x+size*0.5-320)/360;
- rx=sn*pc+u*cs-xSlope;rz=cs*pc-u*sn-zSlope;
- cast(cx,cy,cz,rx,ry,rz,20);
- if(hit){
- u=cx+rx*dist;v=cy+ry*dist;
- if(face===1)u=cz+rz*dist;if(face===2)v=cz+rz*dist;
- u=u-Math.floor(u);v=v-Math.floor(v);col=surfaceColor(u,v,ry);
+ box(145,116,510,312,"#142037");box(145,116,510,4,"#FFDB61");
+ ctx.font="16px monospace";label(mode===1?"PAUSED":mode===2?"INVENTORY":mode===3?"WORKBENCH":"MINECRAFT",172,159,"#FFDB61");
+ ctx.font="8px monospace";ctx.fillStyle="#FFFFFF";
+ if(mode===2){
+  for(i=1;i<15;i++){
+   var x=i>7?405:172,y=185+((i-1)%7)*27;
+   ctx.drawImage(tiles,0,i*16,16,16,x,y,20,20);
+   ctx.fillText(names[i],x+30,y+14);ctx.fillText(inv[i],x+162,y+14);
+  }
+ }else if(mode===3){
+  ctx.fillText("1   Log to four planks",172,205);
+  ctx.fillText("2   Four planks to a table",172,242);
+  ctx.fillText("3   Plank and coal to four torches",172,279);
+  ctx.fillText("4   Four stone to four cobble",172,316);
+  if(ttl>0)label(msg,172,352,"#FFDB61");
  }else{
- u=Math.floor((ry+0.5)*4);if(u<0)u=0;if(u>5)u=5;
- col=daylight[u];if(night)col=moonlight[u];
- // Distant lowlands and a directional sun; no animated text or allocations.
- if(ry<0){col=haze[0];if(night)col=moonlight[2];}
- if(!night&&ry>0.25&&ry<0.43&&rx>0.55&&rx<0.74)col="#FFF0B4";
- if(!night&&ry>0.1&&ry<0.25&&Math.floor((rx+2)*9)%7<3)col="#D9E7EC";
+  ctx.fillText("WASD or arrows walk and turn",172,201);
+  ctx.fillText("Space jump   V fly   Shift descend",172,233);
+  ctx.fillText("F or click mine    X or right click build",172,265);
+  ctx.fillText("1-8 select   E pack   C craft",172,297);
+  ctx.fillText("N day/night    R new world",172,329);
+  ctx.fillText("I/K or mouse look up/down",172,361);
  }
- ctx.fillStyle=col;ctx.fillRect(x,y,size+1,size+1);
- }}
- row=row+size*4;
- if(row>=416){painting=0;hud();}
+ label("ENTER TO RETURN",172,403,"#94D7FF");
+}
+function draw(){
+ var shift=Math.floor(yaw*100)%640;if(shift<0)shift+=640;
+ sn=Math.sin(yaw);cs=Math.cos(yaw);horizon=277+Math.floor(417*pitch);
+ var background=night?stars:sky;
+ box(0,22,800,508,night?"#101039":"#277BD6");
+ ctx.drawImage(background,0,0,640,160,-shift*2,horizon-196,1280,196);
+ if(shift>240)ctx.drawImage(background,0,0,640,160,1280-shift*2,horizon-196,1280,196);
+ box(0,horizon,800,600,night?"#354C51":"#6FB03F");
+ for(var x=0;x<800;x+=quality)strip(x);
+ aim();hud();if(mode)panel();dirty=0;
 }
 function frame(){
- frames=frames+1;if(ttl>0)ttl=ttl-1;
- if(mode===0){motion();if(dirty||painting)renderBand();}
- else{painting=0;panel();}
+ if(ttl>0){ttl--;if(!ttl)dirty=1;}
+ var moving=0;
+ if(mode===0)moving=motion();
+ // Use wider texture samples in motion. Refine once when the camera stops.
+ var step=moving&&detail===8?16:detail;
+ if(quality!==step){quality=step;dirty=1;}
+ if(dirty)draw();
  tbSessionFrame(frame);
 }
 tbSessionListen("keydown",key);tbSessionListen("keyup",up);tbSessionListen("mousedown",click);tbSessionListen("mousemove",mouse);

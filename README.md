@@ -9,7 +9,15 @@ The KU5P runs an **800 × 600 Finder desktop** and JavaScript games from microSD
 1. Follow the [board instructions](board/README.md) to flash `build/board/js_ku5p.bit` over FT2232 JTAG.
 2. Write `build/development.img` to the **whole microSD card**. This overwrites its contents. Insert the card with power off, then start the board.
 
-For game-only updates, keep the installed bitstream and use either transfer method below.
+If the board already runs the native 800 × 600 bitstream with SHA-256 starting `56734273`, only the microSD image changes. The new Toolbox and its linked programs travel together on the disk. After that, you can transfer individual games with F8. Physical board acceptance is pending.
+
+## Using Finder and games
+
+The desktop has color icons, a blue stippled background and a striped title on the active window. Double-click the disk, Trash, a folder or an application to open it. Type the start of a name to select it. Use the list view or Get Info to check the actual filename.
+
+Games use **one 800 × 600 canvas** with viewport 0. The system menu owns the first 22 rows. Drawing, pointer input and saved backgrounds all use the same physical pixels. The [game guide](P800.md) covers controls, artwork and audio. See the [game review](GAME_SPEED.md) for the changes and play checks.
+
+In Doom, Doom 3D, Quake and Minecraft, use Up/Down or W/S to walk forward and backward. Left/Right turns and A/D strafes. In Minecraft, move the mouse or press I/K to look up and down.
 
 ## Add games to the disk image
 
@@ -39,6 +47,6 @@ Connect FT2232 and leave the board at Finder. Selecting the HTML includes its ar
 
 The host compiler handles large grids, fixed-layout records and extra arguments on direct calls. Use `Float32Array` for fractional motion. Assign the supplied PNG filename to `image.src` for matching artwork in Chrome and on the board.
 
-[Game speed review](GAME_SPEED.md) · [Game features](JAVASCRIPT_ADDITIONS.md) · [Build and board checks](NEXT_BITSTREAM.md)
+[Game features](JAVASCRIPT_ADDITIONS.md) · [Build and board checks](NEXT_BITSTREAM.md)
 
 [Game storage](storage/) · [P800 game-writing guide](P800.md) · [KU5P board and installation](board/) · [Processor RTL](rtl/) · [Disk and transfer tools](tools/) · [Archived machines](archive/)

@@ -9,23 +9,8 @@
 html,body{margin:0;height:100%;background:#12121c;overflow:hidden}
 canvas{display:block;margin:0 auto;image-rendering:pixelated;image-rendering:crisp-edges}
 </style>
-<script data-host="chrome" src="2DFANTA2.ARTJS"></script>
-<script data-host="chrome">
-// Chrome-only. Maps the machine's sprite handles to ARTJS (__jmrSpr).
-// JMR_SPR is also the art manifest make_artx.py reads — do not wrap
-// new Image() onto STEM-N.png (those files are not in storage/).
-window.JMR_SPR = ["2DFANTAS-0.png", "2DFANTAS-1.png", "2DFANTAS-2.png", "2DFANTAS-3.png", "2DFANTAS-4.png", "2DFANTAS-5.png", "2DFANTAS-6.png", "2DFANTAS-7.png", "2DFANTAS-8.png", "2DFANTAS-9.png", "2DFANTAS-10.png", "2DFANTAS-11.png"];
-(function () {
-  if (typeof __jmrSpr === "undefined") { return; }
-  var d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
-  Object.defineProperty(HTMLImageElement.prototype, "src", {
-    get: function () { return d.get.call(this); },
-    set: function (v) {
-      var m = /^jmr:spr:(\d+)$/.exec(String(v));
-      d.set.call(this, m ? (__jmrSpr[+m[1]] || v) : v);
-    }
-  });
-})();
+<script>
+window.JMR_SPR = ["2DFANTAS-0.png","2DFANTAS-1.png","2DFANTAS-2.png","2DFANTAS-3.png","2DFANTAS-4.png","2DFANTAS-5.png","2DFANTAS-6.png","2DFANTAS-7.png","2DFANTAS-8.png","2DFANTAS-9.png","2DFANTAS-10.png","2DFANTAS-11.png"];
 </script>
 </head><body>
 <canvas id="c" width="800" height="600"></canvas>
@@ -47,7 +32,8 @@ _im=new Image(); _im.src="jmr:spr:9"; SHEETS[9]=_im;
 _im=new Image(); _im.src="jmr:spr:10"; SHEETS[10]=_im;
 _im=new Image(); _im.src="jmr:spr:11"; SHEETS[11]=_im;
 // Board + piece tables packed so the game IIFE stays under 16 locals.
-var C={idle:[0,0,2,4,6,8,10],act:[0,1,3,5,7,9,11],ox:200,oy:28,tile:54,pc:48,
+var C={idle:[0,0,2,4,6,8,10],act:[0,1,3,5,7,9,11],ox:265,oy:72,tile:54,pc:48,
+  pulse:0,lastSel:null,lastLegal:[],flashT:0,
   kn:[[1,2],[2,1],[2,-1],[1,-2],[-1,-2],[-2,-1],[-2,1],[-1,2]],
   kd:[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]],
   bd:[[1,1],[1,-1],[-1,1],[-1,-1]],
@@ -62,14 +48,15 @@ function blitSpr(c, img, fi, cw, ch, dx, dy) { c.drawImage(img, fi * cw, 0, cw, 
 (function(){
 "use strict";
 var cvs=document.getElementById("c");
-var ctx=cvs.getContext("2d");
+var ctx=cvs.getContext("2d");;
+tbSessionProperty(ctx,1,0);
+
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(ctx,2,"Fantasy Chess|Animated chess against the computer.|Click a piece, then the square to move to.");
 
 ctx.imageSmoothingEnabled=false;
 // Shared system chrome: no menu renderer or font atlas in this program.
 tbSessionProperty(ctx,0,8);
-tbSessionProperty(ctx,1,2);
 tbSessionMenus(ctx,"Game|New Game=160;Level|Ply 1 - Fast=161|Ply 2=162|Ply 3=163|Ply 4=164|Ply 5 - Deep=165");
 // Strips: each of 6 pieces has idle 2DFANTAS-(2i) [light,dark] 48px and
 // action 2DFANTAS-(2i+1) [Lwalk,Llift,Lslam,Dwalk,Dlift,Dslam] 64px
@@ -269,6 +256,10 @@ function pickCpu(){
 }
 function startAnim(fr,fc,tr,tc){
   var vic=state.board[tr][tc];
+  state.lastSel=[fr,fc];state.lastLegal=[];
+  state.flashT=tick+8;
+  if(vic!==0){sound(3,180,8,8,-30);sound(0,900,6,3,-200);}
+  else{sound(0,600,4,4,-80);}
   state.animating=true;
   state.selected=null;state.legal=[];
   state.anim={fr:fr,fc:fc,tr:tr,tc:tc,vic:vic,t:0,phase:0};
@@ -329,6 +320,7 @@ function cpuTurn(){
     else{
       state.over=true;
       state.winner=inCheck(state.board,state.turn)?-state.turn:0;
+      sound(0,200,9,30,-5);
     }
   },50);
 }
@@ -423,7 +415,7 @@ function drawPiece(v,dx,dy,phase){
   bl(p[0],p[1],p[2],p[2],dx,dy,C.pc,C.pc);
 }
 function draw(){
-  ctx.fillStyle="#1a1a28";ctx.fillRect(0,0,640,480);
+  ctx.fillStyle="#1a1a28";ctx.fillRect(0,22,800,578);
   var r,c,x,y,light;
   for(r=0;r<8;r++)for(c=0;c<8;c++){
     x=C.ox+c*C.tile;y=C.oy+r*C.tile;
@@ -431,17 +423,45 @@ function draw(){
     // Paint through the rounded edge of the following square.
     ctx.fillRect(x,y,C.tile+(c%2),C.tile);
   }
-  if(state.selected){x=C.ox+state.selected[1]*C.tile;y=C.oy+state.selected[0]*C.tile;ctx.fillStyle="#c9a23a";ctx.fillRect(x,y,C.tile,C.tile);}
+  if(state.selected){x=C.ox+state.selected[1]*C.tile;y=C.oy+state.selected[0]*C.tile;
+  ctx.fillStyle=((tick>>2)&1)?"#e8c840":"#c9a23a";ctx.fillRect(x,y,C.tile,C.tile);
+  ctx.strokeStyle="#ffd700";ctx.lineWidth=3;ctx.strokeRect(x+1,y+1,C.tile-2,C.tile-2);ctx.lineWidth=1;
+  ctx.fillStyle="rgba(255,215,0,0.18)";ctx.fillRect(x+4,y+4,C.tile-8,C.tile-8);}
   x=C.ox+state.cc*C.tile;y=C.oy+state.cr*C.tile;
   ctx.fillStyle="#6ad0e8";
   ctx.fillRect(x,y,C.tile,3);ctx.fillRect(x,y+C.tile-3,C.tile,3);
   ctx.fillRect(x,y,3,C.tile);ctx.fillRect(x+C.tile-3,y,3,C.tile);
   if(!state.over&&!state.animating&&inCheck(state.board,state.turn)){
     var kk=findKing(state.board,state.turn);
-    if(kk){x=C.ox+kk[1]*C.tile;y=C.oy+kk[0]*C.tile;ctx.fillStyle="#a33a3a";ctx.fillRect(x,y,C.tile,C.tile);}
+    if(kk){x=C.ox+kk[1]*C.tile;y=C.oy+kk[0]*C.tile;
+      ctx.fillStyle=((tick>>3)&1)?"#cc2222":"#882222";ctx.fillRect(x,y,C.tile,C.tile);}
   }
-  var i,m;
-  for(i=0;i<state.legal.length;i++){m=state.legal[i];x=C.ox+m[1]*C.tile+C.tile/2-6;y=C.oy+m[0]*C.tile+C.tile/2-6;ctx.fillStyle="#5ad07a";ctx.fillRect(x,y,12,12);}
+  var i,m,isCap;
+  for(i=0;i<state.legal.length;i++){m=state.legal[i];
+    isCap=state.board[m[0]][m[1]]!==0;
+    x=C.ox+m[1]*C.tile+C.tile/2;y=C.oy+m[0]*C.tile+C.tile/2;
+    isCap=isCap||state.board[m[0]][m[1]]!==0;
+    x=C.ox+m[1]*C.tile;y=C.oy+m[0]*C.tile;
+    if(isCap){
+      ctx.strokeStyle="#ff4444";ctx.lineWidth=3;
+      ctx.strokeRect(x+2,y+2,C.tile-4,C.tile-4);ctx.lineWidth=1;
+      ctx.fillStyle="rgba(255,68,68,0.22)";ctx.fillRect(x,y,C.tile,C.tile);
+      var mx=x+C.tile/2,my=y+C.tile/2;
+      ctx.strokeStyle="#ff6666";ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(mx-10,my-10);ctx.lineTo(mx+10,my+10);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(mx+10,my-10);ctx.lineTo(mx-10,my+10);ctx.stroke();
+      ctx.lineWidth=1;
+    }else{
+      ctx.fillStyle="rgba(90,208,122,0.18)";ctx.fillRect(x,y,C.tile,C.tile);
+      ctx.strokeStyle="#5ad07a";ctx.lineWidth=2;
+      ctx.strokeRect(x+3,y+3,C.tile-6,C.tile-6);ctx.lineWidth=1;
+      ctx.beginPath();ctx.arc(x+C.tile/2,y+C.tile/2,8+(C.pulse%3),0,6.283);
+      ctx.fillStyle="#5ad07a";ctx.fill();
+    }}
+  if(tick<state.flashT&&state.lastSel){
+    x=C.ox+state.lastSel[1]*C.tile;y=C.oy+state.lastSel[0]*C.tile;
+    ctx.globalAlpha=(state.flashT-tick)/8*0.4;
+    ctx.fillStyle="#c9a23a";ctx.fillRect(x,y,C.tile,C.tile);ctx.globalAlpha=1;}
   var a=state.anim;
   for(r=0;r<8;r++)for(c=0;c<8;c++){
     var v=state.board[r][c];if(v===0)continue;
@@ -511,8 +531,31 @@ function drawHUD(){
     msg=state.turn===1?"YOUR MOVE":"CPU";
     if(inCheck(state.board,state.turn))msg="CHECK "+msg;
   }
-  ctx.fillStyle="#e7ecff";
+  var tcol=state.over?"#ffd700":(state.turn===1?"#5ae07a":"#e07a5a");
+  ctx.fillStyle=tcol;
+  ctx.fillRect(4,y+8,120,14);
+  ctx.fillStyle="#fff";
   ctx.fillText(msg,8,y+18);
+  var bx=C.ox+8*C.tile+16,by=C.oy;
+  ctx.fillStyle=(state.turn===1&&!state.over)?"#5ae07a":"#333";
+  ctx.fillRect(bx,by,8,8);
+  ctx.fillStyle="#e7ecff";
+  ctx.fillText("YOU",bx+12,by+8);
+  ctx.fillStyle=(state.turn===-1&&!state.over)?"#e07a5a":"#333";
+  ctx.fillRect(bx,by+16,8,8);
+  ctx.fillStyle="#e7ecff";
+  ctx.fillText("CPU",bx+12,by+24);
+  if(!state.over&&inCheck(state.board,state.turn)&&((tick>>4)&1)){
+    ctx.fillStyle="#cc2222";
+    ctx.fillText("CHECK!",bx,by+44);
+  }
+  if(tick<state.flashT&&state.lastSel){
+    var lx=C.ox+state.lastSel[1]*C.tile,ly=C.oy+state.lastSel[0]*C.tile;
+    ctx.globalAlpha=(state.flashT-tick)/8*0.5;
+    ctx.strokeStyle="#ffd700";ctx.lineWidth=2;
+    ctx.strokeRect(lx,ly,C.tile,C.tile);ctx.lineWidth=1;
+    ctx.globalAlpha=1;
+  }
 }
 function clearCaps(){
   var i;
@@ -528,8 +571,10 @@ function reset(){
 window.game={reset:reset};
 function loop(){
   tick++;
+  C.pulse=tick;
   pollPad();
   if(state.animating)updateAnim();
+  if(!state.over&&!state.animating&&inCheck(state.board,state.turn)&&(tick&15)===0)sound(1,880,6,5,0);
   draw();
   tbSessionFrame(loop);
 }

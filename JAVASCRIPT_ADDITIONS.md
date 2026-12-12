@@ -1,6 +1,8 @@
 # KU5P JavaScript additions
 
-- [x] `Math.cos`, `Math.sin`, and `Math.atan2`
+- [x] `Math.cos`, `Math.sin`, `Math.tan`, `Math.asin`, `Math.acos`, `Math.atan` and `Math.atan2`
+- [x] Direct calls through simple, unmodified aliases of Math functions in ordinary scripts
+- [x] Radix-4 binary64 division for projection and other JavaScript arithmetic
 - [x] `performance.now()` using the animation frame clock
 - [x] Canvas scaling, rotation, full `setTransform()`, and nested `save()` / `restore()`
 - [x] `Object.keys()` and `Object.entries()`

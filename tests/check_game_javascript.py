@@ -69,11 +69,18 @@ if __name__ == "__main__":
         var trig=Math.abs(Math.sin(Math.PI/6)-0.5)<1e-10 && Math.abs(Math.cos(Math.PI)+1)<1e-10;
         var large=Math.abs(Math.sin(1e100)+0.3806377310050287)<1e-10;
         var angle=Math.abs(Math.atan2(1,-1)-3*Math.PI/4)<1e-10;
+        var projection=Math.abs(Math.tan(Math.PI/4)-1)<1e-10 &&
+            Math.abs(Math.atan(-1)+Math.PI/4)<1e-10;
+        var pitch=Math.abs(Math.asin(0.5)-Math.PI/6)<1e-10 &&
+            Math.abs(Math.acos(-0.5)-2*Math.PI/3)<1e-10;
+        var poles=Math.abs(Math.acos(1-1e-10)-0.0000141421362)<1e-10 &&
+            Math.asin(1)===Math.PI/2 && Math.acos(-1)===Math.PI;
+        var invalid=isNaN(Math.acos(2)) && isNaN(Math.asin(-2)) && isNaN(Math.tan(Infinity));
         var norm=Math.hypot(2,3,6), power=Math.pow(-2,5);
         var root=Math.abs(Math.pow(9,0.5)-3)<1e-10;
         var clock=performance.now()===Date.now();
     """
-    numbers = dict(trig=True,large=True,angle=True,norm=7,power=-32,root=True,clock=True)
+    numbers = dict(projection=True,pitch=True,poles=True,invalid=True,trig=True,large=True,angle=True,norm=7,power=-32,root=True,clock=True)
     for directive in ("", '"use ku5p 1";'):
         compare(directive + math_script, numbers)
         print("PASS frame clock and native game math", flush=True)

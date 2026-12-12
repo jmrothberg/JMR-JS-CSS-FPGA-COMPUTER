@@ -340,7 +340,7 @@ module jmr_js_vm #(
     logic [31:0] vconst_lo;
     // Value64 DIV/MOD use restoring integer datapaths, one quotient bit per
     // clock. They remain wholly separate from the legacy Q16 divider.
-    logic [106:0] vdiv_num, vdiv_quot;
+    logic [54:0] vdiv_quot, vdiv_den3;
     logic [53:0] vdiv_rem;
     logic [52:0] vdiv_den;
     logic [7:0] vdiv_count;
@@ -4086,7 +4086,7 @@ module jmr_js_vm #(
         ? 53'(vmod_shifted_n - {1'b0, vmod_den})
         : vmod_shifted_n[52:0];
     always_comb begin
-        v64_div_pack_task(vdiv_sign, vdiv_exp, vdiv_quot, vdiv_rem,
+        v64_div_pack_task(vdiv_sign, vdiv_exp, {52'b0, vdiv_quot}, vdiv_rem,
                           vdiv_pack_n);
         v64_mod_pack_task(vmod_sign, vmod_exp, vmod_next_rem_n, vmod_pack_n);
     end
@@ -4829,7 +4829,7 @@ module jmr_js_vm #(
             minmax_is_min <= 1'b0;
             minmax_k <= '0; minmax_n <= '0;
             minmax_base <= '0; minmax_acc <= V64_UNDEFINED;
-            vdiv_num <= '0; vdiv_quot <= '0; vdiv_rem <= '0;
+            vdiv_den3 <= '0; vdiv_quot <= '0; vdiv_rem <= '0;
             vdiv_den <= '0; vdiv_count <= '0; vdiv_exp <= '0;
             vdiv_sign <= 1'b0;
             vmod_rem <= '0; vmod_den <= '0; vmod_count <= '0;
@@ -13050,32 +13050,36 @@ module jmr_js_vm #(
                     end
                 end
                 S_V64_DIV: begin
-                    logic [53:0] shifted_rem, next_rem;
-                    logic quotient_bit;
-                    // Exec seeds vdiv_*_n on the OP_DIV leave_hold beat.
-                    // Parent FFs stayed 0 after the one-heap split, so
-                    // 800/1510 (and any non-2^k /) packed +0. setTransform
-                    // then kept identity and fillText(x=755) clipped off glass.
+                    // Both significands are normalized, so 0.5 < N/D < 2.
+                    // Seed the integer bit directly, then emit the 54 fractional
+                    // bits (including guard) two at a time. Keep the exact final
+                    // remainder for the packer's sticky bit, even on underflow.
+                    logic [53:0] first;
+                    logic [55:0] scaled, minus1, minus2, minus3;
                     if (vdiv_count == 8'd0) begin
-                        vdiv_num <= e64_vdiv_num_q;
+                        first = {1'b0, e64_vdiv_num_q[106:54]} - {1'b0, e64_vdiv_den_q};
                         vdiv_den <= e64_vdiv_den_q;
-                        vdiv_rem <= e64_vdiv_rem_q;
-                        vdiv_quot <= e64_vdiv_quot_q;
+                        vdiv_den3 <= {2'b0, e64_vdiv_den_q} + {1'b0, e64_vdiv_den_q, 1'b0};
+                        vdiv_rem <= first[53] ? {1'b0, e64_vdiv_num_q[106:54]} : first;
+                        vdiv_quot <= {54'd0, ~first[53]};
                         vdiv_count <= e64_vdiv_count_q;
                         vdiv_exp <= e64_vdiv_exp_q;
                         vdiv_sign <= e64_vdiv_sign_q;
                     end else begin
-                    shifted_rem = {vdiv_rem[52:0], vdiv_num[106]};
-                    quotient_bit = shifted_rem >= {1'b0, vdiv_den};
-                    next_rem = quotient_bit
-                             ? shifted_rem - {1'b0, vdiv_den}
-                             : shifted_rem;
-                    vdiv_num <= {vdiv_num[105:0], 1'b0};
-                    vdiv_rem <= next_rem;
-                    vdiv_quot <= {vdiv_quot[105:0], quotient_bit};
-                    vdiv_count <= vdiv_count - 8'd1;
-                    if (vdiv_count == 8'd1)
-                        hs_st(S_V64_DIV_FIN);
+                        // R < D, so 4R fits 55 bits. Bit 55 is the borrow for
+                        // each parallel trial. Select the largest fitting digit.
+                        scaled = {1'b0, vdiv_rem[52:0], 2'b00};
+                        minus1 = scaled - {3'b0, vdiv_den};
+                        minus2 = scaled - {2'b0, vdiv_den, 1'b0};
+                        minus3 = scaled - {1'b0, vdiv_den3};
+                        vdiv_rem <= !minus3[55] ? minus3[53:0] :
+                                    !minus2[55] ? minus2[53:0] :
+                                    !minus1[55] ? minus1[53:0] : scaled[53:0];
+                        vdiv_quot <= {vdiv_quot[52:0], !minus3[55] ? 2'd3 :
+                                     !minus2[55] ? 2'd2 : !minus1[55] ? 2'd1 : 2'd0};
+                        vdiv_count <= vdiv_count - 8'd1;
+                        if (vdiv_count == 8'd1)
+                            hs_st(S_V64_DIV_FIN);
                     end
                 end
                 S_V64_DIV_FIN: begin

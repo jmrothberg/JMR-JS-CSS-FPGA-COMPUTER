@@ -13,6 +13,8 @@ PREFIX = "_ku_"
 
 
 GAME_MATH = {"sin": "_ku_mathSin", "cos": "_ku_mathCos", "atan2": "_ku_mathAtan2",
+             "tan": "_ku_mathTan", "atan": "_ku_mathAtan",
+             "asin": "_ku_mathAsin", "acos": "_ku_mathAcos",
              "pow": "_ku_mathPow", "hypot": "_ku_mathHypot"}
 
 

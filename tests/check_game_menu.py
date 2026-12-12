@@ -1,4 +1,4 @@
-"""Exercise the public mouse path on two installed games on the KU5P model."""
+"""Exercise the public mouse path on installed games on the KU5P model."""
 from pathlib import Path
 import os
 import sys
@@ -38,16 +38,39 @@ def check(volume):
     chess = JsHwVm()
     chess.load_blob(volume.read_file("2DFANTA2.JSH"))
     frame(chess)
-    # H2 is in the enlarged right-hand portion of the chessboard.
-    x, y = 200 + 7*54, 28 + 6*54
-    cursor_pixel = int(y * 578 / 480 + 22)*800 + int(x * 1.25) + 10
+    # H2 is in the right-hand portion of the chessboard.
+    x, y = 265 + 7*54, 72 + 6*54
+    cursor_pixel = y*800 + x + 10
     before = chess.canvas.back[cursor_pixel]
     menu = bytes(chess.canvas.back[:22*800])
-    mouse(chess, int((x+27)*1.25), int((y+27)*578/480)+22, 1)
-    mouse(chess, int((x+27)*1.25), int((y+27)*578/480)+22, 0)
+    mouse(chess, x+27, y+27, 1)
+    mouse(chess, x+27, y+27, 0)
     assert chess.canvas.back[cursor_pixel] != before
     assert bytes(chess.canvas.back[:22*800]) == menu
-    print("PASS File menu pauses and restores the game; mouse selects H2 on the expanded board")
+    print("PASS File menu pauses and restores the game; mouse selects H2 on the native board")
+
+    field = JsHwVm()
+    field.step_budget = float("inf")
+    field.load_blob(volume.read_file("CBFLDF.JSH"))
+    frame(field)
+    assert field.globals['pathN'] == 26
+    assert field.globals['cbOn'], "Field background exceeds the cache"
+    x, y = 10*24 + 12, 40 + 11*24 + 12
+
+    def tower():
+        return b"".join(field.canvas.back[r*800+x-9:r*800+x+9] for r in range(y-9, y+9))
+
+    mouse(field, x, y, 0)
+    before = tower()
+    mouse(field, x, y, 1)
+    mouse(field, x, y, 0)
+    assert field.globals['pathN'] == 28
+    assert tower() != before
+    mouse(field, x, y, 2)
+    mouse(field, x, y, 0)
+    assert field.globals['pathN'] == 26
+    assert tower() == before
+    print("PASS Field Run places and sells a tower, reroutes and restores the path")
 
 
 if __name__ == "__main__":

@@ -10,44 +10,20 @@
 <!-- Frames/move caps: {"blocking": 12, "endure": 12, "high-kick": 12, "high-punch": 12, "jumping": 12, "low-kick": 12, "low-punch": 12, "spin-kick": 3, "squating": 12, "stand": 12, "uppercut": 12, "walking": 12, "walking-backward": 12} -->
 <!-- ASET ~3825708 bytes, 3 sprites -->
 <canvas id="gameCanvas" width="800" height="600"></canvas>
-<script data-host="chrome" src="CBMKCA.ARTJS"></script>
-<script data-host="chrome">
-// Chrome-only. Maps the machine's sprite handles to the real PNGs.
-// This list is ALSO the art manifest make_artx.py reads — one source of
-// truth, so the browser and the .ARTX can never disagree about order.
-window.JMR_SPR = ["MKCA-0.png", "MKCA-1.png", "MKCA-2.png", "MKCA-3.png"];
-(function () {
-  if (typeof __jmrSpr === "undefined") { return; }
-  var d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
-  Object.defineProperty(HTMLImageElement.prototype, "src", {
-    get: function () { return d.get.call(this); },
-    set: function (v) {
-      var m = /^jmr:spr:(\d+)$/.exec(v);
-      d.set.call(this, m ? (__jmrSpr[+m[1]] || v) : v);
-    }
-  });
-})();
-</script>
-<script>
 
-var MK_IMG = {
-  "arena": "jmr:spr:0",
-  "subzero": "jmr:spr:1",
-  "kano": "jmr:spr:2",
-  "shots": "jmr:spr:3"
-};
+<script>
 
 var canvas = document.querySelector("canvas");
 var c = canvas.getContext("2d");
 // Shared application menu and About metadata; no private chrome.
-tbSessionProperty(c,0,8);
-tbSessionProperty(c,1,2);
+try { tbSessionProperty(c,0,8); } catch(e) {}
+try { tbSessionProperty(c,1,0); } catch(e) {}
 tbSessionProperty(c,2,"MK Big CPU|Fight the computer. W A S D move,|F punches, G kicks. Enter starts.");
 
 c.imageSmoothingEnabled = false;
-var W = 640;
-var H = 480;
-var GROUND = 420;
+var W = 800;
+var H = 578;
+var GROUND = 520;
 var ATTRACT = 0;
 var PLAY = 1;
 var OVER = 2;
@@ -59,8 +35,6 @@ var WIN_TARGET = 2;
 var matchDone = 0;
 var roundWait = 0;
 var tick = 0;
-var loaded = 0;
-var need = 0;
 var imgs = {};
 
 var FRAMES = {"subzero":{"left":{"stand":[[796,440,67,131],[0,573,67,131],[67,573,67,131],[134,573,67,131],[201,573,67,131],[268,573,67,131],[335,573,67,131],[402,573,67,131],[469,573,67,131],[536,573,67,131]],"walking":[[124,0,78,137],[202,0,78,137],[280,0,78,137],[358,0,78,137],[436,0,78,137],[514,0,78,137],[592,0,78,137],[670,0,78,137],[748,0,78,137]],"walking-backward":[[748,0,78,137],[670,0,78,137],[592,0,78,137],[514,0,78,137],[436,0,78,137],[358,0,78,137],[280,0,78,137],[202,0,78,137],[124,0,78,137]],"blocking":[[727,704,55,130],[782,704,54,130],[608,835,59,127]],"endure":[[430,965,57,125],[487,965,61,125],[399,1092,66,123]],"high-punch":[[836,704,57,130],[350,440,73,132],[719,303,101,133],[327,303,89,135],[826,0,85,137],[416,303,107,135],[820,303,81,133],[0,835,57,130]],"low-punch":[[603,573,79,131],[667,835,108,127],[57,835,91,130],[0,440,84,133],[682,573,112,131]],"high-kick":[[462,835,73,128],[65,303,72,136],[0,166,65,137],[423,440,62,132],[775,835,83,127],[548,965,89,125],[61,1092,101,124]],"low-kick":[[462,835,73,128],[65,303,72,136],[0,166,65,137],[423,440,62,132],[775,835,83,127],[0,1217,122,109]],"jumping":[[244,1217,61,108],[137,303,59,136],[366,1217,69,101],[366,1217,69,101],[366,1217,69,101],[366,1217,69,101]],"squating":[[771,1092,60,115],[622,1217,68,94],[758,1217,69,69]],"uppercut":[[504,1217,59,100],[637,1092,67,118],[0,965,90,127],[485,440,88,132],[0,0,62,166]],"spin-kick":[[637,965,61,125],[162,1092,68,124],[531,1092,53,122]]},"right":{"stand":[[794,573,67,131],[0,704,67,131],[67,704,67,131],[134,704,67,131],[201,704,67,131],[268,704,67,131],[335,704,67,131],[402,704,67,131],[469,704,67,131]],"walking":[[65,166,78,137],[143,166,78,137],[221,166,78,137],[299,166,78,137],[377,166,78,137],[455,166,78,137],[533,166,78,137],[611,166,78,137],[689,166,78,137]],"walking-backward":[[689,166,78,137],[611,166,78,137],[533,166,78,137],[455,166,78,137],[377,166,78,137],[299,166,78,137],[221,166,78,137],[143,166,78,137],[65,166,78,137]],"blocking":[[148,835,55,130],[203,835,54,130],[90,965,59,127]],"endure":[[698,965,57,125],[755,965,61,125],[465,1092,66,123]],"high-punch":[[257,835,57,130],[573,440,73,132],[84,440,101,133],[523,303,89,135],[767,166,85,137],[612,303,107,135],[185,440,81,133],[314,835,57,130]],"low-punch":[[536,704,79,131],[149,965,108,127],[371,835,91,130],[266,440,84,133],[615,704,112,131]],"high-kick":[[535,835,73,128],[196,303,72,136],[0,303,65,137],[646,440,62,132],[257,965,83,127],[816,965,89,125],[230,1092,101,124]],"low-kick":[[535,835,73,128],[196,303,72,136],[0,303,65,137],[646,440,62,132],[257,965,83,127],[122,1217,122,109]],"jumping":[[305,1217,61,108],[268,303,59,136],[435,1217,69,101],[435,1217,69,101],[435,1217,69,101],[435,1217,69,101]],"squating":[[831,1092,60,115],[690,1217,68,94],[827,1217,69,69]],"uppercut":[[563,1217,59,100],[704,1092,67,118],[340,965,90,127],[708,440,88,132],[62,0,62,166]],"spin-kick":[[0,1092,61,125],[331,1092,68,124],[584,1092,53,122]]}},"kano":{"left":{"stand":[[686,287,74,132],[760,287,74,132],[834,287,74,132],[908,287,74,132],[982,287,74,132],[1056,287,74,132],[1130,287,74,132],[1204,287,74,132],[1278,287,74,132]],"walking":[[1084,0,80,135],[1164,0,80,135],[1244,0,80,135],[1324,0,80,135],[1404,0,80,135],[1484,0,80,135],[0,152,80,135],[80,152,80,135],[160,152,80,135]],"walking-backward":[[160,152,80,135],[80,152,80,135],[0,152,80,135],[1484,0,80,135],[1404,0,80,135],[1324,0,80,135],[1244,0,80,135],[1164,0,80,135],[1084,0,80,135]],"blocking":[[0,287,65,134],[65,287,62,134],[1352,287,67,132]],"endure":[[394,287,63,133],[1419,287,61,132],[127,287,70,134]],"high-punch":[[240,152,63,135],[303,152,84,135],[1016,421,106,131],[457,287,83,133],[387,152,92,135],[1480,287,106,132],[642,0,77,138],[240,152,63,135]],"low-punch":[[1122,421,83,131],[1076,553,108,125],[780,553,86,128],[184,553,89,129],[1292,553,107,124]],"high-kick":[[942,0,71,136],[719,0,73,138],[479,152,58,135],[952,553,62,127],[1205,421,83,131],[748,683,88,118],[273,553,110,129]],"low-kick":[[942,0,71,136],[719,0,73,138],[479,152,58,135],[952,553,62,127],[383,553,99,129],[212,683,121,122]],"jumping":[[162,0,76,147],[596,683,76,119],[596,683,76,119],[596,683,76,119],[596,683,76,119],[596,683,76,119]],"squating":[[454,683,71,120],[1266,683,65,94],[1396,683,67,78]],"uppercut":[[1072,683,97,100],[1506,553,60,123],[0,553,92,130],[314,0,98,146],[0,0,81,152],[510,0,66,144]],"spin-kick":[[0,421,58,132],[0,683,76,123],[924,683,74,111]]},"right":{"stand":[[58,421,74,132],[132,421,74,132],[206,421,74,132],[280,421,74,132],[354,421,74,132],[428,421,74,132],[502,421,74,132],[576,421,74,132],[650,421,74,132]],"walking":[[537,152,80,135],[617,152,80,135],[697,152,80,135],[777,152,80,135],[857,152,80,135],[937,152,80,135],[1017,152,80,135],[1097,152,80,135],[1177,152,80,135]],"walking-backward":[[1177,152,80,135],[1097,152,80,135],[1017,152,80,135],[937,152,80,135],[857,152,80,135],[777,152,80,135],[697,152,80,135],[617,152,80,135],[537,152,80,135]],"blocking":[[197,287,65,134],[262,287,62,134],[724,421,67,132]],"endure":[[540,287,63,133],[791,421,61,132],[324,287,70,134]],"high-punch":[[1257,152,63,135],[1320,152,84,135],[1288,421,106,131],[603,287,83,133],[1404,152,92,135],[852,421,106,132],[792,0,77,138],[1257,152,63,135]],"low-punch":[[1394,421,83,131],[1184,553,108,125],[866,553,86,128],[482,553,89,129],[1399,553,107,124]],"high-kick":[[1013,0,71,136],[869,0,73,138],[1496,152,58,135],[1014,553,62,127],[1477,421,83,131],[836,683,88,118],[571,553,110,129]],"low-kick":[[1013,0,71,136],[869,0,73,138],[1496,152,58,135],[1014,553,62,127],[681,553,99,129],[333,683,121,122]],"jumping":[[238,0,76,147],[672,683,76,119],[672,683,76,119],[672,683,76,119],[672,683,76,119],[672,683,76,119]],"squating":[[525,683,71,120],[1331,683,65,94],[1463,683,67,78]],"uppercut":[[1169,683,97,100],[76,683,60,123],[92,553,92,130],[412,0,98,146],[81,0,81,152],[576,0,66,144]],"spin-kick":[[958,421,58,132],[136,683,76,123],[998,683,74,111]]}}};
@@ -76,23 +50,12 @@ function frameCount(who, face, move) {
   return r.length;
 }
 
-function loadOne(key) {
-  // NEW: no for-in / Object.keys — RTL CALL_NATIVE lacks Object.keys (fsite 4183)
-  var im = new Image();
-  im.onload = function () {
-    loaded = loaded + 1;
-    /* rule 3: fillText takes the number */
-  };
-  im.src = MK_IMG[key];
-  imgs[key] = im;
-}
-
 function loadAll() {
-  need = 4;
-  loadOne("arena");
-  loadOne("subzero");
-  loadOne("kano");
-  loadOne("shots");
+  // ASET is ready before the first callback, including after a Finder launch.
+  imgs.arena=new Image(); imgs.arena.src="jmr:spr:0";
+  imgs.subzero=new Image(); imgs.subzero.src="jmr:spr:1";
+  imgs.kano=new Image(); imgs.kano.src="jmr:spr:2";
+  imgs.shots=new Image(); imgs.shots.src="jmr:spr:3";
 }
 
 function makeFighter(who, x, face) {
@@ -133,15 +96,31 @@ function stickBits() {
 /* Chrome SFX: playSfx(packed). Packed = freq,vol,frames,slide,ch repeating.
    ch 0-2 square, 3 noise. Missing r is silent. Do not call sound() until FPGA nid 42. */
 function playSfx(r) {
-  if (!r) return;
-  if (typeof _chromePlay === "function") _chromePlay(r);
+  if (!r || !r.length) return;
+  for (var i = 0; i + 4 < r.length; i += 5) sound(r[i + 4], r[i], r[i + 1], r[i + 2], r[i + 3]);
 }
-var sfxHit = [220, 12, 8, 0, 3, 180, 10, 6, 0, 1];
-var sfxBlock = [140, 8, 6, 0, 3];
+var sfxHit = [220, 10, 7, -180, 3, 440, 8, 5, 0, 0];
+var sfxBlock = [600, 6, 4, -400, 2, 300, 4, 3, 0, 3];
 var sfxJump = [380, 8, 8, 22, 0];
 var sfxPunch = [160, 10, 5, 0, 1];
 var sfxKick = [120, 10, 6, 0, 2];
 var sfxThrow = [90, 10, 12, 4, 0];
+var sfxShotHit = [300, 9, 6, -200, 3, 500, 7, 4, 0, 0];
+var sfxIceHit = [800, 8, 5, -300, 0, 1200, 6, 3, 0, 3];
+var sfxFireHit = [200, 9, 6, 100, 3, 600, 7, 4, 0, 1];
+var sfxCounter = [500, 10, 4, -200, 1, 800, 6, 5, 0, 2];
+var sfxBlockHard = [400, 8, 3, -600, 0, 200, 5, 6, 0, 3];
+var shakeTimer = 0;
+var shakeX = 0;
+var shakeY = 0;
+var blockFlash = 0;
+var hitFx = 0;
+var hitFxX = 0;
+var hitFxY = 0;
+var hitFxKind = 0;
+var cpuReact = 0;
+var cpuAction = 0;
+var cpuActionTimer = 0;
 var playerPad = { left: 0, right: 0, up: 0, down: 0, punch: 0, kick: 0, special: 0 };
 function playerKeys() {
   var j = stickBits();
@@ -157,9 +136,7 @@ function playerKeys() {
 }
 var cpuPad = { left: 0, right: 0, up: 0, down: 0, punch: 0, kick: 0, special: 0 };
 function cpuKeys(target) {
-  var dx;
-  var dist;
-  var phase;
+  var dx, dist;
   cpuPad.left = 0;
   cpuPad.right = 0;
   cpuPad.up = 0;
@@ -171,22 +148,39 @@ function cpuKeys(target) {
   if (p2.stun > 0 || p2.atk > 0) return cpuPad;
   dx = target.x - p2.x;
   dist = dx < 0 ? -dx : dx;
-  if (dist <= 60) {
-    if (target.atk === 1 && p2.onGround) {
-      cpuPad.down = 1;
-      return cpuPad;
+  /* Reaction delay reduced for fairer play */
+  if (cpuReact > 0) { cpuReact--; return cpuPad; }
+  /* Block when player attacks or projectile nearby */
+  if (p2.onGround) {
+    if (target.atk === 1 && dist < 80) {
+      if ((tick & 1) === 0) { cpuPad.down = 1; return cpuPad; }
     }
-    phase = tick % 36;
-    if (phase >= 2 && phase <= 5) cpuPad.punch = 1;
-    else if (phase >= 14 && phase <= 17) cpuPad.kick = 1;
-    else if (phase >= 26 && phase <= 29) cpuPad.punch = 1;
+    if (iceShot.live && (p2.x - iceShot.x) * iceShot.vx > 0 &&
+        Math.abs(iceShot.x - p2.x) < 120 && (tick & 1) === 0) {
+      cpuPad.down = 1; return cpuPad;
+    }
+  }
+  /* Action timer drives varied attack choices */
+  cpuActionTimer--;
+  if (cpuActionTimer <= 0) {
+    cpuAction = (tick * 7 + 13) % 6;
+    cpuActionTimer = 14 + ((tick * 3) % 8);
+  }
+  if (dist <= 60) {
+    if (cpuAction === 0) cpuPad.punch = 1;
+    else if (cpuAction === 1) cpuPad.kick = 1;
+    else if (cpuAction === 2) cpuPad.punch = 1;
+    else if (cpuAction === 3) cpuPad.kick = 1;
+    else if (cpuAction === 4) cpuPad.special = 1;
+    else cpuPad.down = 1;
     return cpuPad;
   }
-  /* Mid range: Kano throws flame (red). */
-  if (dist > 80 && dist < 240 && (tick % 96) > 86) {
+  /* Mid range: throw fireball with cooldown */
+  if (dist > 80 && dist < 240 && (tick % 90) > 80) {
     cpuPad.special = 1;
     return cpuPad;
   }
+  /* Close in */
   if (dx < 0) cpuPad.left = 1;
   else cpuPad.right = 1;
   return cpuPad;
@@ -291,13 +285,20 @@ function tryHit(att, def) {
   if (!overlap(hitBox(att), bodyBox(def))) return;
   dmg = att.atkKind === 1 ? 8 : 12;
   kb = att.face * (att.atkKind === 2 ? 10 : 6);
+  hitFxX = (att.x + def.x) >> 1;
+  hitFxY = def.y - def.h * 0.5;
   if (def.block) {
     dmg = Math.floor(dmg / 4);
     kb = Math.floor(kb / 2);
-    playSfx(sfxBlock);
+    playSfx(sfxBlockHard);
+    blockFlash = 8;
+    hitFx = 10; hitFxKind = 1;
   } else {
     setAnim(def, "endure");
-    playSfx(sfxHit);
+    if (att.frame === 2) playSfx(sfxCounter);
+    else playSfx(sfxHit);
+    shakeTimer = 6;
+    hitFx = 12; hitFxKind = 0;
   }
   def.atk = 0;
   def.hp = def.hp - dmg;
@@ -305,6 +306,7 @@ function tryHit(att, def) {
   def.vx = kb;
   def.stun = 14;
   att.atk = 2;
+  cpuReact = 3 + ((tick * 3) % 4);
 }
 
 function control(f, k) {
@@ -430,13 +432,20 @@ function updateShot(s, def) {
   s.live = 0;
   dmg = 11;
   kb = s.face * 9;
+  hitFxX = s.x;
+  hitFxY = s.y;
   if (def.block) {
     dmg = 3;
     kb = s.face * 3;
-    playSfx(sfxBlock);
+    playSfx(sfxBlockHard);
+    blockFlash = 8;
+    hitFx = 10; hitFxKind = 1;
   } else {
     setAnim(def, "endure");
-    playSfx(sfxHit);
+    if (s.kind === 0) playSfx(sfxIceHit);
+    else playSfx(sfxFireHit);
+    shakeTimer = 8;
+    hitFx = 14; hitFxKind = 2;
   }
   def.atk = 0;
   def.hp = def.hp - dmg;
@@ -451,12 +460,31 @@ function drawShot(s) {
   if (!sheet) return;
   if (s.kind === 0) fi = s.face > 0 ? 0 : 1;
   else fi = s.face > 0 ? 2 : 3;
-  c.drawImage(sheet, fi * 32, 0, 32, 32, s.x - 16, s.y - 16, 32, 32);
+    c.drawImage(sheet, fi * 32, 0, 32, 32, s.x - 16, s.y - 16, 32, 32);
+  if (s.kind === 0) {
+    c.globalAlpha = 0.3;
+    c.fillStyle = "#6cf";
+    c.beginPath(); c.arc(s.x, s.y, 20, 0, 6.28); c.fill();
+    c.globalAlpha = 1;
+  } else {
+    c.globalAlpha = 0.3;
+    c.fillStyle = "#f80";
+    c.beginPath(); c.arc(s.x, s.y, 20, 0, 6.28); c.fill();
+    c.globalAlpha = 1;
+  }
 }
 
 function update() {
   tick = tick + 1;
   var pk = playerKeys();
+  /* Screen shake decay */
+  if (shakeTimer > 0) {
+    shakeTimer--;
+    shakeX = (shakeTimer & 1) ? 2 : -2;
+    shakeY = (shakeTimer & 2) ? 1 : -1;
+  } else { shakeX = 0; shakeY = 0; }
+  if (blockFlash > 0) blockFlash--;
+  if (hitFx > 0) hitFx--;
   if (p1.shotWait > 0) p1.shotWait = p1.shotWait - 1;
   if (p2.shotWait > 0) p2.shotWait = p2.shotWait - 1;
   if (mode === ATTRACT) {
@@ -477,7 +505,11 @@ function update() {
     return;
   }
   control(p1, pk);
-  control(p2, cpuKeys(p1));
+  var cpk = cpuKeys(p1);
+  control(p2, cpk);
+  /* Set reaction delay when player gets hit */
+  if (p1.stun === 14 && p2.stun === 0) cpuReact = 2 + ((tick * 5) % 4);
+  if (p2.stun === 14 && p1.stun === 0) cpuReact = 0;
   physics(p1);
   physics(p2);
   separate();
@@ -524,127 +556,84 @@ function drawFighter(f) {
   f.h = dh;
 }
 
-/* CopyBits. The arena is saved once. Each fighter and shot's old box is put back. */
-var PIX=0,SCREEN=308000,SAVED=308064,cbOn=0,cbBox=0;
 
-
-
-
-// BEGIN shared game_cache_client.js
-// Physical bounds of the static portion of a 640x480 logical game.
-// The pixel buffer starts at arena byte zero and ends before its descriptors.
-var gameCacheBounds=[0,0,0,0];
-function gameCacheInit(screen,saved,x,y,right,bottom){
- var left=Math.floor(x*1.25),top=Math.floor(y*tbGameScaleY);
- var end=Math.min(800,Math.ceil(right*1.25)),base=Math.min(578,Math.ceil(bottom*tbGameScaleY));
- gameCacheBounds=[left,top,end,base];
- tbScreen(screen);tbSurface(saved,0,end-left,base-top,end-left,8);
-}
-function gameCacheCopy(screen,saved,restore,x,y,w,h){
- var bounds=gameCacheBounds;
- var left=Math.max(bounds[0],Math.floor(x*1.25)),top=Math.max(bounds[1],Math.floor(y*tbGameScaleY));
- var right=Math.min(bounds[2],Math.ceil((x+w)*1.25)),bottom=Math.min(bounds[3],Math.ceil((y+h)*tbGameScaleY));
- w=right-left;h=bottom-top;
- if(w<=0||h<=0)return 0;
- tbRect(screen,left,22+top,w,h);tbRect(saved,left-bounds[0],top-bounds[1],w,h);
- if(restore){tbPlace(screen,left,22+top,1);return tbCopyBits(saved,screen);}
- tbPlace(saved,left-bounds[0],top-bounds[1],1);return tbCopyBits(screen,saved);
-}
-// END shared game_cache_client.js
-
-function prepareMaps(){gameCacheInit(SCREEN,SAVED,0,130,640,430);}
-function savePlayfield(){return gameCacheCopy(SCREEN,SAVED,0,0,0,640,480);}
-function restoreRect(x,y,w,h){x=Math.floor(x);y=Math.floor(y);w=Math.floor(w);h=Math.floor(h);if(x<0){w=w+x;x=0;}if(y<0){h=h+y;y=0;}if(x+w>640)w=640-x;if(y+h>480)h=480-y;if(w<1||h<1)return 0;return gameCacheCopy(SCREEN,SAVED,1,x,y,w,h);}
-function cbBack(obj){if(obj._cb)restoreRect(obj._cx,obj._cy,obj._cw,obj._ch);}
-function cbKeep(obj,x,y,w,h){obj._cx=Math.floor(x);obj._cy=Math.floor(y);obj._cw=w;obj._ch=h;obj._cb=1;}
 function draw() {
   var arena = imgs["arena"];
-  if (!cbOn && loaded >= need) {
-    c.drawImage(arena, 0, 0, W, H);
-    prepareMaps();
-    if (savePlayfield() >= 0) cbOn = 1;
-  } else if (cbOn) {
-    cbBack(p1);
-    cbBack(p2);
-    cbBack(iceShot);
-    cbBack(fireShot);
-    /* Under the loading, attract and match-over boxes, from the arena copy. */
-    if (cbBox) restoreRect(136, 140, 368, 150);
-  } else {
-    c.fillStyle = "#1a1028";
-    c.fillRect(0, 0, W, H);
-  }
+  c.drawImage(arena, shakeX-4, 22+shakeY-4, W+8, H+8);
+  drawFighter(p1);
+  drawFighter(p2);
+  drawShot(iceShot);
+  drawShot(fireShot);
+
+  /* HUD beneath system menu */
   c.fillStyle = "#000";
-  c.fillRect(0, 0, W, 32);
+  c.fillRect(0, 36, W, 30);
   c.fillStyle = "#444";
-  c.fillRect(8, 10, 200, 12);
-  c.fillRect(W - 208, 10, 200, 12);
+  c.fillRect(8, 40, 240, 14);
+  c.fillRect(W - 248, 40, 240, 14);
   c.fillStyle = "#2ecc40";
-  c.fillRect(8, 10, Math.max(0, Math.floor(p1.hp * 2)), 12);
-  c.fillRect(W - 208, 10, Math.max(0, Math.floor(p2.hp * 2)), 12);
+  c.fillRect(8, 40, Math.max(0, Math.floor(p1.hp * 2.4)), 14);
+  c.fillRect(W - 248, 40, Math.max(0, Math.floor(p2.hp * 2.4)), 14);
   c.fillStyle = "#fff";
   c.font = "12px monospace";
-  c.fillText("SUB-ZERO", 8, 24);
-  c.fillText("KANO", W - 208, 24);
-  c.fillText("YOU " + p1Wins, 270, 24);
-  c.fillText("CPU " + p2Wins, 350, 24);
+  c.fillText("SUB-ZERO", 8, 64);
+  c.fillText("KANO", W - 248, 64);
+  c.fillText("YOU " + p1Wins, 340, 64);
+  c.fillText("CPU " + p2Wins, 420, 64);
 
-  if (mode === PLAY || mode === OVER || mode === ATTRACT) {
-    if (loaded >= need) {
-      drawFighter(p1);
-      cbKeep(p1, p1.x - Math.floor(p1.w / 2) - 2, p1.y - p1.h - 2, p1.w + 4, p1.h + 4);
-      drawFighter(p2);
-      cbKeep(p2, p2.x - Math.floor(p2.w / 2) - 2, p2.y - p2.h - 2, p2.w + 4, p2.h + 4);
-      drawShot(iceShot);
-      if (iceShot.live) cbKeep(iceShot, iceShot.x - 16, iceShot.y - 16, 32, 32);
-      drawShot(fireShot);
-      if (fireShot.live) cbKeep(fireShot, fireShot.x - 16, fireShot.y - 16, 32, 32);
-    }
-  }
-
-  if (loaded < need) {
+  if (mode === ATTRACT) {
     c.fillStyle = "#000";
-    c.fillRect(180, 200, 280, 40);
-    c.fillStyle = "#e8c14a";
-    c.font = "14px monospace";
-    c.fillText("Loading", 240, 225);
-    c.fillText(loaded, 300, 225);
-  } else if (mode === ATTRACT) {
-    /* 16px/8px: machine glyphs are 8×8 × round(px/8). 26px was 3× and clipped. */
-    c.fillStyle = "#000";
-    c.fillRect(160, 160, 320, 100);
+    c.fillRect(220, 100, 360, 80);
     c.fillStyle = "#e8c14a";
     c.font = "16px monospace";
-    c.fillText("MK BIG CPU", 240, 196);
+    c.fillText("MK BIG CPU", 320, 130);
     c.fillStyle = "#fff";
-    c.font = "8px monospace";
-    c.fillText("You vs Kano", 276, 220);
-    c.fillText("F or O to start", 260, 236);
+    c.font = "10px monospace";
+    c.fillText("You vs Kano", 340, 150);
+    c.fillText("F or O to start", 330, 168);
   }
-  cbBox = loaded < need || mode === ATTRACT || mode === OVER;
+  if (hitFx > 0 && (mode === PLAY || mode === OVER)) {
+    var hR = (14 - hitFx) * 2.5;
+    var hA = hitFx * 0.07;
+    c.globalAlpha = hA;
+    c.strokeStyle = hitFxKind === 1 ? "#4af" : hitFxKind === 2 ? "#fa0" : "#ff0";
+    c.lineWidth = 3;
+    c.beginPath(); c.arc(hitFxX, hitFxY, hR, 0, 6.28); c.stroke();
+    if (hitFxKind !== 1) {
+      c.beginPath(); c.arc(hitFxX, hitFxY, hR * 0.6, 0, 6.28); c.stroke();
+      c.beginPath(); c.arc(hitFxX, hitFxY, hR * 0.3, 0, 6.28); c.stroke();
+    }
+    c.globalAlpha = 1;
+  }
   if (mode === OVER) {
     c.fillStyle = "#000";
-    c.fillRect(140, 150, 360, 120);
+    c.fillRect(200, 180, 400, 140);
     c.fillStyle = "#e8c14a";
     c.font = "16px monospace";
-    c.fillText(winner, 168, 190);
+    c.fillText(winner, 240, 220);
     c.fillStyle = "#fff";
     c.font = "8px monospace";
-    c.fillText("SCORE  YOU " + p1Wins + "  CPU " + p2Wins, 200, 220);
+    c.fillText("SCORE  YOU " + p1Wins + "  CPU " + p2Wins, 280, 250);
     if (matchDone) {
-      c.fillText("F O or Enter = new match", 216, 250);
+      c.fillText("F O or Enter = new match", 300, 280);
     } else {
-      c.fillText("F O or Enter = next round", 216, 250);
+      c.fillText("F O or Enter = next round", 300, 280);
     }
   }
 
   c.fillStyle = "#000";
-  c.fillRect(0, H - 44, W, 44);
+  c.fillRect(0, H - 14, W, 36);
   c.fillStyle = "#fff";
   c.font = "8px monospace";
-  /* Two lines, each ≤64 chars (fillText cap). Stick fires = punch+kick; both = ice. */
-  c.fillText("WASD/stick  Enter block  F/O punch  G/P kick", 8, H - 28);
-  c.fillText("H throws ice  (or both stick buttons)", 8, H - 10);
+  c.fillText("WASD/stick  Enter block  F/O punch  G/P kick", 8, H);
+  c.fillText("H throws ice  (or both stick buttons)", 8, H + 16);
+  /* Block flash overlay */
+  if (blockFlash > 0) {
+    c.globalAlpha = blockFlash * 0.05;
+    c.fillStyle = "#4af";
+    c.fillRect(0, 22, W, 5);
+    c.globalAlpha = 1;
+  }
 }
 
 function frame() {
@@ -682,53 +671,6 @@ tbSessionFrame(frame);
 
 tbSessionProgram('CBMKCA.HTM');
 </script>
-<script data-host="chrome">
-(function(){
-var ctx=null,noise=null;
-function ac(){
-  var AC,i,d;
-  if(ctx) return ctx;
-  AC=window.AudioContext||window.webkitAudioContext;
-  if(!AC) return null;
-  ctx=new AC();
-  noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
-  d=noise.getChannelData(0);
-  for(i=0;i<d.length;i++) d[i]=Math.random()*2-1;
-  return ctx;
-}
-window._chromePlay=function(r){
-  var a,i,freq,vol,frames,slide,ch,dur,t0,osc,g,endF;
-  a=ac();
-  if(!a||!r||!r.length) return;
-  if(a.state==="suspended") a.resume();
-  t0=a.currentTime;
-  for(i=0;i+4<r.length;i=i+5){
-    freq=r[i]; vol=r[i+1]; frames=r[i+2]; slide=r[i+3]; ch=r[i+4];
-    if(vol<=0||frames<=0) continue;
-    dur=frames/60;
-    if(dur<0.02) dur=0.02;
-    g=a.createGain();
-    g.gain.setValueAtTime((vol/15)*0.1,t0);
-    g.gain.exponentialRampToValueAtTime(0.001,t0+dur);
-    g.connect(a.destination);
-    if(ch===3){
-      osc=a.createBufferSource();
-      osc.buffer=noise;
-      osc.loop=true;
-    }else{
-      osc=a.createOscillator();
-      osc.type="square";
-      osc.frequency.setValueAtTime(Math.max(20,freq),t0);
-      endF=freq+slide*frames;
-      if(endF<20) endF=20;
-      osc.frequency.linearRampToValueAtTime(endF,t0+dur);
-    }
-    osc.connect(g);
-    osc.start(t0);
-    osc.stop(t0+dur);
-  }
-};
-})();
-</script>
+
 </body>
 </html>

@@ -24,7 +24,7 @@ def run(work):
     shutil.copyfile(card,work/"card.img")
     os.environ["JMR_CARD_IMG"]=str(work/"card.img")
     path=root/"storage/CBPACFAST.HTML"
-    source=path.read_text().replace("var PIX=0", "var probeFrame=0; var PIX=0")
+    source=path.read_text().replace("var _pacCacheW=", "var probeFrame=0; var _pacCacheW=")
     source=source.replace("game.init();", "game.init(); game.setStage(1); _titleGone=1;")
     source=source.replace("var mi, ii, map, item;", """
         var mi, ii, map, item;
@@ -59,7 +59,8 @@ def run(work):
             else:raise AssertionError((frame,n,status))
             _,w,h,pixels=sim._rpc("FBBANK? 1").split(" ",3)
             width=int(w)
-            x,y=(300,214) if width==800 else (240,176)
+            assert (width,int(h)) == (800,600)
+            x,y=240,160
             data=base64.b64decode(pixels)
             patch=b"".join(data[row*width+x-13:row*width+x+14] for row in range(y-13,y+14))
             if frame==1:clean=patch

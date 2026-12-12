@@ -8,7 +8,6 @@ import re
 from shutil import copyfile
 import sys
 import tempfile
-from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,6 +20,7 @@ from tools.make_sd_image import audio_files_in_html
 from functional_model.canvas_source import extended_canvas
 from functional_model.jsb_format import read_artx
 from tools.compile_js import (
+    CanvasSize,
     compile_html_text,
     encode_html_chunk,
     lower_game_logic,
@@ -29,15 +29,6 @@ from tools.compile_js import (
     _quantize_sprites,
 )
 from tools.make_artx import read_jmr_spr, _images_from_jmr_spr, _game_source
-
-
-class CanvasSize(HTMLParser):
-    sizes = ()
-
-    def handle_starttag(self, tag, attrs):
-        if tag == "canvas":
-            values = dict(attrs)
-            self.sizes += ((values.get("width"), values.get("height")),)
 
 
 def check_browser_services(code):

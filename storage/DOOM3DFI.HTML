@@ -9,21 +9,6 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}
 #wrap{position:fixed;inset:0;display:grid;place-items:center;background:#000}
 canvas{display:block;image-rendering:pixelated;touch-action:none}
 </style>
-<script data-host="chrome" src="DOOM3DFI.ARTJS"></script>
-<script data-host="chrome">
-window.JMR_SPR = ["DOOM3DFI-0.png", "DOOM3DFI-1.png", "DOOM3DFI-2.png", "DOOM3DFI-3.png", "DOOM3DFI-4.png", "DOOM3DFI-5.png", "DOOM3DFI-6.png", "DOOM3DFI-7.png", "DOOM3DFI-8.png", "DOOM3DFI-9.png", "DOOM3DFI-10.png", "DOOM3DFI-11.png", "DOOM3DFI-12.png"];
-(function () {
-  if (typeof __jmrSpr === "undefined") { return; }
-  var d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
-  Object.defineProperty(HTMLImageElement.prototype, "src", {
-    get: function () { return d.get.call(this); },
-    set: function (v) {
-      var m = /^jmr:spr:(\d+)$/.exec(String(v));
-      d.set.call(this, m ? (__jmrSpr[+m[1]] || v) : v);
-    }
-  });
-})();
-</script>
 </head><body>
 <div id="wrap"><canvas id="c" width="800" height="600"></canvas></div>
 <script>
@@ -31,65 +16,67 @@ var cvs = document.getElementById("c");
 var ctx = cvs.getContext("2d");
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(ctx,0,8);
-tbSessionProperty(ctx,1,2);
-tbSessionProperty(ctx,2,"Doom 3D|Walk a maze of corridors in 3-D.|Arrows walk and turn, Space fires.");
+tbSessionProperty(ctx,1,0);
+tbSessionProperty(ctx,2,"Doom 3D|Clear every corridor. W/S or Up/Down walk.|Left/Right turn. A/D strafe. Q/E look.|Hold Space to fire. R restarts.");
 
 ctx.imageSmoothingEnabled = false;
-var W = 640, H = 480;
+var W = 800, H = 600;
+var HUD_Y = 560;
 var PI = Math.PI, TAU = PI * 2, INV2PI = 1 / TAU;
 var LN = 128, LS = [], LC = [];
 var IMG = [];
-var T_WALL = 0, T_FLOOR = 1, T_CEIL = 2, M_IDLE = 3, M_ATK = 4;
-var B_IDLE = 5, B_ATK = 6, W_IDLE = 7, W_FIRE = 8, P_HP = 9, P_AM = 10;
-var C_INTRO = 11, C_BOSS = 12;
+var T_WALL = 0, T_PLANES = 1, DEMON = 2, WARDEN = 3;
+var W_IDLE = 4, W_FIRE = 5, P_HP = 6, P_AM = 7;
+var C_INTRO = 8, C_BOSS = 9;
 var MW = 24, MH = 24;
 var MAP = [
 [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
 [1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1],
-[1,0,1,1,0,1,1,1,0,1,0,1,0,1,1,0,1,1,1,0,1,1,0,1],
+[1,0,1,1,0,0,0,0,0,0,0,1,0,1,1,0,1,1,1,0,1,1,0,1],
 [1,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,1],
-[1,0,1,0,1,1,0,1,1,1,1,1,0,1,1,1,0,1,0,1,1,1,0,1],
+[1,0,1,0,1,1,0,1,1,1,1,1,0,1,1,1,0,1,0,1,0,1,0,1],
 [1,0,0,0,1,0,0,0,0,1,0,0,0,0,0,1,0,1,0,0,0,1,0,1],
 [1,0,1,0,1,0,1,1,0,1,0,1,1,1,0,1,0,1,1,1,0,1,0,1],
-[1,0,1,0,0,0,1,0,0,1,0,1,0,0,0,1,0,0,0,1,0,0,0,1],
+[1,0,1,0,0,0,1,0,0,1,0,0,0,0,0,1,0,0,0,1,0,0,0,1],
+[1,0,1,1,1,1,1,0,1,1,0,1,0,1,1,1,1,1,0,1,1,1,0,1],
+[1,0,0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,1,0,0,0,1,0,1],
+[1,0,1,0,1,0,1,1,1,1,1,1,0,1,1,1,0,1,1,1,0,1,0,1],
+[1,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1],
 [1,0,1,1,1,1,1,0,1,1,0,1,0,1,1,1,1,1,0,1,1,1,0,1],
 [1,0,1,0,0,0,1,0,0,0,0,1,0,0,0,0,0,1,0,0,0,1,0,1],
-[1,0,1,0,1,0,1,1,1,1,1,1,0,1,1,1,0,1,1,1,0,1,0,1],
-[1,0,0,0,1,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,1,0,1],
-[1,0,1,1,1,1,1,0,1,1,0,1,0,1,1,1,1,1,0,1,1,1,0,1],
-[1,0,1,0,0,0,1,0,1,0,0,1,0,0,0,0,0,1,0,0,0,1,0,1],
 [1,0,1,0,1,0,1,0,1,0,1,1,1,1,0,1,0,1,0,1,1,1,0,1],
-[1,0,0,0,1,0,0,0,1,0,0,0,0,1,0,1,0,1,0,0,0,1,0,1],
-[1,0,1,1,1,1,1,1,1,0,1,1,0,1,0,1,1,1,1,1,0,1,0,1],
+[1,0,0,0,1,0,0,0,1,0,0,0,0,1,0,1,0,1,0,0,0,0,0,1],
+[1,0,1,1,1,1,1,0,1,0,1,1,0,1,0,0,1,1,1,1,0,1,0,1],
 [1,0,1,0,0,0,0,0,1,0,1,0,0,1,0,0,0,0,0,1,0,0,0,1],
-[1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,1,0,1,1,1,0,1,1,1],
+[1,0,1,0,1,0,1,0,1,0,1,0,1,1,1,1,0,1,1,1,0,1,1,1],
 [1,0,0,0,1,0,1,0,0,0,1,0,0,0,0,1,0,0,0,1,0,0,0,1],
-[1,0,1,1,1,0,1,0,1,1,1,1,1,0,1,1,0,1,0,1,1,1,0,1],
-[1,0,1,0,0,0,1,0,0,0,0,0,1,0,1,0,0,1,0,0,0,1,0,1],
-[1,0,1,0,1,1,1,1,1,1,1,0,1,0,1,0,1,1,1,1,0,1,0,1],
+[1,0,1,1,0,0,1,0,1,1,1,1,1,0,1,1,0,1,0,0,0,0,0,1],
+[1,0,1,0,0,0,1,0,0,0,0,0,1,0,1,0,0,1,0,0,0,0,0,1],
+[1,0,1,0,1,1,1,1,1,1,1,0,1,0,1,0,1,1,1,1,0,0,0,1],
 [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
 ];
 var state = {phase:"intro", phaseT:0, score:0, over:false, bossShown:false,
   player:{x:1.5, y:1.5, z:1.5, yaw:0, pitch:0, hp:100, ammo:50},
   monsters:[], pickups:[], muzzle:0, hurt:0, shake:0};
 window.state = state;
-var keys = {up:false, dn:false, lk:false, rk:false, tl:false, tr:false,
+var keys = {w:false, s:false, mouseUp:false, mouseDn:false, up:false, dn:false, lk:false, rk:false, tl:false, tr:false,
   fire:false, pu:false, pd:false};
 var rayOut = {dist:0, side:0, wx:0, mx:0, my:0, ddx:0, ddy:0, stepX:0, stepY:0, sdx:0, sdy:0};
-var bb = {e:null, isMon:0, tx:0, ty:0, tX:0, tY:0, scrX:0, floorY:0, sh:0, sw:0, top:0, left:0, img:null, iw:64, ih:64};
-var bag = {m:null, p:null};
-var zA = [], zB = [], zC = [], zD = [], zE = [];
+var depth = [];
 var frames = 0, canShootAt = 0;
-var sfxShoot = [220, 12, 8, -80, 0];
-var sfxHit = [140, 10, 6, -40, 1];
-var sfxHurt = [90, 12, 16, -6, 0];
-var sfxPick = [600, 10, 8, 40, 0];
-var sfxBoom = [70, 12, 20, 0, 3, 90, 8, 12, -8, 1];
+var sfxShoot = [380, 15, 5, -250, 0, 200, 12, 4, -150, 0, 120, 8, 3, -80, 0, 1400, 6, 4, -400, 3];
+var sfxHit = [250, 13, 6, -100, 0, 150, 8, 4, 0, 3, 800, 5, 3, -200, 3];
+var sfxHurt = [100, 15, 14, -15, 0, 55, 12, 8, 0, 3, 200, 10, 8, -40, 0, 40, 6, 4, 0, 3];
+var sfxPick = [440, 10, 5, 0, 0, 660, 8, 5, 0, 0, 880, 6, 5, 0, 0, 1100, 5, 4, 0, 0];
+var sfxBoom = [60, 15, 18, 0, 3, 180, 14, 10, -80, 0, 45, 12, 16, 0, 3, 90, 8, 8, -30, 3, 300, 6, 6, -150, 0];
+var sfxStep = [45, 4, 3, 0, 3, 90, 3, 2, 0, 3, 55, 2, 2, 0, 3];
+var sfxBump = [30, 12, 8, -50, 3, 55, 7, 5, 0, 3, 110, 5, 4, -30, 3, 40, 3, 3, 0, 3];
+var sfxBoss = [80, 14, 20, 0, 3, 50, 12, 15, -3, 3, 160, 10, 12, -20, 0, 40, 8, 10, 0, 3];
+var sfxDoor = [200, 10, 8, 15, 0, 300, 8, 6, 10, 0, 150, 6, 5, -5, 3];
 
 function playSfx(r) {
   var i;
   if (!r) return;
-  if (typeof _chromePlay === "function") { _chromePlay(r); return; }
   i = 0;
   while (i + 4 < r.length) {
     sound(r[i + 4], r[i], r[i + 1], r[i + 2], r[i + 3]);
@@ -129,7 +116,7 @@ function fi(a) {
   if (k < 0) k = k + LN;
   return k;
 }
-/* RTL Image.src binds ASET only when "jmr:spr:N" is an interned literal (BOMBFAST). */
+// ASET handles are resident when a game starts on the board.
 function loadSpr() {
   IMG[0] = new Image(); IMG[0].src = "jmr:spr:0";
   IMG[1] = new Image(); IMG[1].src = "jmr:spr:1";
@@ -141,9 +128,6 @@ function loadSpr() {
   IMG[7] = new Image(); IMG[7].src = "jmr:spr:7";
   IMG[8] = new Image(); IMG[8].src = "jmr:spr:8";
   IMG[9] = new Image(); IMG[9].src = "jmr:spr:9";
-  IMG[10] = new Image(); IMG[10].src = "jmr:spr:10";
-  IMG[11] = new Image(); IMG[11].src = "jmr:spr:11";
-  IMG[12] = new Image(); IMG[12].src = "jmr:spr:12";
 }
 function cellAt(x, y) {
   var mx, my;
@@ -151,27 +135,12 @@ function cellAt(x, y) {
   if (mx < 0 || my < 0 || mx >= MW || my >= MH) return 1;
   return MAP[my][mx];
 }
-function zget(x) {
-  if (x < 0) x = 0;
-  x = x - (x % 8);
-  if (x < 128) return zA[x];
-  if (x < 256) return zB[x - 128];
-  if (x < 384) return zC[x - 256];
-  if (x < 512) return zD[x - 384];
-  return zE[x - 512];
-}
-function zset(x, v) {
-  if (x < 128) zA[x] = v;
-  else if (x < 256) zB[x - 128] = v;
-  else if (x < 384) zC[x - 256] = v;
-  else if (x < 512) zD[x - 384] = v;
-  else zE[x - 512] = v;
-}
+
 function kd(e) {
   var k, c;
   k = e.key; c = e.keyCode;
-  if (k === "w" || k === "W" || c === 87) keys.up = true;
-  if (k === "s" || k === "S" || c === 83) keys.dn = true;
+  if (k === "w" || k === "W" || c === 87) keys.w = true;
+  if (k === "s" || k === "S" || c === 83) keys.s = true;
   if (k === "a" || k === "A" || c === 65) keys.lk = true;
   if (k === "d" || k === "D" || c === 68) keys.rk = true;
   if (c === 38 || k === "ArrowUp") keys.up = true;
@@ -180,14 +149,14 @@ function kd(e) {
   if (c === 39 || k === "ArrowRight") keys.tr = true;
   if (k === "q" || k === "Q" || c === 81) keys.pu = true;
   if (k === "e" || k === "E" || c === 69) keys.pd = true;
-  if (c === 32 || k === " ") { keys.fire = true; fire(); skip(); }
+  if (c === 32 || k === " ") { if (state.phase === "play") { keys.fire = true; fire(); } else skip(); }
   if (k === "r" || k === "R" || c === 82) reset();
 }
 function ku(e) {
   var k, c;
   k = e.key; c = e.keyCode;
-  if (k === "w" || k === "W" || c === 87) keys.up = false;
-  if (k === "s" || k === "S" || c === 83) keys.dn = false;
+  if (k === "w" || k === "W" || c === 87) keys.w = false;
+  if (k === "s" || k === "S" || c === 83) keys.s = false;
   if (k === "a" || k === "A" || c === 65) keys.lk = false;
   if (k === "d" || k === "D" || c === 68) keys.rk = false;
   if (c === 38 || k === "ArrowUp") keys.up = false;
@@ -199,16 +168,17 @@ function ku(e) {
   if (c === 32 || k === " ") keys.fire = false;
 }
 function clearKeys() {
+  keys.w = false; keys.s = false; keys.mouseUp = false; keys.mouseDn = false;
   keys.up = false; keys.dn = false; keys.lk = false; keys.rk = false;
   keys.tl = false; keys.tr = false; keys.fire = false;
   keys.pu = false; keys.pd = false;
 }
 function mkMon(x, y, boss) {
-  return {x:x, y:y, hp:boss ? 60 : 12, boss:boss, alive:true, atk:0, cool:0, anim:0};
+  return {x:x, y:y, hp:boss ? 60 : 12, boss:boss, alive:true, atk:0, cool:0, pain:0};
 }
 function spawnMonsters() {
   state.monsters = [];
-  state.monsters.push(mkMon(6.5, 3.5, false));
+  state.monsters.push(mkMon(6.5, 1.5, false));
   state.monsters.push(mkMon(12.5, 2.5, false));
   state.monsters.push(mkMon(20.5, 4.5, false));
   state.monsters.push(mkMon(4.5, 9.5, false));
@@ -237,6 +207,7 @@ function spawnPickups() {
   state.pickups.push({x:21.5, y:15.5, type:"am", got:false});
 }
 function reset() {
+  clearKeys();
   var p;
   state.phase = "intro"; state.phaseT = 0; state.score = 0;
   state.over = false; state.bossShown = false;
@@ -287,37 +258,33 @@ function castRay(px, py, rdx, rdy, out) {
   ddaHit(px, py, rdx, rdy, out);
 }
 function shotHits(m, p, dx, dy) {
-  var tx, ty, fwd, perp, rad, len;
+  var tx, ty, fwd, perp, rad;
   tx = m.x - p.x; ty = m.y - p.y;
   fwd = tx * dx + ty * dy;
   if (fwd < 0.2) return -1;
   perp = dx * ty - dy * tx;
-  rad = m.boss ? 0.7 : 0.45;
+  rad = m.boss ? 0.46 : 0.3;
   if (Math.abs(perp) > rad) return -1;
-  if (fwd > 9) return -1;
-  len = Math.sqrt(tx * tx + ty * ty);
-  castRay(p.x, p.y, tx / len, ty / len, rayOut);
-  if (fwd > rayOut.dist + 0.1) return -1;
+  if (!inLos(m.x,m.y)) return -1;
   return fwd;
 }
 function inLos(x, y) {
-  var tx, ty, len;
-  tx = x - state.player.x;
-  ty = y - state.player.y;
-  len = Math.sqrt(tx * tx + ty * ty);
-  if (len < 0.15) return 1;
-  /* Same wall as a shot: billboard z at one column lets a monster behind
-     bricks paint on top of them when that sample is an open gap. */
-  castRay(state.player.x, state.player.y, tx / len, ty / len, rayOut);
-  if (rayOut.dist + 0.2 < len) return 0;
-  return 1;
+  // The target is at ray parameter 1, even when it is off axis.
+  var tx = x - state.player.x, ty = y - state.player.y;
+  if (tx === 0 && ty === 0) return true;
+  castRay(state.player.x,state.player.y,tx,ty,rayOut);
+  return rayOut.dist >= 1;
 }
 function applyHit(best) {
   var mo;
   if (best < 0) return;
   mo = state.monsters[best];
   mo.hp = mo.hp - 12;
-  mo.atk = 9;
+  mo.pain = 6;
+  if (!mo.boss || mo.hp === 36) {
+    mo.atk = 0;
+    mo.cool = 12;
+  }
   playSfx(sfxHit);
   if (mo.hp <= 0) {
     mo.alive = false;
@@ -346,12 +313,12 @@ function fire() {
   applyHit(best);
 }
 function tryMove(e, mvx, mvy) {
-  var r, nx, ny;
-  r = 0.25;
-  nx = e.x + mvx;
-  if (cellAt(nx + (mvx > 0 ? r : -r), e.y) === 0) e.x = nx;
-  ny = e.y + mvy;
-  if (cellAt(e.x, ny + (mvy > 0 ? r : -r)) === 0) e.y = ny;
+  var r = 0.25;
+  var nx = e.x + mvx, ny = e.y + mvy;
+  var edge = nx + (mvx > 0 ? r : -r);
+  if (mvx !== 0 && !cellAt(edge,e.y-r) && !cellAt(edge,e.y+r)) e.x = nx;
+  edge = ny + (mvy > 0 ? r : -r);
+  if (mvy !== 0 && !cellAt(e.x-r,edge) && !cellAt(e.x+r,edge)) e.y = ny;
 }
 function joyBits() {
   var b;
@@ -362,31 +329,38 @@ function joyBits() {
 function tickPhase() {
   if (state.phase === "intro" || state.phase === "boss") {
     state.phaseT = state.phaseT + 1;
-    if (state.phaseT > 240) state.phase = "play";
+    if (state.phaseT > 36) state.phase = "play";
   }
 }
 function movePlayer() {
-  var p, di, dx, dy, rx, ry, mx2, my2, ml, lim, b;
+  var p, di, dx, dy, rx, ry, mx2, my2, ml, lim, b, ox, oy, spd;
   b = joyBits();
-  if (b & 16) fire();
+  if (keys.fire || (b & 16)) fire();
   p = state.player;
   if (keys.tl || (b & 4)) p.yaw = p.yaw - 0.0367;
   if (keys.tr || (b & 8)) p.yaw = p.yaw + 0.0367;
   if (keys.pu) p.pitch = p.pitch + 0.02;
   if (keys.pd) p.pitch = p.pitch - 0.02;
-  lim = PI / 2 - 0.05;
+  lim = 0.6;
   if (p.pitch > lim) p.pitch = lim;
   if (p.pitch < -lim) p.pitch = -lim;
   di = fi(p.yaw); dx = LC[di]; dy = LS[di];
   rx = -dy; ry = dx;
   mx2 = 0; my2 = 0;
-  if (keys.up || (b & 1)) { mx2 = mx2 + dx; my2 = my2 + dy; }
-  if (keys.dn || (b & 2)) { mx2 = mx2 - dx; my2 = my2 - dy; }
+  if (keys.up || keys.w || keys.mouseUp || (b & 1)) { mx2 = mx2 + dx; my2 = my2 + dy; }
+  if (keys.dn || keys.s || keys.mouseDn || (b & 2)) { mx2 = mx2 - dx; my2 = my2 - dy; }
   if (keys.rk) { mx2 = mx2 + rx; my2 = my2 + ry; }
   if (keys.lk) { mx2 = mx2 - rx; my2 = my2 - ry; }
   if (mx2 !== 0 || my2 !== 0) {
     ml = Math.sqrt(mx2 * mx2 + my2 * my2);
-    tryMove(p, mx2 / ml * 0.07, my2 / ml * 0.07);
+    spd = 0.07;
+    ox = p.x; oy = p.y;
+    tryMove(p, mx2 / ml * spd, my2 / ml * spd);
+    if (p.x === ox && p.y === oy) {
+      if ((frames & 3) === 0) playSfx(sfxBump);
+    } else if ((frames & 7) === 0) {
+      playSfx(sfxStep);
+    }
   }
   p.z = p.y;
 }
@@ -400,11 +374,12 @@ function tickPickups() {
   p = state.player;
   for (j = 0; j < state.pickups.length; j++) {
     pk = state.pickups[j];
-    if (pk.got) continue;
+    if (pk.got || (pk.type === "hp" && p.hp >= 100)) continue;
     pdx = pk.x - p.x; pdy = pk.y - p.y;
     if (pdx * pdx + pdy * pdy < 0.36) {
       pk.got = true;
       playSfx(sfxPick);
+      playSfx(sfxDoor);
       if (pk.type === "hp") { p.hp = p.hp + 25; if (p.hp > 100) p.hp = 100; }
       else p.ammo = p.ammo + 15;
     }
@@ -414,21 +389,29 @@ function tickOneMon(m, p) {
   var tdx, tdy, dd, dmg, mv;
   tdx = p.x - m.x; tdy = p.y - m.y;
   dd = Math.sqrt(tdx * tdx + tdy * tdy);
-  m.anim = m.anim + 1;
-  if (m.atk > 0) m.atk = m.atk - 1;
-  if (m.cool > 0) m.cool = m.cool - 1;
-  if (dd < 1.1) {
-    if (m.cool <= 0) {
-      m.cool = 60; m.atk = 18;
+  if (m.cool > 0) m.cool--;
+  if (m.pain > 0) m.pain--;
+  var reach = m.boss ? 1.85 : 1.42;
+  if (m.atk > 0) {
+    m.atk--;
+    if (m.atk === 0) {
+      m.cool = m.boss ? 32 : 44;
+      if (dd > reach+0.15 || !inLos(m.x,m.y)) return;
       dmg = m.boss ? 18 : 8;
       p.hp = p.hp - dmg;
       state.hurt = 15; state.shake = 12;
       playSfx(sfxHurt);
       if (p.hp <= 0) { p.hp = 0; state.over = true; state.phase = "dead"; }
     }
-  } else if (dd < 8) {
+    return;
+  }
+  if (dd >= 8 || m.pain > 0 || !inLos(m.x,m.y)) return;
+  if (dd > reach) {
     mv = m.boss ? 0.027 : 0.037;
     tryMove(m, tdx / dd * mv, tdy / dd * mv);
+  } else if (m.cool <= 0) {
+    m.atk = m.boss ? 18 : 13;
+    sound(2, m.boss ? 90 : 175, 7, 9, 12);
   }
 }
 function tickMonsters() {
@@ -441,172 +424,226 @@ function tickMonsters() {
     alive = alive + 1;
     if (m.boss) bossLeft = m;
     tickOneMon(m, p);
+    if (state.over) return;
   }
   if (alive === 1 && bossLeft && !state.bossShown) {
     state.bossShown = true; state.phase = "boss"; state.phaseT = 0;
+    playSfx(sfxBoss);
   }
   if (alive === 0 && !state.over) { state.over = true; state.phase = "win"; }
 }
 function update() {
   if (state.over) return;
   tickPhase();
-  movePlayer();
-  tickFx();
   if (state.phase !== "play") return;
+  tickFx();
+  movePlayer();
   tickPickups();
   tickMonsters();
 }
 function fillBg(pitchOff) {
-  var hor;
-  hor = (H / 2 + pitchOff) | 0;
-  if (hor < 0) hor = 0;
-  if (hor > H) hor = H;
-  ctx.fillStyle = "#343435";
-  ctx.fillRect(0, 0, W, hor);
-  ctx.fillStyle = "#383738";
-  ctx.fillRect(0, hor, W, H - hor);
+  var start = 117 - (pitchOff >> 1);
+  ctx.drawImage(IMG[T_PLANES],0,start,400,269,0,22,W,HUD_Y-22);
 }
 function drawWalls(p, dx, dy, planeX, planeY, pitchOff) {
-  var x, camx, rdx, rdy, dist, lh, ds, de, sx, shx;
-  shx = state.shake > 0 ? ((Math.random() - 0.5) * 4) | 0 : 0;
+  var x, camx, rdx, rdy, dist, lh, ds, de, sx;
   for (x = 0; x < W; x = x + 8) {
-    camx = 2 * x / W - 1;
+    camx = (x+4)*0.0025 - 1;
     rdx = dx + planeX * camx;
     rdy = dy + planeY * camx;
     castRay(p.x, p.y, rdx, rdy, rayOut);
     dist = rayOut.dist;
-    zset(x, dist);
+    depth[x >> 3] = dist;
     lh = H / dist;
     ds = (H / 2 - lh / 2 + pitchOff) | 0;
     de = (H / 2 + lh / 2 + pitchOff) | 0;
     if (de < ds + 1) de = ds + 1;
-    sx = (rayOut.wx * 64) | 0;
-    if (sx < 0) sx = 0;
-    if (sx > 63) sx = 63;
-    ctx.drawImage(IMG[T_WALL], sx, 8, 1, 46, x + shx, ds, 8, de - ds);
+    sx = (rayOut.wx * 128) | 0;
+    if (rayOut.side===0 ? rdx<0 : rdy>0) sx=127-sx;
+    var span=(dist*(rayOut.side===0?rayOut.ddx:rayOut.ddy)*1.6896+0.5)|0;
+    if(span<1)span=1;
+    if(span>8)span=8;
+    sx-=span>>1;
+    if(sx<0)sx=0;
+    if(sx+span>128)sx=128-span;
+    // Identify the furnace wing and mark intersections on long corridors.
+    if (rayOut.my>=18 || ((rayOut.mx+rayOut.my*3)&7)===3) sx+=128;
+    var shade=rayOut.side+(dist>3?1:0)+(dist>7?1:0);
+    var sy=shade===0 ? 0 : shade===1 ? 128 : 256;
+    var sh=128;
+    if (ds<22 || de>HUD_Y) {
+      var step=128/(de-ds);
+      if(ds<22){
+        var skipRows=Math.floor((22-ds)*step);
+        sy+=skipRows;sh-=skipRows;ds=22;
+      }
+      if(de>HUD_Y){ sh-=Math.floor((de-HUD_Y)*step);de=HUD_Y; }
+    }
+    if(de>ds && sh>0)ctx.drawImage(IMG[T_WALL],sx,sy,span,sh,x,ds,8,de-ds);
   }
 }
-function projectBill(o, dx, dy, px, py, po) {
-  var e, det, inv, scale;
-  e = o.m; if (!e) e = o.p;
-  bb.e = e;
-  bb.isMon = o.m ? 1 : 0;
-  bb.tx = e.x - state.player.x;
-  bb.ty = e.y - state.player.y;
-  det = px * dy - dx * py;
-  if (det === 0) { bb.tY = 0; return; }
-  inv = 1 / det;
-  bb.tX = inv * (dy * bb.tx - dx * bb.ty);
-  bb.tY = inv * (-py * bb.tx + px * bb.ty);
-  if (bb.tY < 0.15) return;
-  bb.scrX = (W / 2) * (1 + bb.tX / bb.tY);
-  bb.floorY = H / 2 + (H * 0.5) / bb.tY + po;
-  scale = 0.45;
-  if (bb.isMon) scale = e.boss ? 1.7 : 1.0;
-  bb.sh = (H / bb.tY) * scale;
-  bb.sw = bb.sh;
-  bb.top = bb.floorY - bb.sh;
-  bb.left = bb.scrX - bb.sw / 2;
+
+var spriteHorizon = 300;
+var cameraXDir = 1, cameraYDir = 0;
+var visible = [], visibleN = 0;
+function projectObject(obj, height) {
+  var dx = obj.x - state.player.x, dy = obj.y - state.player.y;
+  var z = dx*cameraXDir + dy*cameraYDir;
+  if (z <= 0.1) return;
+  var lateral = dy*cameraXDir - dx*cameraYDir;
+  var size = (H*height/z)|0;
+  var x = (400 + lateral * (400/0.66) / z - size*0.5)|0;
+  if (x+size <= 0 || x >= 800 || size < 2) return;
+  obj.left = x;
+  obj.width = size;
+  obj.z = z;
+  // Insertion sort this small list by forward depth, far to near.
+  var i = visibleN;
+  while (i > 0 && visible[i-1].z < z) {
+    visible[i] = visible[i-1];
+    i--;
+  }
+  visible[i] = obj;
+  visibleN++;
 }
-function pickBillImg() {
-  var e, atk;
-  e = bb.e;
-  if (bb.isMon) {
-    atk = e.atk > 0 ? 1 : 0;
-    bb.iw = 64; bb.ih = 64;
-    if (e.boss) bb.img = atk ? IMG[B_ATK] : IMG[B_IDLE];
-    else bb.img = atk ? IMG[M_ATK] : IMG[M_IDLE];
-  } else {
-    bb.iw = 32; bb.ih = 32;
-    bb.img = e.type === "hp" ? IMG[P_HP] : IMG[P_AM];
-  }
-}
-function blitBill() {
-  var cx, dx, dy, dw, dh, sx, sy, sw, sh;
-  /* RUN 69 item 5 workaround: crop dest∩glass and source together so
-     FPGA clip_u never sees dx<0. DOOMOLD.HTML keeps the raw 5-arg blit. */
-  if (bb.tY < 0.35) return;
-  dx = bb.left | 0;
-  dy = bb.top | 0;
-  dw = bb.sw | 0;
-  dh = bb.sh | 0;
-  if (dw < 8 || dh < 8) return;
-  sx = 0; sy = 0; sw = bb.iw; sh = bb.ih;
-  if (dx < 0) {
-    sx = ((-dx) * sw / dw) | 0;
-    sw = ((dw + dx) * sw / dw) | 0;
-    dw = dw + dx;
-    dx = 0;
-  }
-  if (dy < 0) {
-    sy = ((-dy) * sh / dh) | 0;
-    sh = ((dh + dy) * sh / dh) | 0;
-    dh = dh + dy;
-    dy = 0;
-  }
-  if (dx + dw > W) { sw = ((W - dx) * sw / dw) | 0; dw = W - dx; }
-  if (dy + dh > H) { sh = ((H - dy) * sh / dh) | 0; dh = H - dy; }
-  if (dw < 8 || dh < 8 || sw < 1 || sh < 1) return;
-  cx = bb.scrX | 0;
-  if (cx < 0) cx = 0;
-  if (cx >= W) cx = W - 1;
-  if (bb.tY >= zget(cx)) return;
-  ctx.drawImage(bb.img, sx, sy, sw, sh, dx, dy, dw, dh);
-}
-function drawSprites(dx, dy, planeX, planeY, pitchOff) {
-  var i, m, pk;
-  for (i = 0; i < state.monsters.length; i++) {
-    m = state.monsters[i];
-    if (!m.alive) continue;
-    if (!inLos(m.x, m.y)) continue;
-    bag.m = m; bag.p = null;
-    projectBill(bag, dx, dy, planeX, planeY, pitchOff);
-    pickBillImg();
-    blitBill();
-  }
-  for (i = 0; i < state.pickups.length; i++) {
-    pk = state.pickups[i];
-    if (pk.got) continue;
-    if (!inLos(pk.x, pk.y)) continue;
-    bag.m = null; bag.p = pk;
-    projectBill(bag, dx, dy, planeX, planeY, pitchOff);
-    pickBillImg();
-    blitBill();
+
+// Clip both source and destination. Draw one bitmap per visible run,
+// including at doorways where only part of a monster can be seen.
+function drawSprite(obj, sheet, cell, pose, offset) {
+  var size = obj.width, x = obj.left;
+  var foot = (spriteHorizon + (H * 0.5) / obj.z)|0;
+  var y = foot - size + ((size * offset)|0);
+  var top = Math.max(y, 22), bottom = Math.min(HUD_Y, y+size);
+  if (bottom <= top) return;
+  var scale = cell / size;
+  var sy = ((top-y)*scale)|0;
+  var sh = Math.min(cell-sy, Math.ceil((bottom-top)*scale));
+  var i = Math.max(0, x >> 3);
+  var end = Math.min(100, (x + size + 7) >> 3);
+  while (i < end) {
+    if (depth[i] < obj.z) { i++; continue; }
+    var left = Math.max(x, i*8);
+    while (i < end && depth[i] >= obj.z) i++;
+    var right = Math.min(x+size, i*8);
+    var sx = ((left-x)*scale)|0;
+    var sw = Math.min(cell-sx, Math.ceil((right-left)*scale));
+    if (cell === 192 && foot < HUD_Y) {
+      var start = Math.max(left, x + (size>>3));
+      var finish = Math.min(right, x + size - (size>>3));
+      if (finish > start) {
+        ctx.fillStyle = "#100d10";
+        ctx.fillRect(start, foot - (size>>7), finish-start, (size>>6)+1);
+        var pad = (finish-start)>>3;
+        ctx.fillRect(start+pad, foot-(size>>6), finish-start-pad*2, (size>>5)+1);
+      }
+    }
+    if (sw>0 && sh>0) ctx.drawImage(sheet, pose*cell+sx, sy, sw, sh, left, top, right-left, bottom-top);
   }
 }
+
+function drawSprites(dx, dy, pitchOff) {
+  cameraXDir=dx; cameraYDir=dy;
+  spriteHorizon=300+pitchOff;
+  visibleN=0;
+  var i;
+  for (i=0; i<state.monsters.length; i++) {
+    var m=state.monsters[i];
+    if (m.alive) projectObject(m,m.boss ? 1.16 : 0.94);
+  }
+  for (i=0; i<state.pickups.length; i++) {
+    var pk=state.pickups[i];
+    if (!pk.got) projectObject(pk,0.44);
+  }
+  for (i=0; i<visibleN; i++) {
+    var obj=visible[i];
+    if (obj.alive) {
+      var pose=obj.pain>0 ? 2 : obj.atk>0 ? 1 : 0;
+      drawSprite(obj,IMG[obj.boss ? WARDEN : DEMON],192,pose,0.03);
+    } else {
+      drawSprite(obj,IMG[obj.type==="hp" ? P_HP : P_AM],32,0,0.10);
+    }
+  }
+}
+
 function drawGun() {
-  var wimg, ww, wh;
+  var wimg, ww, wh, gy, bob, bx, by, chY;
   wimg = state.muzzle > 0 ? IMG[W_FIRE] : IMG[W_IDLE];
-  ww = 220; wh = 220;
-  ctx.drawImage(wimg, W / 2 - ww / 2, H - wh + 10, ww, wh);
+  ww = 300; wh = 300;
+  bob = (frames & 15) < 8 ? 3 : -3;
+  bx = state.shake > 0 ? ((Math.random() - 0.5) * 4) | 0 : 0;
+  by = state.shake > 0 ? ((Math.random() - 0.5) * 3) | 0 : 0;
+  gy = HUD_Y - wh + 10 + bob + by;
+  ctx.drawImage(wimg, W / 2 - ww / 2 + bx, gy, ww, wh);
+  /* Muzzle flash with glow */
+  if (state.muzzle > 4) {
+    ctx.save();
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = "#ffdd55";
+    ctx.beginPath();
+    ctx.arc(W / 2 + bx, gy + 50, 40, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 0.25;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(W / 2 + bx, gy + 50, 20, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+  /* Crosshair aligned to actual view center with pitch offset */
+  chY = (H / 2 + state.player.pitch * H * 0.6) | 0;
+  if (chY < 34) chY = 34;
+  if (chY > HUD_Y - 10) chY = HUD_Y - 10;
   ctx.strokeStyle = "#00ff00";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(W / 2 - 8, H / 2); ctx.lineTo(W / 2 - 2, H / 2);
-  ctx.moveTo(W / 2 + 2, H / 2); ctx.lineTo(W / 2 + 8, H / 2);
-  ctx.moveTo(W / 2, H / 2 - 8); ctx.lineTo(W / 2, H / 2 - 2);
-  ctx.moveTo(W / 2, H / 2 + 2); ctx.lineTo(W / 2, H / 2 + 8);
+  ctx.moveTo(W / 2 - 12, chY); ctx.lineTo(W / 2 - 4, chY);
+  ctx.moveTo(W / 2 + 4, chY); ctx.lineTo(W / 2 + 12, chY);
+  ctx.moveTo(W / 2, chY - 12); ctx.lineTo(W / 2, chY - 4);
+  ctx.moveTo(W / 2, chY + 4); ctx.lineTo(W / 2, chY + 12);
   ctx.stroke();
+  /* Center dot */
+  ctx.fillStyle = "#00ff00";
+  ctx.fillRect(W / 2 - 1, chY - 1, 2, 2);
 }
 function drawHUD() {
-  var left, i;
-  ctx.fillStyle = "#000000";
-  ctx.fillRect(0, H - 40, W, 40);
+  var left, i, bx, bw;
+  ctx.fillStyle = "#222222";
+  ctx.fillRect(0, HUD_Y, W, 20);
+  ctx.fillStyle = "#111111";
+  ctx.fillRect(0, HUD_Y+20, W, 20);
+  ctx.fillStyle = "#555555";
+  ctx.fillRect(0, HUD_Y, W, 2);
+  ctx.fillStyle = "#888888";
+  ctx.fillRect(0, HUD_Y + 2, W, 1);
   ctx.fillStyle = "#ee3333";
-  ctx.font = "16px monospace";
-  ctx.fillText("HP " + state.player.hp, 16, H - 14);
+  ctx.font = "bold 16px monospace";
+  ctx.fillText("HP " + state.player.hp, 20, HUD_Y + 26);
   ctx.fillStyle = "#44ee44";
-  ctx.fillText("AMMO " + state.player.ammo, 160, H - 14);
+  ctx.fillText("AMMO " + state.player.ammo, 180, HUD_Y + 26);
   ctx.fillStyle = "#eeee44";
-  ctx.fillText("SCORE " + state.score, 340, H - 14);
+  ctx.fillText("SCORE " + state.score, 380, HUD_Y + 26);
   left = 0;
   for (i = 0; i < state.monsters.length; i++) if (state.monsters[i].alive) left = left + 1;
   ctx.fillStyle = "#ee99ee";
-  ctx.fillText("FOES " + left, 500, H - 14);
+  ctx.fillText("FOES " + left, 580, HUD_Y + 26);
+  bx = 20; bw = 100;
+  ctx.fillStyle = "#330000";
+  ctx.fillRect(bx, HUD_Y + 32, bw, 8);
+  ctx.fillStyle = "#ee3333";
+  ctx.fillRect(bx, HUD_Y + 32, bw * Math.max(0, state.player.hp) / 100, 8);
+  ctx.fillStyle = "#660000";
+  ctx.fillRect(bx, HUD_Y + 32, bw, 1);
+  ctx.fillRect(bx, HUD_Y + 39, bw, 1);
+  /* Ammo bar */
+  bx = 180; bw = 100;
+  ctx.fillStyle = "#003300";
+  ctx.fillRect(bx, HUD_Y + 32, bw, 8);
+  ctx.fillStyle = "#44ee44";
+  ctx.fillRect(bx, HUD_Y + 32, bw * Math.min(1, state.player.ammo / 50), 8);
 }
 function drawMinimap() {
   var s, mx, my, y, x, x0, i, m, p;
-  s = 4; mx = W - MW * s - 8; my = 8;
+  s = 4; mx = W - MW * s - 8; my = 28;
   ctx.fillStyle = "#000000";
   ctx.fillRect(mx - 2, my - 2, MW * s + 4, MH * s + 4);
   /* One fillRect per wall run — same walls, not 24×24 native calls (INVADERS-class hang). */
@@ -627,35 +664,53 @@ function drawMinimap() {
     ctx.fillRect(mx + m.x * s - 1, my + m.y * s - 1, 2, 2);
   }
   p = state.player;
+  var di, ddx, ddy;
+  di = fi(p.yaw); ddx = LC[di]; ddy = LS[di];
+  ctx.strokeStyle = "#00ff00";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(mx + p.x * s, my + p.y * s);
+  ctx.lineTo(mx + (p.x + ddx * 3) * s, my + (p.y + ddy * 3) * s);
+  ctx.stroke();
   ctx.fillStyle = "#00ff00";
   ctx.fillRect(mx + p.x * s - 1, my + p.y * s - 1, 3, 3);
 }
 function drawCut(img, title, sub) {
-  /* Do not fillRect the whole glass black first — HDMI scans the draw bank, so that
-     wipe is the "black screen" while the 640×480 splash blit is still in flight. */
-  ctx.drawImage(img, 0, 0);
-  ctx.fillStyle = "#000000";
-  ctx.fillRect(0, H / 2 - 40, W, 90);
+  // Use the known sheet dimensions. Image.width is not a DOM property on the chip.
+  var ty = 311;
+  ctx.fillStyle = "#0a0a14";
+  ctx.fillRect(0,22,W,578);
+  ctx.drawImage(img,0,9,640,462,0,22,W,578);
+  ctx.fillStyle = "rgba(0,0,0,0.75)";
+  ctx.fillRect(0, ty - 35, W, 80);
+  ctx.textAlign = "center";
   ctx.fillStyle = "#ffffff";
-  ctx.font = "16px monospace";
-  ctx.fillText(title, 180, H / 2);
+  ctx.font = "bold 24px monospace";
+  ctx.fillText(title, W / 2, ty + 2);
   ctx.fillStyle = "#cccccc";
-  ctx.fillText(sub, 180, H / 2 + 28);
+  ctx.font = "16px monospace";
+  ctx.fillText(sub, W / 2, ty + 30);
+  ctx.textAlign = "left";
 }
 function drawEnd(t1, t2) {
-  ctx.fillStyle = "#000000";
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "rgba(0,0,0,0.92)";
+  ctx.fillRect(0, 22, W, H-22);
+  ctx.textAlign = "center";
   ctx.fillStyle = "#ffffff";
-  ctx.font = "16px monospace";
-  ctx.fillText(t1, 200, H / 2 - 10);
+  ctx.font = "bold 28px monospace";
+  ctx.fillText(t1, W / 2, H / 2 - 10);
   ctx.fillStyle = "#cccccc";
-  ctx.fillText(t2, 80, H / 2 + 30);
+  ctx.font = "18px monospace";
+  ctx.fillText(t2, W / 2, H / 2 + 30);
+  ctx.textAlign = "left";
 }
 function drawOverlay() {
   if (state.hurt > 0) {
-    ctx.fillStyle = "#c80000";
-    ctx.fillRect(0, 0, W, 8);
-    ctx.fillRect(0, H - 48, W, 8);
+    ctx.fillStyle = state.hurt>8 ? "#cc2020" : "#771010";
+    ctx.fillRect(0,22,W,6);
+    ctx.fillRect(0,HUD_Y-6,W,6);
+    ctx.fillRect(0,28,6,HUD_Y-34);
+    ctx.fillRect(W-6,28,6,HUD_Y-34);
   }
   if (state.phase === "intro") drawCut(IMG[C_INTRO], "THE HELLGATE OPENS", "SPACE TO ENTER");
   else if (state.phase === "boss") drawCut(IMG[C_BOSS], "THE BOSS AWAKENS", "SPACE TO FIGHT");
@@ -671,10 +726,10 @@ function render() {
   p = state.player;
   di = fi(p.yaw); dx = LC[di]; dy = LS[di];
   fov = 0.66; planeX = -dy * fov; planeY = dx * fov;
-  pitchOff = p.pitch * H * 0.6;
+  pitchOff = (p.pitch * H * 0.6)|0;
   fillBg(pitchOff);
   drawWalls(p, dx, dy, planeX, planeY, pitchOff);
-  drawSprites(dx, dy, planeX, planeY, pitchOff);
+  drawSprites(dx, dy, pitchOff);
   drawGun();
   drawHUD();
   drawMinimap();
@@ -692,18 +747,19 @@ tbSessionListen("keyup", ku, false);
 tbSessionListen("blur", clearKeys, false);
 // Mouse turns/looks; primary shoots, right walks forward, middle walks back.
 tbSessionListen("mousemove",function(e){
+  if(document.pointerLockElement!==cvs)return;
   state.player.yaw=state.player.yaw+e.movementX*0.003;
   state.player.pitch=Math.max(-0.6,Math.min(0.6,state.player.pitch-e.movementY*0.003));
 });
 tbSessionListen("mousedown",function(e){
-  if(e.button===0){if(state.over)reset();skip();keys.fire=true;fire();}
-  if(e.button===2)keys.up=true;
-  if(e.button===1)keys.dn=true;
+  if(e.button===0){if(state.over)reset();if(state.phase==="play"){keys.fire=true;fire();}else skip();}
+  if(e.button===2)keys.mouseUp=true;
+  if(e.button===1)keys.mouseDn=true;
 });
 tbSessionListen("mouseup",function(e){
   if(e.button===0)keys.fire=false;
-  if(e.button===2)keys.up=false;
-  if(e.button===1)keys.dn=false;
+  if(e.button===2)keys.mouseUp=false;
+  if(e.button===1)keys.mouseDn=false;
 });
 
 fillLut();
@@ -713,66 +769,5 @@ tbSessionFrame(frame);
 
 tbSessionProgram('DOOM3DFI.HTM');
 </script>
-<script data-host="chrome">
-(function () {
-  var cvs = document.getElementById("c");
-  cvs.addEventListener("click", function () {
-    if (document.pointerLockElement !== cvs) cvs.requestPointerLock();
-    if (window.game) { window.game.skip(); }
-  }, false);
-  addEventListener("mousemove", function (e) {
-    var p, lim;
-    if (document.pointerLockElement !== cvs) return;
-    if (!window.state) return;
-    p = window.state.player;
-    p.yaw -= e.movementX * 0.0025;
-    p.pitch -= e.movementY * 0.0025;
-    lim = Math.PI / 2 - 0.05;
-    if (p.pitch > lim) p.pitch = lim;
-    if (p.pitch < -lim) p.pitch = -lim;
-  }, false);
-  var ctx = null, noise = null;
-  function ac() {
-    var AC, i, d;
-    if (ctx) return ctx;
-    AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    ctx = new AC();
-    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    d = noise.getChannelData(0);
-    for (i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    return ctx;
-  }
-  window._chromePlay = function (r) {
-    var a, i, freq, vol, frames, slide, ch, dur, t0, osc, g;
-    a = ac();
-    if (!a || !r || !r.length) return;
-    if (a.state === "suspended") a.resume();
-    t0 = a.currentTime;
-    for (i = 0; i + 4 < r.length; i = i + 5) {
-      freq = r[i]; vol = r[i + 1]; frames = r[i + 2]; slide = r[i + 3]; ch = r[i + 4];
-      if (vol <= 0 || frames <= 0) continue;
-      dur = frames / 60;
-      if (dur < 0.02) dur = 0.02;
-      g = a.createGain();
-      g.gain.setValueAtTime((vol / 15) * 0.1, t0);
-      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-      g.connect(a.destination);
-      if (ch === 3) {
-        osc = a.createBufferSource();
-        osc.buffer = noise;
-        osc.loop = true;
-      } else {
-        osc = a.createOscillator();
-        osc.type = "square";
-        osc.frequency.setValueAtTime(Math.max(20, freq), t0);
-        if (slide) osc.frequency.linearRampToValueAtTime(Math.max(20, freq + slide * frames), t0 + dur);
-      }
-      osc.connect(g);
-      osc.start(t0);
-      osc.stop(t0 + dur);
-    }
-  };
-})();
-</script>
+
 </body></html>

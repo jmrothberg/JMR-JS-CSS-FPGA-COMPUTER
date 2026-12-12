@@ -7,6 +7,11 @@ from hardware_model.js_vm import JsHwVm
 
 def run():
     from functional_model.game_layout import layout
+    aliases = "var s=Math.sin,m=Math.max;function sample(x){return m(s(x),3);}var result=sample(0);"
+    compare(aliases, {"result":3})
+    for ambiguous in ["var s=Math.sin;s=f;s(1)", "var s=Math.sin;function f(s){s(1)}",
+                      "var s=Math.sin;f(s)", "var s=Math.sin;Math.sin=f;s(0)"]:
+        assert layout(ambiguous) == ambiguous
     records = """function sortedCopy(a){var v=a.slice(0);v.sort(function(x,y){return y.z-x.z;});return v;}
     var data=[{z:1},{z:3},{z:2},{z:3},{z:0}];var a=sortedCopy(data);
     var ok=a[0]===data[1]&&a[1]===data[3]&&a[2].z===2&&a[3].z===1&&a[4].z===0;"""

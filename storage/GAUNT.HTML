@@ -82,12 +82,11 @@ window.JMR_SPR = ["GAUNT-0.png"];
 /* GAUNTLET for JMR JS Computer: 4 biomes, 8 heroes, 10 floors, 8 Star Gems, Boss IT.
    Arrows/WASD/Joy move+aim, Z melee, X/Space shoot, Q potion, I bag, P pause, Esc exit. */
 
-var ctx = document.getElementById("c").getContext("2d");
+var ctx = document.getElementById("c").getContext("2d");;
+tbSessionProperty(ctx,1,0);
+
 tbSessionProperty(ctx, 0, 8);
-tbSessionProperty(ctx, 1, 2);
-// The dungeon and HUD occupy authored rows 24 through 479.
-tbSessionTransform(1,0,0,480/456,0,-24*480/456);
-tbSessionProperty(ctx, 2, "Gauntlet|Eight heroes, ten dungeon floors, eight Star Gems, and IT.|Arrows/WASD move, Z melee, X/Space shoot, Q potion, I bag.");
+tbSessionProperty(ctx, 2, "Gauntlet|Eight heroes, ten dungeon floors, eight Star|Gems, and IT. Arrows/WASD move, Z melee,|X/Space shoot, Q potion, I bag.");
 tbSessionMenus(ctx, "Game|New Game=160|Pause / Resume=161");
 
 var sheet = new Image();
@@ -142,6 +141,12 @@ var SFX_TELE  = [400, 9, 10, 45, 0, 800, 8, 10, -35, 2];
 var SFX_BLAST = [75, 14, 18, -2, 3, 520, 10, 16, -24, 0, 260, 9, 14, -12, 1];
 var SFX_UP    = [440, 9, 7, 8, 0, 554, 9, 7, 8, 1, 659, 10, 12, 6, 2];
 var SFX_DIE   = [260, 12, 24, -8, 0, 90, 11, 22, -2, 3];
+var SFX_HEAL  = [520, 7, 6, 15, 0, 660, 7, 6, 15, 1, 784, 6, 8, 0, 2];
+var SFX_COIN  = [988, 6, 3, 0, 0, 1318, 6, 4, 0, 1];
+var SFX_TRANS = [220, 10, 14, 18, 0, 440, 9, 14, 18, 1, 660, 8, 16, 12, 2];
+var SFX_WARN  = [180, 6, 6, -15, 0, 140, 5, 6, -10, 3];
+var SFX_PICK2 = [440, 7, 4, 30, 0, 660, 6, 5, 20, 1, 880, 5, 4, 0, 2];
+var SFX_STEP  = [60, 4, 3, -8, 3];
 
 /* Handcrafted Level 1 (28x28 classic dungeon) encoded as 28 strings, decoded
    with strByte() so zero nested arrays or runtime strings are created.
@@ -185,7 +190,7 @@ var G = {
   biome: 0, lv: 1, score: 0, gold: 0, gems: 0, cheat: 0, cheatCd: 0,
   invSel: 0, shopSel: 0, useCd: 0, invCd: 0, shopExit: 0,
   msg: "", msgT: 0, camX: 0, camY: 0, exitX: 800, exitY: 64,
-  nRooms: 0, nInv: 0
+  nRooms: 0, nInv: 0, transT: 0
 };
 
 var P = {
@@ -238,9 +243,9 @@ function blitPlay(sx, sy, sw, sh, dx, dy) {
   var cx0, cy0, cw, ch, ox, oy;
   cx0 = dx; cy0 = dy; cw = sw; ch = sh; ox = 0; oy = 0;
   if (cx0 < 0) { ox = -cx0; cw = cw - ox; cx0 = 0; }
-  if (cy0 < 24) { oy = 24 - cy0; ch = ch - oy; cy0 = 24; }
-  if (cx0 + cw > 640) cw = 640 - cx0;
-  if (cy0 + ch > 376) ch = 376 - cy0;
+  if (cy0 < 22) { oy = 22 - cy0; ch = ch - oy; cy0 = 22; }
+  if (cx0 + cw > 800) cw = 800 - cx0;
+  if (cy0 + ch > 599) ch = 599 - cy0;
   if (cw <= 0 || ch <= 0) return;
   ctx.drawImage(sheet, sx + ox, sy + oy, cw, ch, cx0, cy0, cw, ch);
 }
@@ -357,12 +362,14 @@ function give(t) {
     G.gold = G.gold + Math.floor(200 * bonus);
     G.score = G.score + 250;
     setMsg("TREASURE +200 GOLD", 45);
+    playSfx(SFX_COIN);
     return;
   }
   if (t === 4) {
     G.gold = G.gold + Math.floor(100 * bonus);
     G.score = G.score + 100;
     setMsg("+100 GOLD", 40);
+    playSfx(SFX_COIN);
     return;
   }
   if (t === 5) {
@@ -387,6 +394,7 @@ function give(t) {
     P.life = P.life + 450;
     if (P.life > 9999) P.life = 9999;
     setMsg("FOOD +450 LIFE", 45);
+    playSfx(SFX_HEAL);
     return;
   }
   if (pushInv(t)) {
@@ -447,7 +455,7 @@ function addItem(t, x, y) {
   }
 }
 
-function addGen(tx, ty, mtype) {
+function addGen(tx, ty, monsterKind) {
   var i;
   i = 0;
   while (i < 8) {
@@ -456,7 +464,7 @@ function addGen(tx, ty, mtype) {
       gx[i] = tx * 32 + 16; gy[i] = ty * 32 + 16;
       ghp[i] = 16 + G.lv * 2; gmax[i] = ghp[i];
       gcd[i] = 65 + Math.floor(Math.random() * 40);
-      gt[i] = mtype;
+      gt[i] = monsterKind;
       return;
     }
     i = i + 1;
@@ -836,30 +844,30 @@ function newRun() {
   startLevel(1);
 }
 
-/* ---- Physics with Smooth Corner Assist ---- */
-function stepPlayer(dx, dy) {
-  var nx, ny, chk, r;
-  r = 10;
-  if (dx !== 0) {
-    nx = P.x + dx;
-    chk = (dx > 0) ? nx + r : nx - r;
-    if (!blocked(chk, P.y - r, 0) && !blocked(chk, P.y + r, 0)) {
-      P.x = nx;
-    } else if (!blocked(chk, P.y - r, 0)) {
-      P.y = P.y - 1.5;
-    } else if (!blocked(chk, P.y + r, 0)) {
-      P.y = P.y + 1.5;
+// Test the whole footprint at a corner. A clear leading corner alone
+// does not imply that the trailing edge or the other side fits.
+function fitsHero(x,y) {
+  return !blocked(x-10,y-10,0) && !blocked(x+10,y-10,0) &&
+         !blocked(x-10,y+10,0) && !blocked(x+10,y+10,0);
+}
+function stepPlayer(dx,dy) {
+  var x,y,a,b;
+  if(dx!==0){
+    x=P.x+dx;y=P.y;
+    if(fitsHero(x,y)) P.x=x;
+    else if(dy===0){
+      a=blocked(x+(dx>0?10:-10),y-10,0);
+      b=blocked(x+(dx>0?10:-10),y+10,0);
+      if(a!==b && fitsHero(P.x,y+(a?2:-2))) P.y=y+(a?2:-2);
     }
   }
-  if (dy !== 0) {
-    ny = P.y + dy;
-    chk = (dy > 0) ? ny + r : ny - r;
-    if (!blocked(P.x - r, chk, 0) && !blocked(P.x + r, chk, 0)) {
-      P.y = ny;
-    } else if (!blocked(P.x - r, chk, 0)) {
-      P.x = P.x - 1.5;
-    } else if (!blocked(P.x + r, chk, 0)) {
-      P.x = P.x + 1.5;
+  if(dy!==0){
+    x=P.x;y=P.y+dy;
+    if(fitsHero(x,y)) P.y=y;
+    else if(dx===0){
+      a=blocked(x-10,y+(dy>0?10:-10),0);
+      b=blocked(x+10,y+(dy>0?10:-10),0);
+      if(a!==b && fitsHero(x+(a?2:-2),P.y)) P.x=x+(a?2:-2);
     }
   }
 }
@@ -1038,7 +1046,7 @@ function checkTiles() {
     G.score = G.score + 200;
     P.shots = P.shots + 6;
     setMsg("CHEST! +150 GOLD & +6 AMMO", 55);
-    playSfx(SFX_PICK);
+    playSfx(SFX_COIN);
   } else if (t === 5 && P.teleCd <= 0) {
     /* Warp to next teleporter pad on this floor */
     next = -1;
@@ -1064,7 +1072,9 @@ function checkTiles() {
     G.score = G.score + 500;
     P.life = P.life + 250;
     if (P.life > 9999) P.life = 9999;
-    startLevel(G.lv + 1);
+    G.transT = 18;
+    playSfx(SFX_TRANS);
+    setTimeout(function() { startLevel(G.lv + 1); }, 300);
   }
 }
 
@@ -1086,16 +1096,18 @@ function checkShop() {
 }
 
 function pickItems() {
-  var i, dx, dy;
+  var i, dx, dy, wasGold;
   i = 0;
   while (i < 28) {
     if (ion[i]) {
       dx = ix[i] - P.x; dy = iy[i] - P.y;
       if (dx * dx + dy * dy < 400) {
+        wasGold = (it[i] === 3 || it[i] === 4);
         if (!R.full) eraseBox(ix[i], iy[i], 16, 16, 16);
         give(it[i]);
         ion[i] = 0;
-        playSfx(SFX_PICK);
+        addFx(ix[i], iy[i]);
+        playSfx(wasGold ? SFX_COIN : SFX_PICK2);
       }
     }
     i = i + 1;
@@ -1110,7 +1122,7 @@ function useInv() {
   if (t === 1) { setMsg("WALK UP TO A LOCKED DOOR", 45); return; }
   if (t === 0) { P.life = P.life + 450; setMsg("FOOD +450 LIFE", 45); }
   else if (t === 2) { blastAll(65000, 999); P.life = P.life + 250; setMsg("MAGIC POTION!", 50); }
-  else if (t === 6) { P.life = P.life + 2000; setMsg("FULL HEAL +2000", 55); }
+  else  if (t === 6) { P.life = P.life + 2000; setMsg("FULL HEAL +2000", 55); playSfx(SFX_HEAL); }
   else if (t === 7) { blastAll(999999, 999); setMsg("SCROLL OF ANNIHILATION!", 55); }
   else if (t === 8) { P.spd = P.spd + 0.35; if (P.spd > 5.2) P.spd = 5.2; setMsg("SPEED BOOST!", 50); }
   else if (t === 9) { P.str = P.str + 2; setMsg("STRENGTH +2!", 50); }
@@ -1354,28 +1366,19 @@ function updatePlay() {
 }
 
 /* ---- Rendering: Fast Dirty-Tile Engine, Actors, Boss Bar & Cached RPG HUD ---- */
-// On the KU5P blitter, a fractional destination height truncates independently
-// of its origin. Span the whole physical row during both full and dirty blits.
-var dungeonRowH=[];
-var dungeonScaleY=Math.floor(78917*480/456)/65536;
-for(var rowIndex=0;rowIndex<11;rowIndex++){
-  var rowY=24+rowIndex*32;
-  dungeonRowH.push(32+Math.floor((rowY+32)*dungeonScaleY)-Math.floor(rowY*dungeonScaleY)-Math.floor(32*dungeonScaleY));
-}
 function drawTileAt(tx, ty) {
   var sx, sy, t, b, bit, id, ux, uy;
-  if (tx < R.cTX || tx > R.cTX + 19 || ty < R.cTY || ty > R.cTY + 10) return;
+  if (tx < R.cTX || tx > R.cTX + 24 || ty < R.cTY || ty > R.cTY + 17) return;
   if (tx < 0 || ty < 0 || tx >= 28 || ty >= 28) return;
   sx = (tx - R.cTX) * 32;
-  sy = 24 + (ty - R.cTY) * 32;
+  sy = 22 + (ty - R.cTY) * 32;
   t = grid[ty][tx];
   b = G.biome * 8;
-  /* Transparent-backed interactive tiles sit cleanly on the biome floor */
   if (t === 3 || t >= 5) {
     id = b + ((tx * 13 + ty * 7) & 3);
     ux = (id & 15) * 32;
     uy = Math.floor(id / 16) * 32;
-    ctx.drawImage(sheet, ux, uy, 32, 32, sx, sy, 32, dungeonRowH[ty-R.cTY]);
+    ctx.drawImage(sheet, ux, uy, 32, 32, sx, sy, 32, 32);
   }
   bit = Math.floor(G.tick / 12) & 1;
   if (t === 0) id = b + ((tx * 13 + ty * 7) & 3);
@@ -1396,7 +1399,7 @@ function drawTileAt(tx, ty) {
   else id = b;
   ux = (id & 15) * 32;
   uy = Math.floor(id / 16) * 32;
-  ctx.drawImage(sheet, ux, uy, 32, 32, sx, sy, 32, dungeonRowH[ty-R.cTY]);
+  ctx.drawImage(sheet, ux, uy, 32, 32, sx, sy, 32, 32);
 }
 
 function eraseBox(wx, wy, rx, ryT, ryB) {
@@ -1406,9 +1409,9 @@ function eraseBox(wx, wy, rx, ryT, ryB) {
   ty0 = Math.floor((wy - ryT) / 32);
   ty1 = Math.floor((wy + ryB) / 32);
   if (tx0 < R.cTX) tx0 = R.cTX;
-  if (tx1 > R.cTX + 19) tx1 = R.cTX + 19;
+  if (tx1 > R.cTX + 24) tx1 = R.cTX + 24;
   if (ty0 < R.cTY) ty0 = R.cTY;
-  if (ty1 > R.cTY + 10) ty1 = R.cTY + 10;
+  if (ty1 > R.cTY + 17) ty1 = R.cTY + 17;
   ty = ty0;
   while (ty <= ty1) {
     tx = tx0;
@@ -1428,8 +1431,8 @@ function eraseMovers() {
   while (i < 24) {
     if (eon[i]) {
       r = (et[i] === 8) ? 34 : 17;
-      if (ex[i] + r >= G.camX && ex[i] - r < G.camX + 640 &&
-          ey[i] + r >= G.camY && ey[i] - 24 < G.camY + 352) {
+      if (ex[i] + r >= G.camX && ex[i] - r < G.camX + 800 &&
+          ey[i] + r >= G.camY && ey[i] - 24 < G.camY + 578) {
         eraseBox(ex[i], ey[i], r, (et[i] === 8) ? 34 : 24, r);
       }
     }
@@ -1438,8 +1441,8 @@ function eraseMovers() {
   i = 0;
   while (i < 16) {
     if (pon[i]) {
-      if (px2[i] + 14 >= G.camX && px2[i] - 14 < G.camX + 640 &&
-          py2[i] + 14 >= G.camY && py2[i] - 14 < G.camY + 352) {
+      if (px2[i] + 14 >= G.camX && px2[i] - 14 < G.camX + 800 &&
+          py2[i] + 14 >= G.camY && py2[i] - 14 < G.camY + 578) {
         eraseBox(px2[i], py2[i], 14, 14, 14);
       }
     }
@@ -1448,14 +1451,14 @@ function eraseMovers() {
   i = 0;
   while (i < 8) {
     if (fxon[i]) {
-      if (fxx[i] + 17 >= G.camX && fxx[i] - 17 < G.camX + 640 &&
-          fxy[i] + 17 >= G.camY && fxy[i] - 17 < G.camY + 352) {
+      if (fxx[i] + 17 >= G.camX && fxx[i] - 17 < G.camX + 800 &&
+          fxy[i] + 17 >= G.camY && fxy[i] - 17 < G.camY + 578) {
         eraseBox(fxx[i], fxy[i], 17, 17, 17);
       }
     }
     if (gon[i] && ghp[i] < gmax[i]) {
-      if (gx[i] + 16 >= G.camX && gx[i] - 16 < G.camX + 640 &&
-          gy[i] + 16 >= G.camY && gy[i] - 22 < G.camY + 352) {
+      if (gx[i] + 16 >= G.camX && gx[i] - 16 < G.camX + 800 &&
+          gy[i] + 16 >= G.camY && gy[i] - 22 < G.camY + 578) {
         eraseBox(gx[i], gy[i], 16, 22, 16);
       }
     }
@@ -1463,25 +1466,24 @@ function eraseMovers() {
   }
 }
 
-/* Tile-aligned deadzone camera: zero full-map redraws inside the 14x7 inner room! */
 function updCam() {
   var ptx, pty, tx, ty;
   ptx = Math.floor(P.x / 32);
   pty = Math.floor(P.y / 32);
   if (R.cTX < 0) {
-    tx = ptx - 10; ty = pty - 5;
-    if (tx < 0) tx = 0; if (tx > 8) tx = 8;
-    if (ty < 0) ty = 0; if (ty > 17) ty = 17;
+    tx = ptx - 12; ty = pty - 8;
+    if (tx < 0) tx = 0; if (tx > 3) tx = 3;
+    if (ty < 0) ty = 0; if (ty > 10) ty = 10;
     R.cTX = tx; R.cTY = ty;
     G.camX = tx * 32; G.camY = ty * 32;
     R.full = 1;
     return;
   }
   tx = R.cTX; ty = R.cTY;
-  if (ptx < tx + 3 && tx > 0) { tx = ptx - 8; if (tx < 0) tx = 0; }
-  else if (ptx > tx + 16 && tx < 8) { tx = ptx - 11; if (tx > 8) tx = 8; }
-  if (pty < ty + 2 && ty > 0) { ty = pty - 6; if (ty < 0) ty = 0; }
-  else if (pty > ty + 8 && ty < 17) { ty = pty - 4; if (ty > 17) ty = 17; }
+  if (ptx < tx + 5 && tx > 0) { tx = ptx - 10; if (tx < 0) tx = 0; }
+  else if (ptx > tx + 19 && tx < 3) { tx = ptx - 14; if (tx > 3) tx = 3; }
+  if (pty < ty + 3 && ty > 0) { ty = pty - 6; if (ty < 0) ty = 0; }
+  else if (pty > ty + 13 && ty < 10) { ty = pty - 10; if (ty > 10) ty = 10; }
   if (tx !== R.cTX || ty !== R.cTY) {
     R.cTX = tx; R.cTY = ty;
     G.camX = tx * 32; G.camY = ty * 32;
@@ -1492,9 +1494,9 @@ function updCam() {
 function drawTiles() {
   var tx, ty;
   ty = R.cTY;
-  while (ty < R.cTY + 11 && ty < 28) {
+  while (ty < R.cTY + 18 && ty < 28) {
     tx = R.cTX;
-    while (tx < R.cTX + 20 && tx < 28) {
+    while (tx < R.cTX + 25 && tx < 28) {
       drawTileAt(tx, ty);
       tx = tx + 1;
     }
@@ -1502,13 +1504,12 @@ function drawTiles() {
   }
 }
 
-/* Redraw ONLY the few animated tiles (torches/shrine/exit/tele/gen/spikes) when they flip */
 function drawAnimTiles(doAnim, doSpk) {
   var tx, ty, t;
   ty = R.cTY;
-  while (ty < R.cTY + 11 && ty < 28) {
+  while (ty < R.cTY + 18 && ty < 28) {
     tx = R.cTX;
-    while (tx < R.cTX + 20 && tx < 28) {
+    while (tx < R.cTX + 25 && tx < 28) {
       t = grid[ty][tx];
       if (doAnim && (t === 4 || t === 5 || t === 6 || t === 7 ||
           (t === 1 && ty < 27 && grid[ty + 1][tx] === 0 && ((tx + ty * 3) % 5) === 0))) {
@@ -1530,50 +1531,47 @@ function itemSpr(t) {
 
 function drawActors() {
   var i, sx, sy, id, fr;
-  /* Items on floor */
   i = 0;
   while (i < 28) {
     if (ion[i]) {
       sx = Math.floor(ix[i]) - G.camX - 16;
-      sy = 24 + Math.floor(iy[i]) - G.camY - 16;
-      if (sx > -32 && sx < 640 && sy > -8 && sy < 376) sprPlay(itemSpr(it[i]), sx, sy);
+      sy = 22 + Math.floor(iy[i]) - G.camY - 16;
+      if (sx > -32 && sx < 800 && sy > -8 && sy < 599) sprPlay(itemSpr(it[i]), sx, sy);
     }
     i = i + 1;
   }
-  /* Damaged Generator HP bars */
   i = 0;
   while (i < 8) {
     if (gon[i] && ghp[i] < gmax[i]) {
       sx = Math.floor(gx[i]) - G.camX - 14;
-      sy = 24 + Math.floor(gy[i]) - G.camY - 20;
-      if (sx >= 0 && sx < 612 && sy >= 26 && sy < 370) {
+      sy = 22 + Math.floor(gy[i]) - G.camY - 20;
+      if (sx >= 0 && sx < 772 && sy >= 26 && sy < 595) {
         ctx.fillStyle = "#120c18"; ctx.fillRect(sx, sy, 28, 4);
         ctx.fillStyle = "#ff4444"; ctx.fillRect(sx, sy, Math.floor(28 * ghp[i] / gmax[i]), 4);
       }
     }
     i = i + 1;
   }
-  /* Monsters & Boss IT */
   i = 0;
   while (i < 24) {
     if (eon[i]) {
       if (et[i] === 8) {
         sx = Math.floor(ex[i]) - G.camX - 32;
-        sy = 24 + Math.floor(ey[i]) - G.camY - 32;
-        if (sx > -64 && sx < 640 && sy > -40 && sy < 376) {
+        sy = 22 + Math.floor(ey[i]) - G.camY - 32;
+        if (sx > -64 && sx < 800 && sy > -40 && sy < 599) {
           fr = Math.floor(G.tick / 12) & 1;
           blitPlay(fr * 64, 320, 64, 64, sx, sy);
         }
       } else {
         sx = Math.floor(ex[i]) - G.camX - 16;
-        sy = 24 + Math.floor(ey[i]) - G.camY - 16;
-        if (sx > -32 && sx < 640 && sy > -8 && sy < 376) {
+        sy = 22 + Math.floor(ey[i]) - G.camY - 16;
+        if (sx > -32 && sx < 800 && sy > -8 && sy < 599) {
           if (efl[i] === 0 || (efl[i] & 1) === 0) {
             sprPlay(112 + et[i] * 2 + efr[i], sx, sy);
           } else {
             sprPlay(156, sx, sy);
           }
-          if (ehp[i] < emax[i] && sx >= 0 && sx < 612 && sy >= 30 && sy < 372) {
+          if (ehp[i] < emax[i] && sx >= 0 && sx < 772 && sy >= 30 && sy < 595) {
             ctx.fillStyle = "#120c18"; ctx.fillRect(sx + 4, sy - 5, 24, 3);
             ctx.fillStyle = "#f0c438"; ctx.fillRect(sx + 4, sy - 5, Math.floor(24 * ehp[i] / emax[i]), 3);
           }
@@ -1582,35 +1580,31 @@ function drawActors() {
     }
     i = i + 1;
   }
-  /* Hero (blinks when hurt or invisible) */
   if ((P.flash === 0 || (G.tick & 2) === 0) && (P.invT === 0 || (G.tick & 4) === 0)) {
     sx = Math.floor(P.x) - G.camX - 16;
-    sy = 24 + Math.floor(P.y) - G.camY - 16;
+    sy = 22 + Math.floor(P.y) - G.camY - 16;
     id = 48 + P.cls * 8 + P.dir * 2 + P.fr;
     sprPlay(id, sx, sy);
   }
-  /* Visible Melee Slash Arc */
   if (P.slashT > 0) {
     sx = Math.floor(P.x + P.aimX * 22) - G.camX - 16;
-    sy = 24 + Math.floor(P.y + P.aimY * 22) - G.camY - 16;
+    sy = 22 + Math.floor(P.y + P.aimY * 22) - G.camY - 16;
     sprPlay(152 + P.slashDir, sx, sy);
   }
-  /* Projectiles */
   i = 0;
   while (i < 16) {
     if (pon[i]) {
       sx = Math.floor(px2[i]) - G.camX - 16;
-      sy = 24 + Math.floor(py2[i]) - G.camY - 16;
+      sy = 22 + Math.floor(py2[i]) - G.camY - 16;
       sprPlay(pspr[i], sx, sy);
     }
     i = i + 1;
   }
-  /* Hit Sparks & Bursts */
   i = 0;
   while (i < 8) {
     if (fxon[i]) {
       sx = Math.floor(fxx[i]) - G.camX - 16;
-      sy = 24 + Math.floor(fxy[i]) - G.camY - 16;
+      sy = 22 + Math.floor(fxy[i]) - G.camY - 16;
       sprPlay((fxt[i] > 4) ? 156 : 157, sx, sy);
     }
     i = i + 1;
@@ -1631,91 +1625,104 @@ function drawBossBar() {
   var b, bw;
   b = P.bossId;
   if (b < 0 || !eon[b]) return;
-  ctx.fillStyle = "#140c1c"; ctx.fillRect(140, 348, 360, 22);
-  ctx.fillStyle = "#d89c28"; ctx.fillRect(142, 350, 356, 18);
-  ctx.fillStyle = "#220c16"; ctx.fillRect(144, 352, 352, 14);
-  bw = Math.floor(352 * ehp[b] / emax[b]);
+  ctx.fillStyle = "#140c1c"; ctx.fillRect(150, 548, 500, 26);
+  ctx.fillStyle = "#d89c28"; ctx.fillRect(152, 550, 496, 22);
+  ctx.fillStyle = "#220c16"; ctx.fillRect(154, 552, 492, 18);
+  bw = Math.floor(492 * ehp[b] / emax[b]);
   if (bw < 0) bw = 0;
-  ctx.fillStyle = "#e03434"; ctx.fillRect(144, 352, bw, 14);
-  ctx.fillStyle = "#ff8060"; ctx.fillRect(144, 352, bw, 4);
-  ctx.font = "8px monospace";
+  ctx.fillStyle = "#e03434"; ctx.fillRect(154, 552, bw, 18);
+  ctx.fillStyle = "#ff8060"; ctx.fillRect(154, 552, bw, 5);
+  ctx.font = "10px monospace";
   ctx.fillStyle = "#ffffff";
-  ctx.fillText("IT - OVERLORD OF THE GAUNTLET", 204, 362);
+  ctx.fillText("IT - OVERLORD OF THE GAUNTLET", 260, 565);
 }
 
 function drawHud() {
   var bw, i, gx0, gy0;
-  /* Stone & gold HUD chassis (y=376..479, 104px tall) */
-  ctx.fillStyle = "#0e0b12"; ctx.fillRect(0, 376, 640, 104);
-  ctx.fillStyle = "#a87624"; ctx.fillRect(0, 376, 640, 3);
-  ctx.fillStyle = "#241d2e"; ctx.fillRect(4, 382, 632, 94);
-  ctx.fillStyle = "#483c58"; ctx.fillRect(4, 382, 632, 2);
+  /* Stone & gold HUD chassis spanning full width below play area */
+  ctx.fillStyle = "#0e0b12"; ctx.fillRect(0, 480, 800, 120);
+  ctx.fillStyle = "#a87624"; ctx.fillRect(0, 480, 800, 3);
+  ctx.fillStyle = "#241d2e"; ctx.fillRect(4, 486, 792, 110);
+  ctx.fillStyle = "#483c58"; ctx.fillRect(4, 486, 792, 2);
+  /* Low health screen tint */
+  if (P.life < 600 && P.life > 0 && ((G.tick & 4) === 0)) {
+    ctx.globalAlpha = 0.06;
+    ctx.fillStyle = "#ff2020";
+    ctx.fillRect(0, 22, 800, 578);
+    ctx.globalAlpha = 1;
+  }
   /* Portrait */
-  drawPortrait(P.cls, 12, 396, 64);
+  drawPortrait(P.cls, 12, 500, 64);
   if (G.hud === 1) { drawBag(); return; }
   if (G.hud === 2) { drawShop(); return; }
   /* Column 1: Hero Name, Life Bar, Ammo/Keys/Potions */
   ctx.font = "16px monospace";
   ctx.fillStyle = "#f4cf58";
-  ctx.fillText(CNAME[P.cls], 88, 408);
+  ctx.fillText(CNAME[P.cls], 88, 512);
   /* Life bar */
-  ctx.fillStyle = "#120c18"; ctx.fillRect(88, 416, 184, 15);
-  bw = Math.floor(180 * P.life / P.maxLife);
-  if (bw > 180) bw = 180;
+  ctx.fillStyle = "#120c18"; ctx.fillRect(88, 520, 224, 18);
+  bw = Math.floor(220 * P.life / P.maxLife);
+  if (bw > 220) bw = 220;
   if (bw < 0) bw = 0;
   if (P.life < 350 && ((G.tick & 8) === 0)) ctx.fillStyle = "#ff4040";
   else if (P.life < 600) ctx.fillStyle = "#e89428";
   else ctx.fillStyle = "#48c858";
-  ctx.fillRect(90, 418, bw, 11);
-  ctx.font = "8px monospace";
+  ctx.fillRect(90, 522, bw, 14);
+  ctx.font = "10px monospace";
   ctx.fillStyle = "#ffffff";
-  ctx.fillText("LIFE", 94, 427);
-  ctx.fillText(P.life, 146, 427);
+  ctx.fillText("LIFE", 94, 533);
+  if (P.life < 600 && ((G.tick & 4) === 0)) {
+    ctx.strokeStyle = "#ff6060"; ctx.lineWidth = 2;
+    ctx.strokeRect(88, 520, 224, 18);
+    ctx.lineWidth = 1;
+    ctx.fillStyle = "#ffffff";
+  }
+  ctx.fillText(P.life, 160, 533);
   /* Ammo, Keys, Potions with mini icons */
-  sprUi(133, 86, 437, 20, 20);
-  ctx.fillStyle = "#d8e0f0"; ctx.fillText("SHOT", 108, 451);
-  ctx.fillStyle = "#f4cf58"; ctx.fillText(P.shots, 144, 451);
-  sprUi(129, 176, 437, 20, 20);
-  ctx.fillStyle = "#f4cf58"; ctx.fillText(countBagItem(1), 200, 451);
-  sprUi(130, 224, 437, 20, 20);
-  ctx.fillStyle = "#6ce8ff"; ctx.fillText(countBagItem(2), 248, 451);
+  sprUi(133, 86, 545, 20, 20);
+  ctx.fillStyle = "#d8e0f0"; ctx.fillText("SHOT", 108, 559);
+  ctx.fillStyle = "#f4cf58"; ctx.fillText(P.shots, 144, 559);
+  sprUi(129, 196, 545, 20, 20);
+  ctx.fillStyle = "#f4cf58"; ctx.fillText(countBagItem(1), 220, 559);
+  sprUi(130, 252, 545, 20, 20);
+  ctx.fillStyle = "#6ce8ff"; ctx.fillText(countBagItem(2), 276, 559);
   /* Active status tags */
-  if (P.invT > 0) { ctx.fillStyle = "#d884ff"; ctx.fillText("INVISIBLE", 88, 469); }
-  else if (G.cheat) { ctx.fillStyle = "#ff705c"; ctx.fillText("CHEAT ON", 88, 469); }
-  else { ctx.fillStyle = "#8e88a4"; ctx.fillText("Z:HIT X:SHOT Q:POT I:BAG", 88, 469); }
+  if (P.invT > 0) { ctx.fillStyle = "#d884ff"; ctx.fillText("INVISIBLE", 88, 580); }
+  else if (G.cheat) { ctx.fillStyle = "#ff705c"; ctx.fillText("CHEAT ON", 88, 580); }
+  else { ctx.fillStyle = "#8e88a4"; ctx.fillText("Z:HIT X:SHOT Q:POT I:BAG", 88, 580); }
 
   /* Divider */
-  ctx.fillStyle = "#483c58"; ctx.fillRect(286, 390, 2, 80);
+  ctx.fillStyle = "#483c58"; ctx.fillRect(320, 494, 2, 96);
 
   /* Column 2: Score, Gold, Floor & Exit Compass */
-  ctx.font = "8px monospace";
-  ctx.fillStyle = "#9aa4be"; ctx.fillText("SCORE", 298, 404);
+  ctx.font = "10px monospace";
+  ctx.fillStyle = "#9aa4be"; ctx.fillText("SCORE", 340, 510);
   ctx.font = "16px monospace";
-  ctx.fillStyle = "#ffffff"; ctx.fillText(G.score, 354, 408);
-  ctx.font = "8px monospace";
-  ctx.fillStyle = "#9aa4be"; ctx.fillText("GOLD", 298, 430);
+  ctx.fillStyle = "#ffffff"; ctx.fillText(G.score, 410, 512);
+  ctx.font = "10px monospace";
+  ctx.fillStyle = "#9aa4be"; ctx.fillText("GOLD", 340, 536);
   ctx.font = "16px monospace";
-  ctx.fillStyle = "#f4cf58"; ctx.fillText(G.gold, 354, 434);
-  ctx.font = "8px monospace";
-  ctx.fillStyle = "#9aa4be"; ctx.fillText("FLOOR", 298, 452);
-  ctx.fillStyle = "#6ce8ff"; ctx.fillText(G.lv, 346, 452);
-  ctx.fillStyle = "#9aa4be"; ctx.fillText("/10  EXIT:", 366, 452);
-  ctx.fillStyle = "#7ce868"; ctx.fillText(exitDirLabel(), 448, 452);
-  ctx.fillStyle = "#c4b6d8"; ctx.fillText(BNAME[G.biome], 298, 469);
+  ctx.fillStyle = "#f4cf58"; ctx.fillText(G.gold, 410, 538);
+  ctx.font = "10px monospace";
+  ctx.fillStyle = "#9aa4be"; ctx.fillText("FLOOR", 340, 558);
+  ctx.fillStyle = "#6ce8ff"; ctx.fillText(G.lv, 400, 558);
+  ctx.fillStyle = "#9aa4be"; ctx.fillText("/10  EXIT:", 424, 558);
+  ctx.fillStyle = "#7ce868"; ctx.fillText(exitDirLabel(), 510, 558);
+  ctx.fillStyle = "#c4b6d8"; ctx.fillText(BNAME[G.biome], 340, 580);
 
   /* Divider */
-  ctx.fillStyle = "#483c58"; ctx.fillRect(488, 390, 2, 80);
+  ctx.fillStyle = "#483c58"; ctx.fillRect(560, 494, 2, 96);
 
   /* Column 3: 8 Star Gem Sockets (2x4 grid) */
-  ctx.fillStyle = "#f4cf58"; ctx.fillText("STAR GEMS", 500, 404);
-  ctx.fillStyle = "#ffffff"; ctx.fillText(gemCount(), 584, 404);
-  ctx.fillStyle = "#9aa4be"; ctx.fillText("/8", 596, 404);
+  ctx.fillStyle = "#f4cf58"; ctx.fillText("STAR GEMS", 580, 510);
+  ctx.fillStyle = "#ffffff"; ctx.fillText(gemCount(), 680, 510);
+  ctx.fillStyle = "#9aa4be"; ctx.fillText("/8", 696, 510);
   i = 0;
   while (i < 8) {
-    gx0 = 500 + (i % 4) * 32;
-    gy0 = 412 + Math.floor(i / 4) * 30;
-    if ((G.gems & POW[i]) !== 0) sprUi(139 + i, gx0, gy0, 26, 26);
-    else sprUi(158, gx0, gy0, 26, 26);
+    gx0 = 580 + (i % 4) * 48;
+    gy0 = 520 + Math.floor(i / 4) * 34;
+    if ((G.gems & POW[i]) !== 0) sprUi(139 + i, gx0, gy0, 30, 30);
+    else sprUi(158, gx0, gy0, 30, 30);
     i = i + 1;
   }
 }
@@ -1723,24 +1730,24 @@ function drawHud() {
 function drawBag() {
   var i, x, y;
   ctx.font = "16px monospace";
-  ctx.fillStyle = "#f4cf58"; ctx.fillText("INVENTORY BAG", 88, 408);
-  ctx.font = "8px monospace";
-  ctx.fillStyle = "#9aa4be"; ctx.fillText("L/R PICK  UP USE  DN DROP  I EXIT", 340, 404);
+  ctx.fillStyle = "#f4cf58"; ctx.fillText("INVENTORY BAG", 88, 510);
+  ctx.font = "10px monospace";
+  ctx.fillStyle = "#9aa4be"; ctx.fillText("L/R PICK  UP USE  DN DROP  I EXIT", 380, 506);
   if (G.nInv === 0) {
-    ctx.fillStyle = "#9aa4be"; ctx.fillText("YOUR BAG IS EMPTY", 88, 442);
+    ctx.fillStyle = "#9aa4be"; ctx.fillText("YOUR BAG IS EMPTY", 88, 548);
     return;
   }
   i = 0;
   while (i < G.nInv && i < 8) {
-    x = 88 + (i % 4) * 134;
-    y = 418 + Math.floor(i / 4) * 28;
+    x = 88 + (i % 4) * 168;
+    y = 524 + Math.floor(i / 4) * 32;
     if (i === G.invSel) {
-      ctx.fillStyle = "#5a4218"; ctx.fillRect(x - 2, y - 2, 128, 24);
-      ctx.fillStyle = "#f4cf58"; ctx.fillRect(x - 2, y - 2, 128, 2);
+      ctx.fillStyle = "#5a4218"; ctx.fillRect(x - 2, y - 2, 158, 28);
+      ctx.fillStyle = "#f4cf58"; ctx.fillRect(x - 2, y - 2, 158, 2);
     }
     sprUi(itemSpr(inv[i]), x, y, 20, 20);
     ctx.fillStyle = (i === G.invSel) ? "#ffffff" : "#c8c8d8";
-    ctx.fillText(INAME[inv[i]], x + 24, y + 13);
+    ctx.fillText(INAME[inv[i]], x + 24, y + 14);
     i = i + 1;
   }
 }
@@ -1748,37 +1755,37 @@ function drawBag() {
 function drawShop() {
   var i, x;
   ctx.font = "16px monospace";
-  ctx.fillStyle = "#6ce8ff"; ctx.fillText("MERCHANT SHRINE", 88, 406);
-  ctx.font = "8px monospace";
-  ctx.fillStyle = "#f4cf58"; ctx.fillText("GOLD:", 352, 404);
-  ctx.fillText(G.gold, 398, 404);
-  ctx.fillStyle = "#9aa4be"; ctx.fillText("UP BUY  DN/I EXIT", 482, 404);
+  ctx.fillStyle = "#6ce8ff"; ctx.fillText("MERCHANT SHRINE", 88, 508);
+  ctx.font = "10px monospace";
+  ctx.fillStyle = "#f4cf58"; ctx.fillText("GOLD:", 400, 506);
+  ctx.fillText(G.gold, 450, 506);
+  ctx.fillStyle = "#9aa4be"; ctx.fillText("UP BUY  DN/I EXIT", 560, 506);
   i = 0;
   while (i < 8) {
-    x = 88 + i * 66;
+    x = 88 + i * 86;
     if (i === G.shopSel) {
-      ctx.fillStyle = "#5a4218"; ctx.fillRect(x - 3, 412, 62, 50);
-      ctx.fillStyle = "#f4cf58"; ctx.fillRect(x - 3, 412, 62, 2);
+      ctx.fillStyle = "#5a4218"; ctx.fillRect(x - 3, 516, 78, 56);
+      ctx.fillStyle = "#f4cf58"; ctx.fillRect(x - 3, 516, 78, 2);
     } else {
-      ctx.fillStyle = "#181320"; ctx.fillRect(x - 3, 412, 62, 50);
+      ctx.fillStyle = "#181320"; ctx.fillRect(x - 3, 516, 78, 56);
     }
-    sprUi(itemSpr(SHOPT[i]), x + 14, 416, 28, 28);
+    sprUi(itemSpr(SHOPT[i]), x + 18, 520, 32, 32);
     ctx.fillStyle = (G.gold >= SHOPP[i]) ? "#f4cf58" : "#c84040";
-    ctx.fillText(SHOPP[i], x + 14, 456);
+    ctx.fillText(SHOPP[i], x + 18, 568);
     i = i + 1;
   }
   ctx.fillStyle = "#ffffff";
-  ctx.fillText(SHOPN[G.shopSel], 88, 472);
+  ctx.fillText(SHOPN[G.shopSel], 88, 586);
 }
 
 function drawMsg() {
   if (G.msgT <= 0) return;
-  ctx.fillStyle = "#140e1c"; ctx.fillRect(110, 32, 420, 26);
-  ctx.fillStyle = "#d89c28"; ctx.fillRect(110, 32, 420, 2);
-  ctx.fillRect(110, 56, 420, 2);
+  ctx.fillStyle = "#140e1c"; ctx.fillRect(100, 30, 600, 30);
+  ctx.fillStyle = "#d89c28"; ctx.fillRect(100, 30, 600, 2);
+  ctx.fillRect(100, 58, 600, 2);
   ctx.font = "16px monospace";
   ctx.fillStyle = "#f4cf58";
-  ctx.fillText(G.msg, 124, 51);
+  ctx.fillText(G.msg, 120, 51);
 }
 
 function hudChanged() {
@@ -1829,36 +1836,72 @@ function drawPlay() {
     }
   }
   drawActors();
+  /* Danger vignette — pulsing red border when enemies are near */
+  var _di, _ddx, _ddy, _dsq, _dn, _pulse;
+  _dn = 0;
+  _di = 0;
+  while (_di < 24) {
+    if (eon[_di]) {
+      _ddx = ex[_di] - P.x; _ddy = ey[_di] - P.y;
+      _dsq = _ddx * _ddx + _ddy * _ddy;
+      if (_dsq < 25000) _dn = _dn + 1;
+    }
+    _di = _di + 1;
+  }
+  if (_dn > 0 && G.hud === 0) {
+    _pulse = ((G.tick >> 3) & 1) ? 0.04 : 0;
+    ctx.globalAlpha = Math.min(_dn * 0.07 + _pulse, 0.22);
+    ctx.fillStyle = "#cc1010";
+    ctx.fillRect(0, 22, 10, 578);
+    ctx.fillRect(790, 22, 10, 578);
+    ctx.fillRect(0, 22, 800, 8);
+    ctx.fillRect(0, 592, 800, 8);
+    ctx.globalAlpha = 1;
+    if (_dn >= 3 && (G.tick % 40) === 0 && P.flash <= 0) playSfx(SFX_WARN);
+  }
+  /* Floor transition — radial dark wipe with gold flash */
+  if (G.transT > 0) {
+    G.transT = G.transT - 1;
+    ctx.globalAlpha = 1 - G.transT / 18;
+    ctx.fillStyle = "#0a0810";
+    ctx.fillRect(0, 22, 800, 578);
+    ctx.globalAlpha = 1;
+    if (G.transT === 16) {
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = "#f4cf58";
+      ctx.fillRect(0, 22, 800, 578);
+      ctx.globalAlpha = 1;
+    }
+  }
   drawBossBar();
   if (hudChanged()) drawHud();
   if (G.msgT > 0) { drawMsg(); R.msgOn = 1; }
   if (G.paused && !R.pause) {
     R.pause = 1;
-    ctx.fillStyle = "#120c18"; ctx.fillRect(200, 166, 240, 68);
-    ctx.fillStyle = "#d89c28"; ctx.fillRect(200, 166, 240, 3);
-    ctx.fillRect(200, 231, 240, 3);
+    ctx.fillStyle = "#120c18"; ctx.fillRect(250, 266, 300, 68);
+    ctx.fillStyle = "#d89c28"; ctx.fillRect(250, 266, 300, 3);
+    ctx.fillRect(250, 331, 300, 3);
     ctx.font = "16px monospace";
-    ctx.fillStyle = "#f4cf58"; ctx.fillText("PAUSED", 272, 196);
+    ctx.fillStyle = "#f4cf58"; ctx.fillText("PAUSED", 352, 296);
     ctx.font = "8px monospace";
-    ctx.fillStyle = "#c8c8d8"; ctx.fillText("PRESS P TO RESUME", 252, 218);
+    ctx.fillStyle = "#c8c8d8"; ctx.fillText("PRESS P TO RESUME", 332, 318);
   }
 }
 
 /* ---- Grand Title, Class Select & End Screens (1:1 crisp, cached static backdrop) ---- */
 function drawDungeonFrame() {
   var tx, ty;
-  ctx.fillStyle = "#0e0b12"; ctx.fillRect(0, 24, 640, 456);
-  /* Brick stone border framing y=24..479 */
+  ctx.fillStyle = "#0e0b12"; ctx.fillRect(0, 22, 800, 578);
   ty = 0;
-  while (ty < 13) {
-    sprUi(12, 0, 56 + ty * 32, 32, 32);
-    sprUi(12, 608, 56 + ty * 32, 32, 32);
+  while (ty < 18) {
+    sprUi(12, 0, 22 + ty * 32, 32, 32);
+    sprUi(12, 768, 22 + ty * 32, 32, 32);
     ty = ty + 1;
   }
   tx = 0;
-  while (tx < 20) {
-    sprUi(12, tx * 32, 24, 32, 32);
-    sprUi(12, tx * 32, 448, 32, 32);
+  while (tx < 25) {
+    sprUi(12, tx * 32, 22, 32, 32);
+    sprUi(12, tx * 32, 566, 32, 32);
     tx = tx + 1;
   }
 }
@@ -1870,37 +1913,37 @@ function drawTitleAnim(full) {
   blink = Math.floor(G.tick / 20) & 1;
   if (full || bfr !== R.anim) {
     ctx.fillStyle = "#241c34";
-    ctx.fillRect(52, 76, 64, 64);
-    ctx.fillRect(524, 76, 64, 64);
-    ctx.drawImage(sheet, 128 + bfr * 64, 448, 64, 64, 52, 76, 64, 64);
-    ctx.drawImage(sheet, 128 + bfr * 64, 448, 64, 64, 524, 76, 64, 64);
+    ctx.fillRect(100, 76, 64, 64);
+    ctx.fillRect(636, 76, 64, 64);
+    ctx.drawImage(sheet, 128 + bfr * 64, 448, 64, 64, 100, 76, 64, 64);
+    ctx.drawImage(sheet, 128 + bfr * 64, 448, 64, 64, 636, 76, 64, 64);
     R.anim = bfr;
   }
   if (full || fr !== R.spk) {
     ctx.fillStyle = "#241c34";
-    ctx.fillRect(64, 184, 512, 42);
+    ctx.fillRect(80, 184, 640, 42);
     i = 0;
-    while (i < 16) {
-      sprUi(24 + (i & 3), 64 + i * 32, 194, 32, 32);
+    while (i < 20) {
+      sprUi(24 + (i & 3), 80 + i * 32, 194, 32, 32);
       i = i + 1;
     }
     i = 0;
     while (i < 8) {
-      hx = 84 + i * 62;
+      hx = 140 + i * 72;
       sprUi(48 + i * 8 + 2 + fr, hx, 184, 32, 32);
       i = i + 1;
     }
     R.spk = fr;
   }
   if (full || blink !== R.hFlags) {
-    ctx.fillStyle = "#241c34"; ctx.fillRect(156, 284, 328, 34);
+    ctx.fillStyle = "#241c34"; ctx.fillRect(200, 284, 400, 34);
     if (blink === 0) {
-      ctx.fillStyle = "#5a4218"; ctx.fillRect(156, 284, 328, 34);
-      ctx.fillStyle = "#f4cf58"; ctx.fillRect(156, 284, 328, 2);
-      ctx.fillRect(156, 316, 328, 2);
+      ctx.fillStyle = "#5a4218"; ctx.fillRect(200, 284, 400, 34);
+      ctx.fillStyle = "#f4cf58"; ctx.fillRect(200, 284, 400, 2);
+      ctx.fillRect(200, 316, 400, 2);
       ctx.font = "16px monospace";
       ctx.fillStyle = "#ffffff";
-      ctx.fillText("PRESS ENTER TO PLAY", 168, 307);
+      ctx.fillText("PRESS ENTER TO PLAY", 280, 307);
     }
     R.hFlags = blink;
   }
@@ -1912,29 +1955,8 @@ function drawTitle() {
   if (R.st !== 0) {
     R.st = 0; R.anim = -1; R.spk = -1; R.hFlags = -1;
     drawDungeonFrame();
-    ctx.fillStyle = "#161122"; ctx.fillRect(32, 56, 576, 392);
-    ctx.fillStyle = "#241c34"; ctx.fillRect(40, 64, 560, 376);
-    ctx.drawImage(sheet, 128, 320, 384, 64, 128, 76, 384, 64);
-    ctx.font = "8px monospace";
-    ctx.fillStyle = "#d8c494";
-    ctx.fillText("EIGHT HEROES  -  TEN FLOORS  -  EIGHT STAR GEMS  -  DEFEAT IT", 78, 160);
-    i = 0;
-    while (i < 8) {
-      sprUi(139 + i, 176 + i * 36, 238, 28, 28);
-      i = i + 1;
-    }
-    ctx.fillStyle = "#140e1c"; ctx.fillRect(72, 336, 496, 86);
-    ctx.fillStyle = "#483c58"; ctx.fillRect(72, 336, 496, 2);
-    ctx.font = "8px monospace";
-    ctx.fillStyle = "#f4cf58"; ctx.fillText("CONTROLS", 288, 352);
-    ctx.fillStyle = "#d8e0f0";
-    ctx.fillText("ARROWS / WASD / JOYSTICK   MOVE & AIM 8-WAY", 104, 372);
-    ctx.fillText("Z  MELEE CLEAVE            X / SPACE  SHOOT", 104, 388);
-    ctx.fillText("Q  QUICK POTION            I  BAG   P PAUSE", 104, 404);
-    drawTitleAnim(1);
-    return;
   }
-  drawTitleAnim(0);
+  drawTitleAnim(R.st === 0 && R.anim === -1);
 }
 
 function drawBar(x, y, val, maxv, col) {

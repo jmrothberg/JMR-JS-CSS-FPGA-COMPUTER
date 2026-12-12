@@ -9,12 +9,12 @@ root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root))
 from tools.compile_js import compile_html_text, encode_html_chunk
 from functional_model.jsb_format import ProgramImage
-from hardware_model.js_vm import JsHwVm, value_unpack_number
+from hardware_model.js_vm import JsHwVm, value_unpack_number, value_payload
 from tools.make_sd_image import open_volume
 from runtime.sim_backend import SimBackend
 from runtime.backend import parse_status_kv
 
-def walk_from_title(card):
+def walk_from_title(card, pickup=False, jump=None):
     machine = JsHwVm()
     machine.load_blob(open_volume(card).read_file("CBDNKF.JSH"))
 
@@ -33,7 +33,15 @@ def walk_from_title(card):
         key(13, "Enter", False)
     assert machine.globals["gameState"] == "game"
     key(39, "ArrowRight", True)
-    for _ in range(480):
+    for step in range(480):
+        if pickup and step in (80,91):
+            key(32, " ", step == 80)
+        if jump and step == 365:
+            key(32, " ", True)
+        if jump == "tap" and step == 369:
+            key(32, " ", False)
+        if jump and step == 390:
+            assert machine.globals["_mdy"] < 580, "no jump before first ladder"
         if machine.globals["_mdx"] >= 1105:
             break
         frame()
@@ -46,8 +54,16 @@ def walk_from_title(card):
 
     empty_landing = upper_landing()
     menu = bytes(machine.canvas.back[:22*800])
+    def swing_time():
+        hammer = machine._value_objects[value_payload(machine.globals["hammer"])]
+        return value_unpack_number(hammer[machine._value_strings.index("time")])
+    if pickup:
+        assert swing_time() > 0, "jump missed hammer"
+    else:
+        assert swing_time() == 0, "unexpected hammer"
     key(38, "ArrowUp", True)
     frame(5)
+    assert swing_time() == 0, "failed to drop hammer on ladder"
     y = machine.globals["_mdy"]
     assert 575 < y < 590, y
     key(38, "ArrowUp", False)
@@ -60,13 +76,15 @@ def walk_from_title(card):
     key(38, "ArrowUp", True)
     frame(42)
     assert abs(machine.globals["_mdy"] - 523) < 1
+    if jump == "held":
+        key(32, " ", False)
     assert upper_landing() != empty_landing, "player never appeared on the upper girder"
     assert bytes(machine.canvas.back[:22*800]) == menu
     key(38, "ArrowUp", False)
     key(37, "ArrowLeft", True)
     frame(26)
     assert machine.globals["_mdx"] < 1090 and 517 < machine.globals["_mdy"] < 527
-    print("PASS released JSH from title: walk to ladder edge, climb, hold, descend, resume and walk off on the upper girder", flush=True)
+    print("PASS title to upper girder, climb, hold, descend, resume and walk off, hammer =", pickup, "jump =", jump, flush=True)
 
 
 def check(work):
@@ -87,12 +105,13 @@ hammerStep(game.mario,100);
 game.barrels.push(new Barrel(hammer.x,hammer.y,27,42));
 game.updateBarrels(16);game.updateBarrels(16);game.loseLife();
 probeScore=game.score;probeLife=game.lives;
-game.mario.x=1106;game.mario.y=596;
+game.mario.x=1000;game.mario.y=599;
 game.mario.keys.w.pressed=true;game.updateMario(16);
 game.mario.keys.space.pressed=true;game.updateMario(16);
-probeLocked=(!game.mario.isJumping && !game.mario.currentLadder && game.mario.y==596)?1:0;
+probeLocked=(!game.mario.isJumping && !game.mario.currentLadder && hammer.time>0)?1:0;
 game.mario.keys.space.pressed=false;game.mario.keys.w.pressed=false;
 hammerStep(game.mario,10000);probeExpired=hammer.time==0?1:0;
+game.mario.x=1106;game.mario.y=596;
 """
     source=source.replace("tbSessionProgram('CBDNKF.HTM');",probe+"tbSessionProgram('CBDNKF.HTM');")
     title=work/"LADDER.JSH"
@@ -121,6 +140,8 @@ hammerStep(game.mario,10000);probeExpired=hammer.time==0?1:0;
             sim._rpc("KEYEVT 13 1 13");settle()
             sim._rpc("KEYEVT 13 0 0");settle()
         assert peek("_mdx")==1106 and 595<=peek("_mdy")<=597
+        sim._rpc("KEYEVT 32 1 32");settle()
+        assert peek("_mdy")<596, "jump did not begin"
         sim._rpc("KEYEVT 38 1 0")
         for _ in range(6):settle()
         assert 575<peek("_mdy")<590,peek("_mdy")
@@ -131,9 +152,12 @@ hammerStep(game.mario,10000);probeExpired=hammer.time==0?1:0;
         for _ in range(34):settle()
         y=peek("_mdy")
         assert 522<=y<=524,y
-        print("PASS RTL Up-arrow from the visible edge; release holds the rung and holding Up reaches the upper girder", flush=True)
+        print("PASS RTL jump into ladder with Space held, hold rung, climb and stop on upper girder", flush=True)
     finally:sim.shutdown()
 
 if __name__=="__main__":
     walk_from_title(Path(os.environ.get("JMR_CARD_IMG") or root/"build/development.img"))
+    walk_from_title(Path(os.environ.get("JMR_CARD_IMG") or root/"build/development.img"), pickup=True)
+    for jump in ("tap", "held"):
+        walk_from_title(Path(os.environ.get("JMR_CARD_IMG") or root/"build/development.img"), jump=jump)
     with tempfile.TemporaryDirectory() as tmp:check(Path(tmp))

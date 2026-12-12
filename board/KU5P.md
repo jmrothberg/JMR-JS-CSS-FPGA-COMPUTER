@@ -17,26 +17,27 @@ The pixel clock target is 40 MHz with a 1056 × 628 total raster, positive sync 
 
 ## Game enhancements
 
-The 800 × 600 display reserves rows 0–21 for Finder menus. Games and graphics demos use the remaining **800 × 578** pixels, including their title screens and HUDs. These games select viewport 2 with `tbSessionProperty(ctx,1,2)`. The Toolbox applies the same coordinate mapping to drawing and pointer input. Game logic continues to use the original distances, speeds and collision boxes.
+All games use one 800 × 600 canvas and viewport 0. The shared Toolbox clips gameplay to rows 22–599 and delivers unscaled pointer positions and deltas. Background copies use the same physical coordinates. A game must fit its own saved rectangles into the available staging arena. See the [game review](../GAME_SPEED.md).
 
 | Game on the KU5P disk | Enhancement |
 |---|---|
-| Donkey Kong | Two collectible hammers on the barrel stage. Mario or Luigi swings automatically for nine seconds. A hammer-head hit smashes a barrel for 300 points. Jumping and climbing resume when the hammer expires. Press Up while overlapping a ladder to grab it, release to hold a rung, and use Down to descend. The drawn rungs meet both girders. Score and lives occupy their own strip above the girders. |
-| Pac-Man | The maze, pellets, ghosts and score panel fill the larger layout. The saved maze uses physical pixels so eating a dot or losing a life restores the right patch. |
+| Donkey Kong | Two collectible hammers on the barrel stage. Mario or Luigi swings automatically for up to nine seconds. A hammer-head hit smashes a barrel for 300 points. Climbing releases the hammer. A held jump extends the leap and does not trigger another jump on landing. Press Up while overlapping a ladder to grab it, release to hold a rung, and use Down to descend. The drawn rungs meet both girders. Score and lives occupy their own strip below the girders. |
+| Pac-Man | Tap a direction before an intersection to turn at its center. Reverse within a corridor at any time. The saved maze uses physical pixels so eating a dot or losing a life restores the right patch. |
 | Centipede | The mushroom field, blaster band and lives display scale together. Mouse aiming tracks the enlarged field, including its edges. |
-| Mr. Do! | The digging grid, cherries, apples, monsters and EXTRA display share the enlarged layout. Each dug cell updates the corresponding background pixels. |
-| Space Invaders | The formation, bunkers, saucer, cannon and score display scale together. Mouse movement covers the expanded firing line. |
+| Mr. Do! | All 26 rows fit in a 480 × 520 playfield with 20-pixel cells. Each dug cell updates the corresponding background pixels. High scores save on scene changes and game over. |
+| Space Invaders | The formation, bunkers, saucer, cannon and score display scale together. Mouse movement covers the expanded firing line. The last invader starts the next-wave countdown once. |
 | Asteroids | The ship, rocks and shots use the larger field while keeping their original turning radius and wraparound. |
 | Missile Command | Cities and incoming missiles span the wider skyline. The crosshair and explosion centers follow the same mapping as the pointer. |
 | Bomberman | The maze, bombs and flame corridors enlarge together, maintaining the original tile-based blast distances. |
-| MK Big | Both players fight on an enlarged stage. The arena behind moving fighters and round announcements is restored at display resolution. |
+| MK Big | Both players fight on an enlarged stage. The full arena blits directly from its artwork sheet. |
 | MK Big CPU | The same stage treatment covers the computer opponent and ranged attacks, including ice and fire shots. |
 | Field Run | The tower grid and build sidebar fill the display. Mouse placement, range outlines and path markers align with the enlarged cells. |
 | Fantasy Chess | The animated board and captured-piece display scale together. Mouse selection uses the displayed square under the pointer. |
 | Gauntlet | The dungeon, inventory, shop and hero selection use the area below the menu, with a single top margin. |
 | Prince B | Rooms, characters, traps, hints and the health display enlarge together. The Apple II movement tables still control the prince. |
-| Doom 3D | Corridors, enemies, weapon and status display share the larger view. Relative mouse input scales with the view. |
-| Mindcraft 3D | The block world, crosshair, hotbar and crafting interface use the expanded display. Mouse look and item selection follow it. |
+| Doom 3D | Corridors, enemies, weapon and status display share the larger view. Mouse input uses native pixels. |
+| Minecraft | Mine and place textured blocks, craft, toggle flight and change the time of day. |
+| Starwars | Fly through twelve gates and clear patrols. Use arrows to steer, Space to fire and R to restart. |
 | Aurora | The shooter, enemies, projectiles and status display use the full game area. |
 | Tank | The arena, vehicles and projectiles scale together, retaining the existing collision geometry. |
 | Two Boxes / Sixteen Boxes | Both Finder graphics demos use the game viewport, including their labels. |
@@ -117,6 +118,6 @@ The JavaScript clock rises every two fabric cycles. After two synchronization st
 
 The separate clock-domain report flags the held audio payload, reset into the HDMI initialization controller, and independent reset synchronizers in the pixel domain. These findings are recorded for board qualification. Software and digital simulation cannot validate power-on behavior, HDMI link integrity or the external RAM signal margins on a particular assembly.
 
-The audited image contains 48 executable programs, 45 linked to resident Toolbox identity `584053bb`. The Toolbox is loaded from that disk on boot. The bitmap transport and external-memory operations live in the FPGA. Changing software copy policy or a drawing helper requires reminting the Toolbox, relinking its clients and rebooting. Adding a new native memory operation requires matching RTL.
+The audited image contains 48 executable programs, 45 linked to resident Toolbox identity `8e0e8657`. The Toolbox is loaded from that disk on boot. The bitmap transport and external-memory operations live in the FPGA. Changing software copy policy or a drawing helper requires reminting the Toolbox, relinking its clients and rebooting. Adding a new native memory operation requires matching RTL.
 
 For another computer, extract the release package, enter `JS_KU5P` and run `shasum -a 256 -c SHA256SUMS` to verify the files. Install the Python requirements and Verilator, and run `make gui`. The archive includes the KU5P source, the matching disk and the board bitstream.

@@ -8055,7 +8055,7 @@ module jmr_js_vm_exec64 (
                                         vdiv_den_n = nb;
                                         vdiv_rem_n = 54'd0;
                                         vdiv_quot_n = 107'd0;
-                                        vdiv_count_n = 8'd107;
+                                        vdiv_count_n = 8'd27; // 54 fraction bits, radix 4
                                         vdiv_exp_n =
                                             v64_unbiased_exp(aa[62:52], sha)
                                           - v64_unbiased_exp(bb[62:52], shb);

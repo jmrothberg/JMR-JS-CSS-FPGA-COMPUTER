@@ -1,13 +1,13 @@
 <!-- jmr-clean-ui: session-v3-explicit -->
 <!-- jmr-toolbox: resident-v2 -->
 <!DOCTYPE html>
-<html><head><title>Ruins of the Six Shards</title></head><body>
+<html><head><title>Supermar</title></head><body>
 <canvas id="c" width="800" height="600"></canvas>
 <script data-ku5p-canvas>
 var ctx = document.getElementById("c").getContext("2d");
 tbSessionProperty(ctx, 0, 8);
 tbSessionProperty(ctx, 1, 0);
-tbSessionProperty(ctx, 2, "Ruins of the Six Shards|ArrowUp move forward, Space jump, Left/Right orbit camera. Collect six shards and reach the gate.");
+tbSessionProperty(ctx, 2, "Supermar|ArrowUp move forward, Space jump, Left/Right|orbit camera. Collect six shards and reach the|gate.");
 
 var heroSheet = new Image(); heroSheet.src = "jmr:spr:0";
 var shardSheet = new Image(); shardSheet.src = "jmr:spr:1";
@@ -18,8 +18,8 @@ var gateSheet = new Image(); gateSheet.src = "jmr:spr:5";
 var bgSheet = new Image(); bgSheet.src = "jmr:spr:6";
 
 var state = {
-  player: {x: 0, y: 0, z: 0, vy: 0, grounded: true, anim: 0, facing: 1, landT: 0},
-  camYaw: 0.0,
+  player: {x: 0, y: 0, z: 0, vy: 0, grounded: true, anim: 0, facing: 1, landT: 0, coyoteT: 0, jumpBufT: 0},
+  camYaw: 0.0, camYOff: 0, camDist: 230,
   keys: {up: 0, down: 0, left: 0, right: 0, strafeL: 0, strafeR: 0},
   shardsCollected: 0,
   checkX: 0, checkY: 0, checkZ: 0,
@@ -65,7 +65,8 @@ function reset() {
   state.player.x = 0; state.player.y = 0; state.player.z = 0;
   state.player.vy = 0; state.player.grounded = true; state.player.anim = 0;
   state.player.facing = 1; state.player.landT = 0;
-  state.camYaw = 0.0;
+  state.player.coyoteT = 0; state.player.jumpBufT = 0;
+  state.camYaw = 0.0; state.camYOff = 0; state.camDist = 230;
   state.keys.up = 0; state.keys.down = 0; state.keys.left = 0;
   state.keys.right = 0; state.keys.strafeL = 0; state.keys.strafeR = 0;
   state.shardsCollected = 0;
@@ -109,15 +110,44 @@ function respawn() {
   state.player.vy = 0; state.player.grounded = true; state.falling = false;
   state.flashT = 24; state.msgT = 90;
   sound(0, 160, 8, 10, -4);
+  sound(3, 100, 6, 6, -12);
+  sound(2, 280, 5, 5, -30);
 }
 
 function startLift() { state.liftT = 0; }
 
 function updateCamera(dt) {
+  var p = state.player;
   if (state.keys.left) state.camYaw -= 1.7 * dt;
   if (state.keys.right) state.camYaw += 1.7 * dt;
   if (state.keys.strafeL) state.camYaw -= 0.9 * dt;
   if (state.keys.strafeR) state.camYaw += 0.9 * dt;
+  var targetY = p.y + 118;
+  state.camYOff += (targetY - state.camYOff) * Math.min(1, 5.5 * dt);
+  var targetDist = 230 + clamp(p.vy * 0.18, -30, 30);
+  state.camDist += (targetDist - state.camDist) * Math.min(1, 3.0 * dt);
+  /* Clamp camera so player stays on screen */
+  var fx = Math.sin(state.camYaw), fz = Math.cos(state.camYaw);
+  var camX = p.x - fx * state.camDist;
+  var camZ = p.z - fz * state.camDist;
+  var pp = project(p.x, p.y + 30, p.z, fx, fz, camX, state.camYOff, camZ);
+  var margin = 80;
+  if (pp.x < margin) {
+    var pushR = (margin - pp.x) / (300 / Math.max(pp.d, 20));
+    camX += pushR * fz; camZ += pushR * (-fx);
+  } else if (pp.x > 800 - margin) {
+    var pushL = (pp.x - (800 - margin)) / (300 / Math.max(pp.d, 20));
+    camX -= pushL * fz; camZ -= pushL * (-fx);
+  }
+  if (pp.y < 100) {
+    camZ += (100 - pp.y) * 0.3 * fz;
+    camX += (100 - pp.y) * 0.3 * fx;
+  } else if (pp.y > 540) {
+    camZ -= (pp.y - 540) * 0.3 * fz;
+    camX -= (pp.y - 540) * 0.3 * fx;
+  }
+  state._camOX = camX - (p.x - fx * state.camDist);
+  state._camOZ = camZ - (p.z - fz * state.camDist);
 }
 
 function updatePlayer(dt) {
@@ -149,6 +179,7 @@ function updatePlayer(dt) {
   if (onLift) p.y += lift.top - prevTop;
 
   if (p.grounded) {
+    p.coyoteT = 8;
     var sup = supportBelow(p.x, p.z, p.y + 18);
     if (sup === null) {
       p.grounded = false;
@@ -159,26 +190,40 @@ function updatePlayer(dt) {
     } else {
       p.y = sup.top;
     }
+  } else {
+    p.coyoteT = Math.max(0, p.coyoteT - 1);
   }
 
-  if (state.keys.jump && p.grounded && !state.won) {
+  if (state.keys.jump) {
+    p.jumpBufT = 10;
+    state.keys.jump = 0;
+  }
+  p.jumpBufT = Math.max(0, p.jumpBufT - 1);
+
+  if (p.jumpBufT > 0 && (p.grounded || p.coyoteT > 0) && !state.won) {
     p.vy = 235;
     p.grounded = false;
-    state.keys.jump = 0;
-    sound(0, 520, 9, 5, 160);
+    p.coyoteT = 0;
+    p.jumpBufT = 0;
+        sound(0, 440, 9, 4, 180);
+        sound(1, 660, 6, 3, 120);
+        sound(2, 880, 4, 2, 200);
   }
 
   if (!p.grounded) {
     p.vy -= 520 * dt;
     p.y += p.vy * dt;
     if (p.vy <= 0) {
-      var landing = supportBelow(p.x, p.z, p.y + 16);
-      if (landing !== null && p.y <= landing.top + 4) {
+      var landing = supportBelow(p.x, p.z, p.y + 20);
+      if (landing !== null && p.y <= landing.top + 8) {
         p.y = landing.top;
+        var impactSpeed = Math.abs(p.vy);
         p.vy = 0;
         p.grounded = true;
         p.landT = 14;
-        sound(3, 90, 5, 3, -8);
+        var vol = clamp(Math.round(impactSpeed / 40), 3, 10);
+        sound(3, 80, vol, 4, -10);
+        sound(2, 220, Math.round(vol * 0.5), 3, -40);
       }
     }
   }
@@ -204,12 +249,14 @@ function updatePlayer(dt) {
       var dx = p.x - s.x;
       var dz = p.z - s.z;
       var dy = (p.y + 24) - s.y;
-      if (Math.hypot(dx, dz) < 38 && Math.abs(dy) < 62) {
+      if (Math.hypot(dx, dz) < 48 && Math.abs(dy) < 72) {
         s.got = true;
         state.shardsCollected++;
         state.msgT = 80;
         state.flashT = 8;
-        sound(1, 900 + state.shardsCollected * 90, 9, 7, 30);
+        sound(1, 880 + state.shardsCollected * 80, 9, 6, 30);
+        sound(0, 1100 + state.shardsCollected * 60, 7, 5, -60);
+        sound(2, 1320 + state.shardsCollected * 40, 5, 4, 0);
       }
     }
   }
@@ -219,8 +266,16 @@ function updatePlayer(dt) {
     if (state.shardsCollected >= 6 && !state.won) {
       state.won = true;
       state.msgT = 9999;
-      sound(2, 660, 10, 20, 0);
-      sound(1, 990, 8, 24, 2);
+      sound(0, 440, 10, 12, 0);
+      sound(1, 554, 9, 12, 0);
+      sound(2, 660, 9, 12, 0);
+      sound(0, 880, 10, 18, 0);
+      sound(1, 1100, 7, 14, 2);
+      sound(3, 200, 6, 8, -10);
+      sound(0, 660, 8, 20, 22);
+      sound(1, 830, 7, 18, 18);
+      sound(2, 990, 6, 16, 14);
+      sound(3, 120, 8, 12, -6);
     }
   }
 
@@ -229,8 +284,10 @@ function updatePlayer(dt) {
     var hz = hazards[h];
     var cycle = (state.timeMs * 0.001 + hz.phase) % 2.6;
     var dangerous = cycle < 0.75;
-    if (dangerous && Math.abs(p.x - hz.x) < 40 && Math.abs(p.z - hz.z) < 40 && p.y < 52) {
+    if (dangerous && Math.abs(p.x - hz.x) < 36 && Math.abs(p.z - hz.z) < 36 && p.y < 52) {
       if (state.player.y >= 0) {
+        sound(3, 180, 10, 6, -20);
+        sound(2, 320, 7, 4, -50);
         respawn();
         break;
       }
@@ -311,10 +368,11 @@ function collectGeometry(fx, fz, camX, camY, camZ) {
 function drawPlayerShadow(p, fx, fz, camX, camY, camZ, topY) {
   var shp = project(p.x, topY, p.z, fx, fz, camX, camY, camZ);
   var shs = clamp(shp.s, 0.35, 2.2);
-  ctx.globalAlpha = 0.34;
+  var heightRatio = clamp(1.0 - (topY - (shp.y)) * 0.002, 0.3, 1.0);
+  ctx.globalAlpha = 0.30 * heightRatio;
   ctx.fillStyle = "#000000";
   ctx.beginPath();
-  ctx.ellipse(shp.x, shp.y + 8, 24 * shs, 8 * shs, 0, 0, Math.PI * 2);
+  ctx.ellipse(shp.x, shp.y + 8, 24 * shs * heightRatio, 8 * shs * heightRatio, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
 }
@@ -342,15 +400,23 @@ function drawPlayerOnScreen(p, fx, fz, camX, camY, camZ) {
   ctx.scale(p.facing * ps, ps);
   ctx.drawImage(heroSheet, pose * 64, 0, 64, 64, -32, -58, 64, 64);
   ctx.restore();
-  if (p.landT > 6) drawLandDust(pp.x, pp.y, ps);
+  if (p.landT > 4) drawLandDust(pp.x, pp.y, ps);
+  if (p.landT > 10) {
+    ctx.globalAlpha = 0.25;
+    ctx.fillStyle = "#E8D9B0";
+    ctx.beginPath();
+    ctx.ellipse(pp.x, pp.y + 20 * ps, 34 * ps, 10 * ps, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
 }
 
 function drawWorld() {
   var p = state.player;
   var fx = Math.sin(state.camYaw), fz = Math.cos(state.camYaw);
-  var camX = p.x - fx * 230;
-  var camY = p.y + 118;
-  var camZ = p.z - fz * 230;
+  var camX = p.x - fx * state.camDist + (state._camOX || 0);
+  var camY = state.camYOff;
+  var camZ = p.z - fz * state.camDist + (state._camOZ || 0);
   collectGeometry(fx, fz, camX, camY, camZ);
   drawList.sort(byDepth);
   for (var i = 0; i < drawList.length; i++) {
@@ -361,6 +427,7 @@ function drawWorld() {
     else if (it.type === 3) drawHazardSprite(it.ref, it.pr);
     else drawGateSprite(it.ref, it.pr);
   }
+  drawHeightMarkers(fx, fz, camX, camY, camZ);
   drawPlayerOnScreen(p, fx, fz, camX, camY, camZ);
 }
 
@@ -439,43 +506,86 @@ function drawGateSprite(g, pr) {
   }
 }
 
+function drawHeightMarkers(fx, fz, camX, camY, camZ) {
+  ctx.save();
+  ctx.font = "bold 11px monospace";
+  for (var i = 0; i < platforms.length; i++) {
+    var pl = platforms[i];
+    if (pl.kind === 0 || pl.top <= 0) continue;
+    var pr = project(pl.x, pl.top + 4, pl.z - pl.d * 0.5 - 12, fx, fz, camX, camY, camZ);
+    if (pr.d < 40 || pr.d > 500) continue;
+    var sc = clamp(pr.s, 0.4, 1.6);
+    var label = "H:" + pl.top;
+    var tw = ctx.measureText(label).width;
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = "#05070B";
+    ctx.fillRect(pr.x - tw * 0.5 - 4, pr.y - 12, tw + 8, 16);
+    ctx.globalAlpha = 0.95;
+    ctx.fillStyle = "#FFD66B";
+    ctx.fillText(label, pr.x - tw * 0.5, pr.y);
+    ctx.globalAlpha = 0.5;
+    ctx.strokeStyle = "#FFD66B";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pr.x, pr.y + 4);
+    ctx.lineTo(pr.x, pr.y + 12 * sc);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawHud() {
   var p = state.player;
-  ctx.globalAlpha = 0.78;
+  /* --- HUD bar: well-spaced from top bar (y=22..30) --- */
+  ctx.globalAlpha = 0.82;
   ctx.fillStyle = "#05070B";
-  ctx.fillRect(0, 22, 800, 38);
+  ctx.fillRect(0, 34, 800, 40);
   ctx.globalAlpha = 1;
   ctx.fillStyle = "#F2DFA8";
   ctx.font = "16px monospace";
-  ctx.fillText("SHARDS " + state.shardsCollected + "/6", 18, 46);
-  ctx.fillText("X " + Math.round(p.x) + "  Y " + Math.round(p.y) + "  Z " + Math.round(p.z), 178, 46);
+  ctx.fillText("SHARDS", 20, 60);
+  for (var si = 0; si < 6; si++) {
+    ctx.fillStyle = si < state.shardsCollected ? "#69F0FF" : "#2A3A4A";
+    ctx.fillRect(124 + si * 26, 46, 18, 18);
+  }
+  ctx.fillStyle = "#8A9AAA";
+  ctx.fillText("|", 300, 60);
   ctx.fillStyle = state.shardsCollected >= 6 ? "#FFE58A" : "#B9C6D0";
-  ctx.fillText(state.shardsCollected >= 6 ? "GATE OPEN" : "GATE LOCKED", 500, 46);
+  ctx.fillText(state.shardsCollected >= 6 ? "GATE OPEN" : "GATE LOCKED", 322, 60);
+  ctx.fillStyle = "#8A9AAA";
+  ctx.fillText("|", 510, 60);
   ctx.fillStyle = "#9BD6E8";
-  ctx.fillText("LIFT", 654, 46);
+  ctx.fillText("LIFT", 620, 60);
   ctx.fillStyle = "#FFD66B";
-  ctx.fillRect(696, 36, 82, 8);
-  var lx = 696 + 82 * clamp(lift.top / 38, 0, 1);
-  ctx.fillStyle = "#FF7B5A"; ctx.fillRect(lx - 2, 33, 4, 14);
+  ctx.fillRect(676, 50, 100, 8);
+  var lx = 676 + 100 * clamp(lift.top / 38, 0, 1);
+  ctx.fillStyle = "#FF7B5A"; ctx.fillRect(lx - 2, 47, 4, 14);
 
-  // help strip below playfield
+  /* --- Help strip: two short lines so nothing truncates --- */
   ctx.globalAlpha = 0.86;
   ctx.fillStyle = "#05070B";
-  ctx.fillRect(0, 560, 800, 40);
+  ctx.fillRect(0, 556, 800, 44);
   ctx.globalAlpha = 1;
   ctx.fillStyle = "#E7D9B2";
-  ctx.font = "14px monospace";
-  ctx.fillText("ARROWUP move/walk   SPACE jump   LEFT/RIGHT orbit camera   A/D orbit   ENTER restart", 10, 578);
+  ctx.font = "13px monospace";
+  ctx.fillText("UP/WALK  SPACE/JUMP  L/R ORBIT  A/D STRAFE", 18, 572);
+  ctx.fillText("ENTER RESTART", 18, 590);
 
-  // checkpoint / message
+  /* --- Checkpoint / message: dark panel for readability --- */
   if (state.msgT > 0) {
     state.msgT--;
-    ctx.globalAlpha = clamp(state.msgT / 30, 0, 1);
-    ctx.fillStyle = "#D8F6FF";
-    ctx.font = "17px monospace";
+    var alpha = clamp(state.msgT / 30, 0, 1);
     var msg = state.shardsCollected >= 6 ? "THE GATE IS OPEN - REACH THE EXIT" : "CHECKPOINT SET  /  SHARDS " + state.shardsCollected + " OF 6";
     if (state.won) msg = "COURSE CLEAR - PRESS ENTER TO RESTART";
-    ctx.fillText(msg, 172, 530);
+    ctx.font = "17px monospace";
+    var tw = ctx.measureText(msg).width;
+    var mx = 400 - tw * 0.5;
+    ctx.globalAlpha = alpha * 0.82;
+    ctx.fillStyle = "#05070B";
+    ctx.fillRect(mx - 16, 504, tw + 32, 30);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = "#D8F6FF";
+    ctx.fillText(msg, mx, 524);
     ctx.globalAlpha = 1;
   }
 

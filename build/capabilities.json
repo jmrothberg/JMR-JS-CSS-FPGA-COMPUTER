@@ -1,13 +1,13 @@
 {
   "board": "KU5P Rev C",
-  "source_commit": "22114168729456062766eaf9eaa4f73f58945849",
   "display": {
     "width": 800,
     "height": 600,
-    "first_game_row": 22
+    "first_game_row": 22,
+    "game_viewport": 0
   },
   "toolbox": {
-    "rom_id": "584053bb",
+    "rom_id": "8e0e8657",
     "capabilities": 98303,
     "media_id": "MED2"
   },
@@ -21,6 +21,12 @@
     "number_formats": [
       "toFixed",
       "toLocaleString(en-US) integer grouping"
+    ],
+    "math": [
+      "tan",
+      "atan",
+      "asin",
+      "acos"
     ]
   },
   "versioned": [
@@ -72,13 +78,13 @@
   "programs": 48,
   "resident_clients": 45,
   "routed_slack_ns": {
-    "setup": 0.065,
+    "setup": 0.122,
     "hold": 0.01
   },
   "physical_acceptance": "pending",
   "sha256": {
-    "build/board/js_ku5p.bit": "2c411ea2be1ea88df02bd2ebf968a53dd25e214b2326778d62b62ed03723bdd1",
-    "build/development.img": "00c6dbe3145923c54bfbb867a191e056112c5405b19b27a656620978553ccbc1"
+    "build/board/js_ku5p.bit": "567342733b0889a8bfa75d6f9d1d03fead3f72f2e30d82bb5eede2c74c9c0f1d",
+    "build/development.img": "d53aa2211036bf7f2806d24ee96faf0012df6fd277fe2ea8e98579f4aa6f53d5"
   },
   "compiler": [
     "packed dynamic RGB styles when no readback is needed",
@@ -87,12 +93,68 @@
     "direct named call overflow arguments",
     "indexed fixed records",
     "paged dense grids and homogeneous rows",
-    "stable merge sorting for copied numeric record lists"
+    "stable merge sorting for copied numeric record lists",
+    "unmodified Math call aliases in ordinary scripts"
   ],
   "exporter": [
     "PNG filename binding",
     "automatic resident game setup",
     "paged push/pop lists",
     "About dialog wrapping and overflow checks"
-  ]
+  ],
+  "source_base_commit": "bb0a9a9beba64dc9f2a34031ead7ddb1fe7559a6",
+  "rtl_source_sha256": {
+    "rtl/engines/jmr_classic_labels.sv": "d088faf2b4eaf46f044e4f4408f6742cab0fad5c936e53f3d1c5abd463816d4f",
+    "rtl/engines/jmr_classic_static_labels.sv": "76f7af8869f44509d726b6c153a686dee030784d33aeba56fbac8745c4d01c5d",
+    "rtl/engines/jmr_classic_ui.sv": "59e4ef5526b7629e5fe56620ca9cf4ba5283af96af10650aedf95ff3369f6833",
+    "rtl/engines/jmr_classic_ui_pkg.sv": "95a710d5a6c61a6c727f58d57bc6fb6df140e42612ad50048eded83423feca5c",
+    "rtl/engines/jmr_console_engine.sv": "29ba7924f0a8817ef924e356466967602fbddeba9016b1698931a099745d1f2f",
+    "rtl/engines/jmr_ddr3_sram_bridge.sv": "12c2c45e98e440348f733cffab5c8f64096212d2ee34631e54e11df90170359b",
+    "rtl/engines/jmr_desktop_layout_pkg.sv": "9965f75e4293cbfb9dc544d13ac2ab4c19b18536d3905155e1730ba1d04b3603",
+    "rtl/engines/jmr_fb_present.sv": "25947545fcb1982de4c0fbf444de16ef9add62b859b5fbdc9eb0ba30074379be",
+    "rtl/engines/jmr_fb_scanout.sv": "c7e563542cdf7339c217d596f9f99e17c1ab5a10c61233c4f3851a9d8bb8acec",
+    "rtl/engines/jmr_finder_fs.sv": "e17d6b5d0b64ca91aaf01cfd45ce887ed69cd45bc490bfb89385e1b9b34a51ce",
+    "rtl/engines/jmr_finder_shell.sv": "12ccf56bfbb1ec7da84d0d05a80e5ad71fe3f7147f8ce562bb580303d269daed",
+    "rtl/engines/jmr_ft245_async.sv": "93d2136917daf4a02e15c7f97d4cf95203209499b650522400ccc24bc2346f2c",
+    "rtl/engines/jmr_js_vm.sv": "433770de43ae029786e2c625ad312c5fbe4eb766336fecc11e84db99aa1456a0",
+    "rtl/engines/jmr_js_vm_exec64.sv": "df33cad4ba62b9473cacb85fd8be990def825cbc18d4288b369ee5b54b754dd0",
+    "rtl/engines/jmr_js_vm_pkg.sv": "c619a4450a421d8675dde6bfb619ff8bc55d36a94c58746e0e1e108afddebcab",
+    "rtl/engines/jmr_keyboard_fifo.sv": "368c76a6de2010e7337eadaf8b7144749bee9346bc616517b4517bd155e4f894",
+    "rtl/engines/jmr_media_span.sv": "d56ff14eb1e666f3de782b35faacf8744084ea60cd8587436b825f9f4ff476b7",
+    "rtl/engines/jmr_mini_fb.sv": "2ea929f3c3403e6586eaee37dcd5738314242c685fccaec6b352c1aab754b3f6",
+    "rtl/engines/jmr_mouse_events.sv": "f1fd33ca31b9172945d5dd47adb463f554a072670047c966fab6f04614f319f7",
+    "rtl/engines/jmr_palette_bram.sv": "9d4fcb0b425c43ec3bad6121eb03c3dc294e8592daa7fe0e17f0fac34c3f243e",
+    "rtl/engines/jmr_pcm_clips.sv": "236474a4b739e879b706fc1186fbba0c1abb881b8601f27f5dae2e4c5b08bdc9",
+    "rtl/engines/jmr_raster_engine.sv": "a9bd2fe185e999476b631b18ebd9c495582b2717caa070b005590634046a7876",
+    "rtl/engines/jmr_rectdemo_engine.sv": "c9ccfc861a3e7f8113f7643c03adec7a7b2f50454b6932b08ec497dd1d701878",
+    "rtl/engines/jmr_sram_model.sv": "94ef18ccd59f2b2e198e14f041f1c21fa1f0244d3b9b0e798eed63fe333828ce",
+    "rtl/engines/jmr_system_documents.sv": "a380b3135524ca5017f72697d48ba41251787398e3844a9d8ddb0a6bfcefd01b",
+    "rtl/engines/jmr_system_menu.sv": "3e4d9dc804795a5c2579cd5fddff122722fff3cba61252df270187a9f2c75236",
+    "rtl/engines/jmr_system_menu_pkg.sv": "b94e40b9f9228a97420bea36866e3f47a686afce79e7ce61d21a8c47370fc8c1",
+    "rtl/engines/jmr_toolbox.sv": "948b98070d124fc54e0cd8d6c5fab82e056936a3011aa919598b0b9388ada675",
+    "rtl/engines/jmr_toolbox_rom_pkg.sv": "c7c2da2cc9ea9a4c8d53ae54b4443fda9b8267eb5d58261a1e2ae621a3894dd0",
+    "rtl/engines/jmr_uart_link.sv": "8f52676ef90b057bf83555565a1d7f7810823d36eca87f6b204a670e1bbca930",
+    "rtl/engines/jmr_ui_snapshot.sv": "f42b699dd839ff496812b2e54a99eb2db6ae7b4605fdd5fe7bab703dc27585c3",
+    "rtl/engines/jmr_value.sv": "60a34243073942ba2f0aaf8658a1556bfd1112dec65f595dd80380ff25861dee",
+    "rtl/engines/jmr_video_vram.sv": "4bbea77aa0f180fe457a9515e697e47a917af56714318d4d9e0d7cd486a7ae49",
+    "rtl/engines/ku5p_display_store.sv": "7370e54bdb3eebc696acb76795225b99c8d09e889d55daba448c5538539ebbd4",
+    "rtl/engines/storage_engine.sv": "b72a0165b389453421d48b8112722f45deccb78ee5d3b9b77a7d858ca73d4c31",
+    "rtl/jmr_js_core.sv": "e962a09eb36a3023982d463f20a3ef3d1bdbd93398e518dfdb753fe5ee53670d",
+    "rtl/phys/jmr_adau1761_cfg.sv": "c9a5c71d4662ce1ef64755a1fad374f5cad69e65453bd602c420911f7c4ac672",
+    "rtl/phys/jmr_i2c_joy.sv": "26df600497f51d78f32115e8597f7dde82eb3d811ab7c1a90d7d10e661ee7154",
+    "rtl/phys/jmr_i2c_master.sv": "e9c969949cc51d5ee81c2b0ddd48b1bf36be017b33fc5decebb3fa0413bc496b",
+    "rtl/phys/jmr_mouse_packet_merge.sv": "60e4d1f7727758857f29456a1ffe2dfae8980d7d859fa7fd59b88500bf69a2d8",
+    "rtl/phys/jmr_pointer_accumulator.sv": "9503036d871494287c8ba3a8fda8e0677ca3a526c54427e9b558f7aee69caaea",
+    "rtl/phys/jmr_ps2_mouse_host.sv": "f76400d7d4d0fa088ea54a6ae51f46815e14b86e2117637df4fb2f36320f1820",
+    "rtl/phys/jmr_psg.sv": "d44863a49bb1e6af6e133843b754380032d88077577ecf2cb66aa6618808a2ae",
+    "rtl/phys/ps2_decode.sv": "8e671862574f70d51d2871f48d91bfe002a9ec0d375fd10476c1498341c42c35",
+    "rtl/phys/ps2_rx.sv": "b4e99d1ecd02a7d218044678524b8428fd4935212ddcba5f56e10c3ebe7daae9",
+    "rtl/phys/sd_spi_master.sv": "2a9ab6a01ab67aa646c7769f87d837003d107959cbe54c85d4ef191a824b5b39",
+    "rtl/top_nexys_video.sv": "2869aaea42941dd93e0284f8664568fb533e660869c4d58553d774f32f961567",
+    "rtl/video/jmr_classic_overlay.sv": "c586b858137755c81f6e7f140f12f819b77fe957cae7f3c41dc5e76b54ca9eb5",
+    "rtl/video/jmr_mouse_overlay.sv": "46e01332ea1b28986627ac1171671905c5eea4ebb80accb2174445fdec858912",
+    "rtl/video/jmr_system_overlay.sv": "46ef6ec1345f24a74c09c47dbf0ab2aa00e637c9b3ad923c954c5fe2ef31a51c",
+    "rtl/video/jmr_text_hdmi_scanout.sv": "60927b02a7484a08e90d9d809f520e2e7b9dbda99a8d65cef01960806a53d7dc"
+  },
+  "javascript_division": "binary64 radix 4 with sticky rounding"
 }

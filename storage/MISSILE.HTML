@@ -15,16 +15,20 @@ var cvs=document.getElementById("c");
 var ctx=cvs.getContext("2d");
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(ctx,0,8);
-tbSessionProperty(ctx,1,2);
+tbSessionProperty(ctx,1,0);
 tbSessionProperty(ctx,2,"Missile Command|Stop the missiles before they reach your|cities. Aim with the mouse; a click or|Space fires.");
 
-var W=640,H=480;
+var W=800,H=578;
 /* Chrome SFX: playSfx(packed). Packed = freq,vol,frames,slide,ch repeating.
    ch 0-2 square, 3 noise. Missing r is silent. Chrome: _chromePlay. Card: sound() nid 42.
    Recipes live on `state` — this IIFE is already at the 16-local ENV_SLOTS wall. */
 function playSfx(r) {
   var i;
   if (!r) return;
+  if (typeof _chromePlay === "function") {
+    _chromePlay(r);
+    return;
+  }
   if (typeof _chromePlay === "function") {
     _chromePlay(r);
     return;
@@ -57,10 +61,10 @@ function skyFlush(){
   while(i<_sn){ctx.fillRect(_sx[i],_sy[i],_sw[i],_sh[i]);i=i+1;}
   _sn=0;
 }
-var BASE_X=W/2, BASE_Y=H-36, CITY_Y=H-26;
-var cityXs=[60,160,260,380,480,580];
+var BASE_X=W/2, BASE_Y=H-28, CITY_Y=H-18;
+var cityXs=[80,200,320,480,600,720];
 var state={
-  score:0,wave:1,over:false,t:0,
+  score:0,wave:1,over:false,t:0,chain:0,
   crosshair:{x:W/2,y:H/3},
   incomingMissiles:[],
   counterMissiles:[],
@@ -75,7 +79,10 @@ var state={
 state.sfxFire=[900,10,6,-60,0];
 state.sfxBoom=[80,12,14,0,3,110,8,10,-6,1];
 state.sfxIncoming=[160,6,20,4,1];
-state.sfxOver=[300,12,40,-6,0,80,10,24,0,3];
+  state.sfxOver=[300,12,40,-6,0,80,10,24,0,3];
+  state.sfxChain=[660,10,8,200,0,880,8,6,0,1];
+  state.sfxWaveDone=[440,10,10,0,0,550,10,10,0,0,660,10,10,0,0,880,12,14,0,0];
+  state.sfxCityBonus=[520,10,6,0,0,780,10,8,0,0];
 // 2026-08-28: one object instead of 6 top-level names — this IIFE's
 // whole body is one function scope, subject to the 16-local RTL wall
 // (MISSILE.HTML hit it: held.right was the 17th name).
@@ -158,6 +165,7 @@ function reset(){
   state.score=0;
   state.wave=1;
   state.over=false;
+  state.chain=0;
   state.t=0;
   state.crosshair.x=W/2;
   state.crosshair.y=H/3;
@@ -182,6 +190,8 @@ function startWave(n){
   state.spawnInterval=Math.max(0.35,1.3-n*0.08);
   state.spawnTimer=0.5;
   state.waveActive=true;
+  sound(0,440,10,12,0);
+  sound(0,660,10,12,0);
 }
 function hypot(dx,dy){
   // RTL Math.sqrt is Q16.16 (PACMAN-scale). sqrt(dx*dx+dy*dy) for a
@@ -271,9 +281,12 @@ function update(dt){
       state.spawnTimer=state.spawnInterval*(0.6+Math.random()*0.8);
     }
     if(state.waveMissilesSpawned>=state.waveMissilesTotal && state.incomingMissiles.length===0){
+      playSfx(state.sfxWaveDone);
+      var alive=citiesAliveCount(state.cities);
+      if(alive>0){state.score+=alive*50;playSfx(state.sfxCityBonus);}
       state.wave++;
       state.waveActive=false;
-      state.waveBreakTimer=2.0;
+      state.waveBreakTimer=3.5;
     }
   }
   i=state.counterMissiles.length-1;
@@ -329,6 +342,10 @@ function update(dt){
     if(e.life>=e.maxLife) arrDropAt(state.explosions,i);
     i=i-1;
   }
+  if(state.chain>0){
+    state.chainTimer-=dt;
+    if(state.chainTimer<=0) state.chain=0;
+  }
   i=state.incomingMissiles.length-1;
   while(i>=0){
     m=state.incomingMissiles[i];
@@ -340,7 +357,10 @@ function update(dt){
           dx=m.x-e.x; dy=m.y-e.y;
           if(dx*dx+dy*dy<=e.r*e.r){
             m.alive=false;
-            state.score+=25;
+            state.chain=state.chain+1;
+            state.chainTimer=1.8;
+            state.score+=25*state.chain;
+            if(state.chain>1) playSfx(state.sfxChain);
             detonate(m.x,m.y);
             arrDropAt(state.incomingMissiles,i);
             break;
@@ -390,7 +410,7 @@ function drawTrail(pts,mx,my,col){
   skyMark(mx-2,my-2,4,4);
 }
 function draw(){
-  var i,s,ph,m,e,ch,r;
+  var i,s,ph,m,e,ch,r,pulse,br;
   skyFlush();
   i=0;
   while(i<state.stars.length){
@@ -403,7 +423,7 @@ function draw(){
     i=i+1;
   }
   ctx.fillStyle="#1a2240";
-  ctx.fillRect(0,H-16,W,16);
+  ctx.fillRect(0,H-8,W,8);
   i=0;
   while(i<state.cities.length){
     if(state.cities[i].alive) drawCity(state.cities[i].x,state.cities[i].y);
@@ -440,9 +460,34 @@ function draw(){
     ctx.beginPath();
     ctx.arc(e.x,e.y,r,0,6.28);
     ctx.fill();
-    // The shared game viewport scales Y by 0.95, while native arc radius
-    // stays in screen pixels. Cover that vertical excess for r <= 80.
-    skyMark(e.x-r-2,e.y-r-6,r*2+4,r*2+12);
+    ctx.strokeStyle="#ffffff";
+    ctx.lineWidth=2;
+    ctx.beginPath();
+    ctx.arc(e.x,e.y,r,0,6.28);
+    ctx.stroke();
+    if(r>20){
+      ctx.strokeStyle="rgba(255,255,255,0.25)";
+      ctx.lineWidth=1;
+      ctx.beginPath();
+      ctx.arc(e.x,e.y,r*0.5,0,6.28);
+      ctx.stroke();
+    }
+    skyMark(e.x-r-4,e.y-r-6,r*2+8,r*2+12);
+    i=i+1;
+  }
+  pulse=Math.sin(state.t*8)*0.3+0.7;
+  i=0;
+  while(i<state.incomingMissiles.length){
+    m=state.incomingMissiles[i];
+    br=10+pulse*6;
+    ctx.strokeStyle="rgba(255,180,60,"+(pulse*0.8)+")";
+    ctx.lineWidth=1;
+    ctx.setLineDash([3,3]);
+    ctx.beginPath();
+    ctx.arc(m.x,m.y,br,0,6.28);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    skyMark(m.x-br-2,m.y-br-2,(br+2)*2,(br+2)*2);
     i=i+1;
   }
   ch=state.crosshair;
@@ -460,22 +505,59 @@ function draw(){
   ctx.fillStyle="#78dcff";
   ctx.fillRect(ch.x-2,ch.y-2,4,4);
   skyMark(ch.x-26,ch.y-26,52,52);
+  i=0;
+  while(i<state.incomingMissiles.length){
+    m=state.incomingMissiles[i];
+    ctx.strokeStyle="rgba(255,90,90,0.3)";
+    ctx.lineWidth=1;
+    ctx.setLineDash([4,4]);
+    ctx.beginPath();
+    ctx.moveTo(m.x,m.y);
+    ctx.lineTo(m.tx,m.ty);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle="rgba(255,90,90,0.5)";
+    ctx.beginPath();
+    ctx.arc(m.tx,m.ty,6,0,6.28);
+    ctx.stroke();
+    skyMark(m.tx-8,m.ty-8,16,16);
+    i=i+1;
+  }
+  i=0;
+  while(i<state.explosions.length){
+    e=state.explosions[i];
+    if(e.r>10){
+      ctx.strokeStyle="rgba(255,240,180,0.4)";
+      ctx.lineWidth=1;
+      ctx.beginPath();
+      ctx.arc(e.x,e.y,e.r+4,0,6.28);
+      ctx.stroke();
+      skyMark(e.x-e.r-6,e.y-e.r-6,(e.r+4)*2+12,(e.r+4)*2+12);
+    }
+    i=i+1;
+  }
   ctx.fillStyle="#05071a";
-  ctx.fillRect(0,0,W,64);
+  ctx.fillRect(0,22,W,40);
   ctx.fillStyle="#ffffff";
   ctx.textAlign="left";
-  ctx.fillText("SCORE",12,24);
-  ctx.fillText(state.score,72,24);
-  ctx.fillText("WAVE",12,40);
-  ctx.fillText(state.wave,64,40);
-  ctx.fillText("CITIES",12,56);
-  ctx.fillText(citiesAliveCount(state.cities),80,56);
-  ctx.fillText("ARROWS/STICK AIM  SPACE FIRE  R RESTART",12,H-8);
+  ctx.fillText("SCORE",12,36);
+  ctx.fillText(state.score,72,36);
+  ctx.fillText("WAVE",12,52);
+  ctx.fillText(state.wave,64,52);
+  ctx.fillText("CITIES",12,60);
+  ctx.fillText(citiesAliveCount(state.cities),80,60);
+  if(state.chain>1){
+    ctx.fillStyle="#ffe040";
+    ctx.fillText("CHAIN x"+state.chain,160,36);
+  }
+  ctx.fillStyle="#ffffff";
+  ctx.fillText("ARROWS/STICK AIM  SPACE FIRE  R RESTART",12,H-2);
   if(!state.waveActive && !state.over && state.waveBreakTimer>0){
     ctx.textAlign="center";
     ctx.fillStyle="#96dcff";
-    ctx.fillText("WAVE",W/2-24,H/2-8);
-    ctx.fillText(state.wave,W/2+24,H/2-8);
+    ctx.fillText("WAVE "+state.wave+" INCOMING",W/2,H/2-24);
+    ctx.fillStyle="#ffe040";
+    ctx.fillText(Math.ceil(state.waveBreakTimer),W/2,H/2+4);
     ctx.textAlign="left";
   }
   if(state.over){
@@ -532,53 +614,6 @@ tbSessionFrame(frame);
 
 tbSessionProgram('MISSILE.HTM');
 </script>
-<script data-host="chrome">
-(function(){
-var ctx=null,noise=null;
-function ac(){
-  var AC,i,d;
-  if(ctx) return ctx;
-  AC=window.AudioContext||window.webkitAudioContext;
-  if(!AC) return null;
-  ctx=new AC();
-  noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
-  d=noise.getChannelData(0);
-  for(i=0;i<d.length;i++) d[i]=Math.random()*2-1;
-  return ctx;
-}
-window._chromePlay=function(r){
-  var a,i,freq,vol,frames,slide,ch,dur,t0,osc,g,endF;
-  a=ac();
-  if(!a||!r||!r.length) return;
-  if(a.state==="suspended") a.resume();
-  t0=a.currentTime;
-  for(i=0;i+4<r.length;i=i+5){
-    freq=r[i]; vol=r[i+1]; frames=r[i+2]; slide=r[i+3]; ch=r[i+4];
-    if(vol<=0||frames<=0) continue;
-    dur=frames/60;
-    if(dur<0.02) dur=0.02;
-    g=a.createGain();
-    g.gain.setValueAtTime((vol/15)*0.1,t0);
-    g.gain.exponentialRampToValueAtTime(0.001,t0+dur);
-    g.connect(a.destination);
-    if(ch===3){
-      osc=a.createBufferSource();
-      osc.buffer=noise;
-      osc.loop=true;
-    }else{
-      osc=a.createOscillator();
-      osc.type="square";
-      osc.frequency.setValueAtTime(Math.max(20,freq),t0);
-      endF=freq+slide*frames;
-      if(endF<20) endF=20;
-      osc.frequency.linearRampToValueAtTime(endF,t0+dur);
-    }
-    osc.connect(g);
-    osc.start(t0);
-    osc.stop(t0+dur);
-  }
-};
-})();
-</script>
+
 </body>
 </html>

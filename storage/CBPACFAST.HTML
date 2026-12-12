@@ -4,9 +4,9 @@
 <html>
 <head><meta charset="utf-8"><title>Pac-Man — JMR</title></head>
 <body style="margin:0;background:#000">
-<!-- Self-contained: drag into Chrome or LOAD "PACMAN.HTML" then RUN. No other files. -->
+<!-- Native sprite sheet in CBPACFAST.ARTX -->
 <!-- Upstream source tree kept in games_pacman/. Chrome: open this file. -->
-<!-- NEW: native 640x480 glass; maze tiles size 14 keep square cells -->
+<!-- Square 18-pixel tiles in the 800x600 display -->
 <canvas id="canvas" width="800" height="600"></canvas>
 <script>
 /* Chrome SFX: playSfx(packed). Packed = freq,vol,frames,slide,ch repeating.
@@ -30,48 +30,51 @@ var sfxWakaI = 0;
 var sfxEat = [392, 10, 6, 0, 0, 523, 10, 6, 0, 0, 659, 12, 10, 0, 0];
 var sfxDie = [440, 12, 30, -12, 0];
 var sfxPower = [180, 8, 120, 5, 1];
-var _pacCacheW=640, _pacCacheH=480, cbOn=0;
-/* CopyBits. The maze is saved once. Each mover's old box is put back. */
-var PIX=0,SCREEN=308000,SAVED=308064;
-
-
-
+var sfxCorner = [660, 4, 3, 0, 0];
+var sfxWarn = [330, 7, 10, 0, 0, 262, 7, 10, 0, 0];
+var sfxResp = [220, 9, 8, 0, 3, 440, 9, 8, 0, 3, 880, 6, 5, 0, 0];
+var sfxPowerEnd = [880, 10, 4, -200, 0, 440, 8, 4, -200, 0, 220, 6, 6, 0, 0];
+var sfxLevelUp = [523, 9, 8, 0, 0, 659, 9, 8, 0, 0, 784, 9, 8, 0, 0, 1047, 11, 14, 0, 0];
+var sfxEatGhost = [880, 11, 4, 120, 0, 1100, 11, 4, 120, 0, 1320, 13, 8, 0, 0];
+// Indexed frames of the game's original canvas paths. Each sheet row has
+// two poses per direction. The last row is the shrinking death animation.
+var pacAtlas=new Image();
+pacAtlas.src="jmr:spr:0";
+function pacSprite(ctx,row,frame,x,y,size){
+    ctx.drawImage(pacAtlas,frame*24,row*24,24,24,x-size/2,y-size/2,size,size);
+}
+var _pacCacheW=528, _pacCacheH=600, cbOn=0;
+var SCREEN=308000,SAVED=308064;
 
 // BEGIN shared game_cache_client.js
-// Physical bounds of the static portion of a 640x480 logical game.
-// The pixel buffer starts at arena byte zero and ends before its descriptors.
+// Native screen coordinates including the menu offset. Only the selected
+// playfield is stored. Keep the two descriptors above the last saved byte.
 var gameCacheBounds=[0,0,0,0];
 function gameCacheInit(screen,saved,x,y,right,bottom){
- var left=Math.floor(x*1.25),top=Math.floor(y*tbGameScaleY);
- var end=Math.min(800,Math.ceil(right*1.25)),base=Math.min(578,Math.ceil(bottom*tbGameScaleY));
- gameCacheBounds=[left,top,end,base];
- tbScreen(screen);tbSurface(saved,0,end-left,base-top,end-left,8);
+ var width=right-x,height=bottom-y;
+ gameCacheBounds=[0,0,0,0];
+ if(y<22||x<0||right>800||bottom>600||width<=0||height<=0||width*height>Math.min(screen,saved))return -1;
+ gameCacheBounds=[x,y,right,bottom];
+ tbScreen(screen);tbSurface(saved,0,width,height,width,8);
+ return 1;
 }
 function gameCacheCopy(screen,saved,restore,x,y,w,h){
  var bounds=gameCacheBounds;
- var left=Math.max(bounds[0],Math.floor(x*1.25)),top=Math.max(bounds[1],Math.floor(y*tbGameScaleY));
- var right=Math.min(bounds[2],Math.ceil((x+w)*1.25)),bottom=Math.min(bounds[3],Math.ceil((y+h)*tbGameScaleY));
+ var left=Math.max(bounds[0],Math.floor(x)),top=Math.max(bounds[1],Math.floor(y));
+ var right=Math.min(bounds[2],Math.ceil(x+w)),bottom=Math.min(bounds[3],Math.ceil(y+h));
+ if(!bounds[2])return -1;
  w=right-left;h=bottom-top;
  if(w<=0||h<=0)return 0;
- tbRect(screen,left,22+top,w,h);tbRect(saved,left-bounds[0],top-bounds[1],w,h);
- if(restore){tbPlace(screen,left,22+top,1);return tbCopyBits(saved,screen);}
+ tbRect(screen,left,top,w,h);tbRect(saved,left-bounds[0],top-bounds[1],w,h);
+ if(restore){tbPlace(screen,left,top,1);return tbCopyBits(saved,screen);}
  tbPlace(saved,left-bounds[0],top-bounds[1],1);return tbCopyBits(screen,saved);
 }
 // END shared game_cache_client.js
 
-function prepareMaps(){gameCacheInit(SCREEN,SAVED,0,0,416,480);}
-function savePlayfield(){return gameCacheCopy(SCREEN,SAVED,0,0,0,640,480);}
-/* CopyBits rectangles use physical pixels; canvas drawing uses the menu viewport.
-   Round both endpoints outward so scaled edges cannot leave a one-pixel seam. */
-function pacCopyRect(src,dst,x,y,w,h,pad){
-    var x0=Math.floor(x)-pad,y0=Math.floor(y)-pad;
-    var x1=Math.ceil(x+w)+pad,y1=Math.ceil(y+h)+pad;
-    if(x0<0)x0=0;if(y0<0)y0=0;if(x1>640)x1=640;if(y1>480)y1=480;
-    if(x1<=x0||y1<=y0)return 0;
-    return gameCacheCopy(SCREEN,SAVED,dst===SCREEN,x0,y0,x1-x0,y1-y0);
-}
-function restoreRect(x,y,w,h){return pacCopyRect(SAVED,SCREEN,x,y,w,h,2);}
-function noteChange(x,y,w,h){return pacCopyRect(SCREEN,SAVED,x,y,w,h,0);}
+function prepareMaps(){gameCacheInit(SCREEN,SAVED,0,22,_pacCacheW,_pacCacheH);}
+function savePlayfield(){return gameCacheCopy(SCREEN,SAVED,0,0,22,_pacCacheW,_pacCacheH-22);}
+function restoreRect(x,y,w,h){return gameCacheCopy(SCREEN,SAVED,1,x-3,y-3,w+6,h+6);}
+function noteChange(x,y,w,h){return gameCacheCopy(SCREEN,SAVED,0,x,y,w,h);}
 /* PACMAN2: JSON-free map ops (V1 silicon diet — JSON engine removal).
    Values in map cells are single digits 0-6, so these loops are exact
    equivalents of the JSON round-trips they replace. */
@@ -251,15 +254,15 @@ function _ghostHome(data,sx,sy,ex,ey){
 function Game(id,params){
     var _ = this;
     var settings = {
-        width:640,						// NEW: JMR glass
-        height:480
+        width:800,
+        height:600
     };
     Object.assign(_,settings,params);
     var $canvas = document.getElementById(id);
     var _context = $canvas.getContext('2d');
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(_context,0,8);
-tbSessionProperty(_context,1,2);
+tbSessionProperty(_context,1,0);
 tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|a power pellet turns the tables.|Arrows steer, Enter starts.");
 	//画布上下文环境
     var _stages = [];							//布景对象队列
@@ -323,7 +326,7 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
         this._settings = {
             x:0,					//地图起点坐标
             y:0,
-            size:14,				// NEW: 28*14=392 fits 640 with HUD
+            size:18,				// native 800x600: 28*18=504 maze width
             data:[],				//地图数据
             x_length:0,				//二维数组x轴长度
             y_length:0,				//二维数组y轴长度
@@ -393,11 +396,13 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
     //重置物体位置
     _.pacStageResetItems = function(){
         this.status = 1;
+        // The following map draw repaints everything once, including old actors.
+        cbOn=0;
+        _.pacClearPlay();
         this.items.forEach(function(item,index){
-            // A lost life teleports every actor before the frame's erase pass.
-            if(cbOn&&item._cb) restoreRect(item._cx,item._cy,item._cw,item._ch);
             item._cb=0;
             Object.assign(item,item._settings,item._params);
+            if(item.type===1) item.control.orientation=-1;
             if(item.location){
                 Object.assign(item,item.location.coord2position(item.coord.x,item.coord.y));
             }
@@ -413,7 +418,7 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
     _.pacStageCreateMap = function(options){
         var map = new Map(options);map.get=_.pacMapGet;map.coord2position=_.pacMapCoord2position;map.position2coord=_.pacMapPosition2coord;
         //动态属性
-        map.data = _copyMap(map._params.data);
+        // The stage reset decodes its live map on entry.
         map.y_length = map.data.length;
         map.x_length = map.data[0].length;
         map.imageData = null;
@@ -477,9 +482,8 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
                playfield — same as PACMAN. Maze is cached once; beans redraw
                every frame so pellets stay PACMAN (arcs + pulse). */
             if(!stage.maps.length || !stage.maps[0].imageData){
-            _context.clearRect(0,0,_.width,_.height);		//清除画布
             _context.fillStyle = '#000000';
-            _context.fillRect(0,0,_.width,_.height);
+            _context.fillRect(0,22,_.width,_.height-22);
             }
             f++;
             if(stage.timeout){
@@ -488,6 +492,9 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
             if(stage.update()!=false){
                 // Restore every old actor before drawing maps or any new actor.
                 if(cbOn){
+                    // The sidebar clear waits for display copy before CopyBits can erase actors.
+                    _context.fillStyle="#000000";
+                    _context.fillRect(_pacCacheW,22,_.width-_pacCacheW,_.height-22);
                     for(ii=0;ii<stage.items.length;ii++){
                         item=stage.items[ii];
                         if(item._cb)restoreRect(item._cx,item._cy,item._cw,item._ch);
@@ -499,15 +506,7 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
                         map.times = f/map.frames;		//计数器
                     }
                     if(map.cache){
-                        if(map.imageData){
-                            if(!cbOn){
-                                prepareMaps();
-                                if(savePlayfield()>=0) cbOn=1;
-                            }
-                            // HUD and lower band change independently of moving actors.
-                            _context.clearRect(_pacCacheW,0,_.width-_pacCacheW,_.height);
-                            _context.clearRect(0,_pacCacheH,_pacCacheW,_.height-_pacCacheH);
-                        }else{
+                        if(!map.imageData){
                             map.draw(_context);
                         }
                     }else{
@@ -517,12 +516,9 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
                 }
                 /* FAST: snapshot maze AFTER beans stamp regulars (not 300 fillRect every frame). */
                 if(stage.maps.length&&stage.maps[0].cache&&!stage.maps[0].imageData){
-                    map=stage.maps[0];
-                    // Wall strokes extend one pixel past the tile bounds.
-                    _pacCacheW=Math.min(_.width,map.x+map.x_length*map.size+2);
-                    _pacCacheH=Math.min(_.height,map.y+map.y_length*map.size+2);
                     prepareMaps();
-                    if(savePlayfield()>=0){ cbOn=1; stage.maps[0].imageData=1; }
+                    cbOn=savePlayfield()>0?1:0;
+                    stage.maps[0].imageData=cbOn;
                 }
                 for(ii=0;ii<stage.items.length;ii++){
                     item=stage.items[ii];
@@ -545,6 +541,10 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
             _hander = tbSessionFrame(fn);
         };
         _hander = tbSessionFrame(fn);
+    };
+    _.pacClearPlay = function(){
+        _context.fillStyle='#000';
+        _context.fillRect(0,22,_.width,_.height-22);
     };
     //动画结束
     this.stop = function(){
@@ -1142,6 +1142,7 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
 			stage = game.createStage({
 				update:function(){
 					var stage = this;
+					if(stage.status===1&&stage.timeout===undefined){stage.timeout=0;playSfx(sfxLevelUp);}
 					// NEW: stick bits OR into pac-man intent (0 right, 1 down, 2 left, 3 up)
 					var pj = 0;
 					_g1=0;
@@ -1161,7 +1162,7 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
 									if(item.status==3){
 										item.status = 4;
 										_SCORE += 10;
-										playSfx(sfxEat);
+										playSfx(sfxEatGhost);
 									}else{
 										stage.status = 3;
 										stage.timeout = 30;
@@ -1174,11 +1175,13 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
 							game.nextStage();
                             return false;
 						}
-					}else if(stage.status==3){		//场景临时状态
+					}else                    if(stage.status==3){		//场景临时状态
 						if(!stage.timeout){
 							_LIFE--;
 							if(_LIFE){
+								playSfx(sfxResp);
 								stage.resetItems();
+								map.imageData=null;
 							}else{
 								var stages = game.getStages();
 								game.setStage(stages.length-1);
@@ -1190,101 +1193,67 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
 			});
 			//绘制地图
 			map = stage.createMap({
-				x:16,
-				y:8,
+				x:8,
+				y:22,
 				data:config['map'],
 				cache:true,
 				draw:function(context){
-					/* Same walls as PACMAN. Cached once into maze ImageData. */
-					context.lineWidth = 2;
-					for(var j=0; j<this.y_length; j++){
-						for(var i=0; i<this.x_length; i++){
-							var value = this.get(i,j);
-							if(value){
-								var code = [0,0,0,0];
-								if(this.get(i+1,j)&&!(this.get(i+1,j-1)&&this.get(i+1,j+1)&&this.get(i,j-1)&&this.get(i,j+1))){
-									code[0]=1;
-								}
-								if(this.get(i,j+1)&&!(this.get(i-1,j+1)&&this.get(i+1,j+1)&&this.get(i-1,j)&&this.get(i+1,j))){
-									code[1]=1;
-								}
-								if(this.get(i-1,j)&&!(this.get(i-1,j-1)&&this.get(i-1,j+1)&&this.get(i,j-1)&&this.get(i,j+1))){
-									code[2]=1;
-								}
-								if(this.get(i,j-1)&&!(this.get(i-1,j-1)&&this.get(i+1,j-1)&&this.get(i-1,j)&&this.get(i+1,j))){
-									code[3]=1;
-								}
-								if(code.indexOf(1)>-1){
-									context.strokeStyle=value==2?"#FFF":config['wall_color'];
-									var pos = this.coord2position(i,j);
-									switch(code.join('')){
-										case '1100':
-											context.beginPath();
-											context.arc(pos.x+this.size/2,pos.y+this.size/2,this.size/2,Math.PI,1.5*Math.PI,false);
-											context.stroke();
-											context.closePath();
-											break;
-										case '0110':
-											context.beginPath();
-											context.arc(pos.x-this.size/2,pos.y+this.size/2,this.size/2,1.5*Math.PI,2*Math.PI,false);
-											context.stroke();
-											context.closePath();
-											break;
-										case '0011':
-											context.beginPath();
-											context.arc(pos.x-this.size/2,pos.y-this.size/2,this.size/2,0,.5*Math.PI,false);
-											context.stroke();
-											context.closePath();
-											break;
-										case '1001':
-											context.beginPath();
-											context.arc(pos.x+this.size/2,pos.y-this.size/2,this.size/2,.5*Math.PI,1*Math.PI,false);
-											context.stroke();
-											context.closePath();
-											break;
-										default:
-											var dist = this.size/2;
-											code.forEach(function(v,index){
-												if(v){
-													context.beginPath();
-													context.moveTo(pos.x,pos.y);
-													context.lineTo(pos.x-_COS[index]*dist,pos.y-_SIN[index]*dist);
-													context.stroke();
-													context.closePath();
-												}
-											});
-									}
-								}
-							}
-						}
-					}
+					// Each wall tile has four edges. Use a bit mask so drawing a
+                    // level allocates no per-tile arrays, callbacks or joined strings.
+                    var i,j,value,mask,pos,x,y,dist=this.size/2;
+                    context.lineWidth=2;
+                    for(j=0;j<this.y_length;j++){
+                        for(i=0;i<this.x_length;i++){
+                            value=this.data[j][i];
+                            if(!value)continue;
+                            mask=0;
+                            if(this.get(i+1,j)&&!(this.get(i+1,j-1)&&this.get(i+1,j+1)&&this.get(i,j-1)&&this.get(i,j+1)))mask+=1;
+                            if(this.get(i,j+1)&&!(this.get(i-1,j+1)&&this.get(i+1,j+1)&&this.get(i-1,j)&&this.get(i+1,j)))mask+=2;
+                            if(this.get(i-1,j)&&!(this.get(i-1,j-1)&&this.get(i-1,j+1)&&this.get(i,j-1)&&this.get(i,j+1)))mask+=4;
+                            if(this.get(i,j-1)&&!(this.get(i-1,j-1)&&this.get(i+1,j-1)&&this.get(i-1,j)&&this.get(i+1,j)))mask+=8;
+                            if(!mask)continue;
+                            pos=this.coord2position(i,j);
+                            x=pos.x;y=pos.y;
+                            context.strokeStyle=value==2?"#FFF":config['wall_color'];
+                            context.beginPath();
+                            if(mask==3)context.arc(x+dist,y+dist,dist,Math.PI,1.5*Math.PI,false);
+                            else if(mask==6)context.arc(x-dist,y+dist,dist,1.5*Math.PI,2*Math.PI,false);
+                            else if(mask==12)context.arc(x-dist,y-dist,dist,0,.5*Math.PI,false);
+                            else if(mask==9)context.arc(x+dist,y-dist,dist,.5*Math.PI,Math.PI,false);
+                            else{
+                                if(mask&1){context.moveTo(x,y);context.lineTo(x+dist,y);}
+                                if(mask&2){context.moveTo(x,y);context.lineTo(x,y+dist);}
+                                if(mask&4){context.moveTo(x,y);context.lineTo(x-dist,y);}
+                                if(mask&8){context.moveTo(x,y);context.lineTo(x,y-dist);}
+                            }
+                            context.stroke();
+                            context.closePath();
+                        }
+                    }
 				}
 			});
 			//物品地图
 			beans = stage.createMap({
-				x:16,
-				y:8,
+				x:8,
+				y:22,
 				data:config['map'],
 				frames:8,
 				draw:function(context){
                     /* Regular pellets live in the clean maze. Only a newly eaten
                        cell and the live power pellets need work each frame. */
-                    var j,i,v,baked,xs,ys;
+                    var j,i,v,baked,xs;
                     baked=stage.maps[0].imageData;
                     if(!baked){
                         this.pendingX=-1; this.remaining=0;
+                        context.fillStyle="#F5F5DC";
                         for(j=0;j<this.y_length;j++){
                             for(i=0;i<this.x_length;i++){
                                 v=this.data[j][i];
-                                if(v===0) this.remaining++;
-                                if(v===3){
-                                    this.coord2position(i,j);
-                                    context.fillStyle="#000000";
-                                    context.fillRect(_c2p.x-2,_c2p.y-2,4,4);
-                                }else if(!v&&!_isPower(config['goods'],i,j)){
-                                    this.coord2position(i,j);
-                                    context.fillStyle="#F5F5DC";
-                                    context.fillRect(_c2p.x-2,_c2p.y-2,4,4);
+                                if(v===0){
+                                    this.remaining++;
+                                    if(!_isPower(config['goods'],i,j)){
+                                        context.fillRect(15+i*18,29+j*18,4,4);
+                                    }
                                 }
                             }
                         }
@@ -1302,10 +1271,9 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
                                 this.coord2position(xs[0],xs[1]);
                                 if(cbOn) restoreRect(_c2p.x-8,_c2p.y-8,16,16);
                                 context.fillStyle="#F5F5DC";
-                                context.beginPath();
-                                context.arc(_c2p.x,_c2p.y,3+this.times%2,0,2*Math.PI,true);
-                                context.fill();
-                                context.closePath();
+                                var r=4+this.times%2;
+                                context.fillRect(_c2p.x-r+2,_c2p.y-r,2*r-4,2*r);
+                                context.fillRect(_c2p.x-r,_c2p.y-r+2,2*r,2*r-4);
                             }
                         }
                     }
@@ -1313,7 +1281,7 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
 			});
 			//关卡得分
 			stage.createItem({
-				x:420,
+				x:540,
 				y:80,
 				draw:function(context){
 					context.font = 'bold 24px PressStart2P';
@@ -1340,7 +1308,7 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
 			});
 			//状态文字
 			stage.createItem({
-				x:420,
+				x:540,
 				y:285,
 				frames:25,
 				draw:function(context){
@@ -1353,22 +1321,47 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
 					}
 				}
 			});
+			// Power pellet timer bar
+			stage.createItem({
+				x:540,y:330,width:240,height:16,
+				draw:function(context){
+					var gi,tmax=0,any=0;
+					for(gi=0;gi<items.length;gi++){
+						if(items[gi].status===3&&items[gi].timeout>tmax){
+							tmax=items[gi].timeout; any=1;
+						}
+					}
+					if(any){
+						if(tmax===450) playSfx(sfxWarn);
+						if(tmax===120) playSfx(sfxPowerEnd);
+						context.fillStyle='#222';
+						context.fillRect(this.x,this.y,this.width,this.height);
+						context.fillStyle=tmax<120?'#F44':'#FFE600';
+						context.fillRect(this.x+1,this.y+1,(this.width-2)*(tmax/450),this.height-2);
+						context.strokeStyle='#FFF';
+						context.lineWidth=1;
+						context.strokeRect(this.x,this.y,this.width,this.height);
+						if(tmax<=120&&Math.floor(tmax/10)%2){
+							context.font='bold 14px PressStart2P';
+							context.textAlign='center';
+							context.textBaseline='top';
+							context.fillStyle='#F44';
+							context.fillText('POWER ENDING!',this.x+this.width/2,this.y+18);
+						}
+					}
+				}
+			});
 			//生命值
 			stage.createItem({
-				x:430,
-				y:400,
+				x:555,
+				y:420,
 				width:30,
 				height:30,
 				draw:function(context){
 					var max = Math.min(_LIFE-1,5);
 					for(var i=0;i<max;i++){
-						var x=this.x+40*i,y=this.y;
-						context.fillStyle = '#FFE600';
-						context.beginPath();
-						context.arc(x,y,this.width/2,.15*Math.PI,-.15*Math.PI,false);
-						context.lineTo(x,y);
-						context.closePath();
-						context.fill();
+						var x=this.x+35*i,y=this.y;
+						pacSprite(context,6,1,x,y,32);
 					}
 					context.font = '18px PressStart2P';
 					context.textAlign = 'left';
@@ -1382,11 +1375,11 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
 			//NPC
 			for(var i=0;i<4;i++){
 				stage.createItem({
-					// NEW: 21 = 30*(14/20) to match size:14 tiles
-					width:21,
-					height:21,
+					// Include the transparent atlas border in the restore bounds.
+					width:24,
+					height:24,
 					orientation:3,
-					color:_COLOR[i],
+					skin:i,
 					location:map,
 					coord:{x:12+i,y:14},
 					vector:{x:12+i,y:14},
@@ -1398,6 +1391,9 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
 						if(this.status==3&&!this.timeout){
 							this.status = 1;
 						}
+                        // Stay in the pen until release. Never coast through a wall
+                        // when the route finder supplies no step.
+                        if(this.status===1 && this.timeout) return;
 						if(!this.coord.offset){			//到达坐标中心时计算
 							if(this.status==1){
 								if(!this.timeout){		//定时器
@@ -1423,6 +1419,7 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
 									if(_gs.ok){ this.vector.x=_gs.x; this.vector.y=_gs.y; this.vector.change=_gs.change; }
 								}
 							}
+                            if(!_gs.ok || (this.status===1 && this.coord.x===this.vector.x && this.coord.y===this.vector.y)) return;
 							//是否转变方向
 							if(this.vector.change){
 								this.coord.x = this.vector.x;
@@ -1430,6 +1427,7 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
 								var pos = map.coord2position(this.coord.x,this.coord.y);
 								this.x = pos.x;
 								this.y = pos.y;
+                                return;
 							}
 							//方向判定
 							if(this.vector.x>this.coord.x){
@@ -1446,59 +1444,17 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
 						this.y += this.speed*_SIN[this.orientation];
 					},
 					draw:function(context){
-						var isSick = false;
-						if(this.status==3){
-							isSick = this.timeout>80||this.times%2?true:false;
-						}
-						if(this.status!=4){
-							context.fillStyle = isSick?'#BABABA':this.color;
-							context.beginPath();
-							context.arc(this.x,this.y,this.width*.5,0,Math.PI,true);
-							switch(this.times%2){
-								case 0:
-								context.lineTo(this.x-this.width*.5,this.y+this.height*.4);
-								context.quadraticCurveTo(this.x-this.width*.4,this.y+this.height*.5,this.x-this.width*.2,this.y+this.height*.3);
-								context.quadraticCurveTo(this.x,this.y+this.height*.5,this.x+this.width*.2,this.y+this.height*.3);
-								context.quadraticCurveTo(this.x+this.width*.4,this.y+this.height*.5,this.x+this.width*.5,this.y+this.height*.4);
-								break;
-								case 1:
-								context.lineTo(this.x-this.width*.5,this.y+this.height*.3);
-								context.quadraticCurveTo(this.x-this.width*.25,this.y+this.height*.5,this.x,this.y+this.height*.3);
-								context.quadraticCurveTo(this.x+this.width*.25,this.y+this.height*.5,this.x+this.width*.5,this.y+this.height*.3);
-								break;
-							}
-							context.fill();
-							context.closePath();
-						}
-						context.fillStyle = '#FFF';
-						if(isSick){
-							context.beginPath();
-							context.arc(this.x-this.width*.15,this.y-this.height*.21,this.width*.08,0,2*Math.PI,false);
-							context.arc(this.x+this.width*.15,this.y-this.height*.21,this.width*.08,0,2*Math.PI,false);
-							context.fill();
-							context.closePath();
-						}else{
-							context.beginPath();
-							context.arc(this.x-this.width*.15,this.y-this.height*.21,this.width*.12,0,2*Math.PI,false);
-							context.arc(this.x+this.width*.15,this.y-this.height*.21,this.width*.12,0,2*Math.PI,false);
-							context.fill();
-							context.closePath();
-							context.fillStyle = '#000';
-							context.beginPath();
-							context.arc(this.x-this.width*(.15-.04*_COS[this.orientation]),this.y-this.height*(.21-.04*_SIN[this.orientation]),this.width*.07,0,2*Math.PI,false);
-							context.arc(this.x+this.width*(.15+.04*_COS[this.orientation]),this.y-this.height*(.21-.04*_SIN[this.orientation]),this.width*.07,0,2*Math.PI,false);
-							context.fill();
-							context.closePath();
-						}
-					}
+                        var row=this.status==4?5:this.status==3&&(this.timeout>80||this.times%2)?4:this.skin;
+                        pacSprite(context,row,this.orientation*2+this.times%2,this.x,this.y,24);
+                    }
 				});
 			}
 			items = stage.getItemsByType(2);
 			//主角
 			player = stage.createItem({
 				// NEW: integer cell center (13.5 + size 14 never hit offset==0)
-				width:21,
-				height:21,
+				width:24,
+				height:24,
 				type:1,
 				location:map,
 				coord:{x:13,y:23},
@@ -1506,23 +1462,32 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
 				speed:2,
 				frames:10,
 				update:function(){
-					var coord = this.coord;
-					if(!coord.offset){
-						if(this.control.orientation>=0){
-							if(!map.get(coord.x+_COS[this.control.orientation],coord.y+_SIN[this.control.orientation])){
-								this.orientation = this.control.orientation;
-							}
-						}
-						this.control.orientation = -1;
-						var value = map.get(coord.x+_COS[this.orientation],coord.y+_SIN[this.orientation]);
-						if(value==0){
-							this.x += this.speed*_COS[this.orientation];
-							this.y += this.speed*_SIN[this.orientation];
-						}else if(value<0){
-							this.x -= map.size*(map.x_length-1)*_COS[this.orientation];
-							this.y -= map.size*(map.y_length-1)*_SIN[this.orientation];
-						}
-					}else{
+                    var coord=this.coord, want=this.control.orientation, dir=this.orientation;
+                    var nx,ny;
+                    // Between centers the only legal change is a reversal along
+                    // the same corridor. Keep other requests until an open turn.
+                    if(want>=0 && (want===dir || (want+2)%4===dir && coord.offset)){
+                        dir=want;
+                        this.control.orientation=-1;
+                    }
+                    if(!coord.offset){
+                        if(want>=0 && want!==dir && map.get(coord.x+_COS[want],coord.y+_SIN[want])===0){
+                            if((want+2)%4!==dir) playSfx(sfxCorner);
+                            dir=want;
+                            this.control.orientation=-1;
+                        }
+                        nx=coord.x+_COS[dir];
+                        ny=coord.y+_SIN[dir];
+                        if(nx<0 || nx>=map.x_length){
+                            // Only a pair of open tunnel mouths connects across the board.
+                            nx=nx<0?map.x_length-1:0;
+                            if(map.get(nx,ny)!==0) return;
+                            this.x=map.x+nx*map.size+map.size/2;
+                            this.orientation=dir;
+                            return;
+                        }
+                        if(ny<0 || ny>=map.y_length || map.get(nx,ny)!==0) return;
+                    }else{
 						if(!beans.get(this.coord.x,this.coord.y)){	//吃豆
 							_SCORE++;
 							beans.data[this.coord.y][this.coord.x]=3;
@@ -1541,31 +1506,17 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
 								}
 							}
 						}
-						this.x += this.speed*_COS[this.orientation];
-						this.y += this.speed*_SIN[this.orientation];
-					}
+                    }
+                    this.orientation=dir;
+                    this.x+=this.speed*_COS[dir];
+                    this.y+=this.speed*_SIN[dir];
 				},
 				draw:function(context){
-					context.fillStyle = '#FFE600';
-					context.beginPath();
-					if(stage.status!=3){	//玩家正常状态
-						if(this.times%2){
-							context.arc(this.x,this.y,this.width/2,(.5*this.orientation+.20)*Math.PI,(.5*this.orientation-.20)*Math.PI,false);
-						}else{
-							context.arc(this.x,this.y,this.width/2,(.5*this.orientation+.01)*Math.PI,(.5*this.orientation-.01)*Math.PI,false);
-						}
-					}else{	//玩家被吃
-						if(stage.timeout) {
-							context.arc(this.x,this.y,this.width/2,(.5*this.orientation+1-.02*stage.timeout)*Math.PI,(.5*this.orientation-1+.02*stage.timeout)*Math.PI,false);
-						}
-					}
-					context.lineTo(this.x,this.y);
-					context.closePath();
-					context.fill();
-				}
+                    var frame=stage.status==3?Math.min(7,Math.floor((30-stage.timeout)*8/30)):this.orientation*2+this.times%2;
+                    if(stage.status!=3||stage.timeout>0) pacSprite(context,stage.status==3?7:6,Math.max(0,frame),this.x,this.y,24);
+                }
 			});
-			/* FAST: own control object (do not share Item _settings.control). */
-			player.control = {orientation:-1};
+            // Each keydown replaces the queued turn. A quick tap survives keyup.
 			//事件绑定
 			stage.bind('keydown',function(e){
 				switch(e.keyCode){
@@ -1645,53 +1596,6 @@ tbSessionProperty(_context,2,"Pac-Man|Eat every dot while the ghosts chase you;|
 
 tbSessionProgram('CBPACFAS.HTM');
 </script>
-<script data-host="chrome">
-(function(){
-var ctx=null,noise=null;
-function ac(){
-  var AC,i,d;
-  if(ctx) return ctx;
-  AC=window.AudioContext||window.webkitAudioContext;
-  if(!AC) return null;
-  ctx=new AC();
-  noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
-  d=noise.getChannelData(0);
-  for(i=0;i<d.length;i++) d[i]=Math.random()*2-1;
-  return ctx;
-}
-window._chromePlay=function(r){
-  var a,i,freq,vol,frames,slide,ch,dur,t0,osc,g,endF;
-  a=ac();
-  if(!a||!r||!r.length) return;
-  if(a.state==="suspended") a.resume();
-  t0=a.currentTime;
-  for(i=0;i+4<r.length;i=i+5){
-    freq=r[i]; vol=r[i+1]; frames=r[i+2]; slide=r[i+3]; ch=r[i+4];
-    if(vol<=0||frames<=0) continue;
-    dur=frames/60;
-    if(dur<0.02) dur=0.02;
-    g=a.createGain();
-    g.gain.setValueAtTime((vol/15)*0.1,t0);
-    g.gain.exponentialRampToValueAtTime(0.001,t0+dur);
-    g.connect(a.destination);
-    if(ch===3){
-      osc=a.createBufferSource();
-      osc.buffer=noise;
-      osc.loop=true;
-    }else{
-      osc=a.createOscillator();
-      osc.type="square";
-      osc.frequency.setValueAtTime(Math.max(20,freq),t0);
-      endF=freq+slide*frames;
-      if(endF<20) endF=20;
-      osc.frequency.linearRampToValueAtTime(endF,t0+dur);
-    }
-    osc.connect(g);
-    osc.start(t0);
-    osc.stop(t0+dur);
-  }
-};
-})();
-</script>
+
 </body>
 </html>

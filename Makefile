@@ -60,10 +60,21 @@ verify-device-compiler: sim
 verify-modern: sim
 	$(PYTHON) tests/check_modern.py
 
-.PHONY: verify-games
-verify-games: sim
+.PHONY: verify-games verify-game-launches
+verify-game-launches:
+	$(PYTHON) tests/check_loader_names.py
+	$(PYTHON) tests/check_game_scores.py
+	node tests/check_pellet_work.cjs
+	node tests/check_ladders.cjs
+	node tests/check_arcade_play.cjs
+	node tests/check_minecraft.cjs
+	node tests/check_starwars.cjs
+	$(PYTHON) tests/check_game_launches.py
+
+verify-games: sim verify-game-launches
 	$(PYTHON) tests/check_donkey_ladder.py
 	$(PYTHON) tests/check_game_menu.py
+	$(PYTHON) tests/check_native_desktop.py
 	$(PYTHON) tests/check_disk_games.py
 
 .PHONY: verify-live-replace
@@ -85,6 +96,7 @@ verify-media: sim
 
 verify-game-javascript: sim verify-game-keys
 	$(PYTHON) tests/check_game_javascript.py
+	$(PYTHON) tests/check_projection_divide.py
 	$(PYTHON) tests/check_game_collections.py
 	$(PYTHON) tests/check_game_input.py
 

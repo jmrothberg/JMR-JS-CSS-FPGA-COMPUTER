@@ -11,75 +11,82 @@ var canvas = document.querySelector("canvas");
 var c = canvas.getContext("2d");
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(c,0,8);
-tbSessionProperty(c,1,2);
+tbSessionProperty(c,1,0);
 tbSessionProperty(c,2,"Sixteen Boxes|Sixteen boxes bounce at once:|a test of drawing speed.");
 
 c.imageSmoothingEnabled = false;
 
-var W = 640;
-var H = 480;
+var W = 800;
+var H = 600;
+var TOP = 46;
+var BOT = 576;
+var PH = BOT - TOP + 1;
+var CW = 136;
+var CH = Math.floor((PH - 48) / 4) - 8;
+var GX = [24, 176, 328, 480];
+var GY = [];
+for (var _r = 0; _r < 4; _r++) GY.push(TOP + 8 + _r * (CH + 8));
+var COLS = ["#FF0000","#00FF00","#0000FF","#FFFF00",
+            "#00FFFF","#FF00FF","#FF8000","#80FF00",
+            "#0080FF","#FF0080","#8000FF","#00FF80",
+            "#C04000","#4080FF","#FF80C0","#80C040"];
+var BOUNCE = true;
+var bx = [], by = [], bdx = [], bdy = [];
+for (var i = 0; i < 16; i++) {
+  bx.push(GX[i % 4]);
+  by.push(GY[(i / 4) | 0]);
+  bdx.push(2 + (i % 3));
+  bdy.push(1 + ((i + 1) % 3));
+}
 var n = 0;
 var _boxesOnce = 0;
 
 console.log("BOXES2");
 
+function drawBoxes() {
+  for (var i = 0; i < 16; i++) {
+    c.fillStyle = COLS[i];
+    c.fillRect(bx[i], by[i], CW, CH);
+  }
+}
+
+function stepBoxes() {
+  for (var i = 0; i < 16; i++) {
+    bx[i] += bdx[i];
+    by[i] += bdy[i];
+    if (bx[i] < 0) { bx[i] = 0; bdx[i] = -bdx[i]; }
+    if (bx[i] + CW > W) { bx[i] = W - CW; bdx[i] = -bdx[i]; }
+    if (by[i] < TOP) { by[i] = TOP; bdy[i] = -bdy[i]; }
+    if (by[i] + CH > BOT) { by[i] = BOT - CH; bdy[i] = -bdy[i]; }
+  }
+}
+
+function drawHUD() {
+  c.fillStyle = "#000000";
+  c.fillStyle = "#FFFFFF";
+  c.font = "16px monospace";
+  c.textAlign = "center";
+  c.fillText("BOXES2 OK", 400, 40);
+  c.textAlign = "start";
+  c.fillText("16 FILLRECT COLORS", 200, H - 6);
+  c.fillText("SPACE=BOUNCE", 520, H - 6);
+  c.fillText("FRAME " + n, 8, H - 6);
+}
+
 function loop() {
   n = n + 1;
-
-  if (!_boxesOnce) {
-    c.fillStyle = "#000000";
-    c.fillRect(0, 0, W, H);
-    // PAL8 frozen 0..7 then harvested extras. Chip does not parse colour
-    // strings: each #rrggbb must be a source literal for the FSTY table.
-    c.fillStyle = "#FF0000";
-    c.fillRect(24, 56, 136, 80);
-    c.fillStyle = "#00FF00";
-    c.fillRect(176, 56, 136, 80);
-    c.fillStyle = "#0000FF";
-    c.fillRect(328, 56, 136, 80);
-    c.fillStyle = "#FFFF00";
-    c.fillRect(480, 56, 136, 80);
-    c.fillStyle = "#00FFFF";
-    c.fillRect(24, 152, 136, 80);
-    c.fillStyle = "#FF00FF";
-    c.fillRect(176, 152, 136, 80);
-    c.fillStyle = "#FF8000";
-    c.fillRect(328, 152, 136, 80);
-    c.fillStyle = "#80FF00";
-    c.fillRect(480, 152, 136, 80);
-    c.fillStyle = "#0080FF";
-    c.fillRect(24, 248, 136, 80);
-    c.fillStyle = "#FF0080";
-    c.fillRect(176, 248, 136, 80);
-    c.fillStyle = "#8000FF";
-    c.fillRect(328, 248, 136, 80);
-    c.fillStyle = "#00FF80";
-    c.fillRect(480, 248, 136, 80);
-    c.fillStyle = "#C04000";
-    c.fillRect(24, 344, 136, 80);
-    c.fillStyle = "#4080FF";
-    c.fillRect(176, 344, 136, 80);
-    c.fillStyle = "#FF80C0";
-    c.fillRect(328, 344, 136, 80);
-    c.fillStyle = "#80C040";
-    c.fillRect(480, 344, 136, 80);
-    _boxesOnce = 1;
-  } else {
-    c.fillStyle = "#000000";
-    c.fillRect(0, 0, W, 40);
-    c.fillRect(0, 448, W, 32);
-  }
-
-  c.fillStyle = "#FFFFFF";
-  c.fillText("BOXES2 OK", 8, 16);
-  c.fillText("16 FILLRECT COLORS", 8, 32);
-  c.fillText("FRAME", 8, 464);
-  c.fillText(n, 64, 464);
-
+  if (BOUNCE) stepBoxes();
+  c.fillStyle = "#000000";
+  c.fillRect(0, 22, W, H-22);
+  drawBoxes();
+  drawHUD();
   tbSessionFrame(loop);
 }
 tbSessionFrame(loop);
 
+tbSessionListen("keydown", function(e) {
+  if (e.key === " ") { BOUNCE = !BOUNCE; e.preventDefault(); }
+});
 tbSessionProgram('BOXES2.HTM');
 </script>
 </body>

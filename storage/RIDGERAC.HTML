@@ -15,8 +15,8 @@ var ROADW = 1400;            /* half-width of road in world units */
 var LANEW = ROADW * 0.5;
 var NSEG = 720;              /* total segments per lap */
 var DRAWDIST = 90;           /* segments projected ahead */
-var CAMH = 1500;             /* camera height */
-var DEPTH = 0.84;            /* 1/tan(fov/2) */
+var CAMH = 1300;             /* camera height (lower = stronger perspective) */
+var DEPTH = 0.96;            /* 1/tan(fov/2) (higher = deeper vanishing point) */
 var LAPS = 3;
 var TRACKLEN = NSEG * SEGLEN;
 var CHECKPOINTS = [0.34, 0.67, 1.0];  /* fractional positions of 3 checkpoints */
@@ -34,8 +34,12 @@ var state = {
   boostTimer: 0,
   message: "",
   messageTimer: 0,
-  best: 0,
-  player: {
+    best: 0,
+    offroadTimer: 0,
+    offroadSoundCd: 0,
+    curveSoundCd: 0,
+    lastCurveZone: 0,
+    player: {
     pos: 0,                  /* world distance along track */
     x: 0,                    /* lateral offset, -1..1 relative to ROADW */
     speed: 0,                /* world units per frame-ish (displayed) */
@@ -64,6 +68,10 @@ function reset() {
   state.player.speed = 0;
   state.player.heading = 0;
   state.player.steer = 0;
+  state.offroadTimer = 0;
+  state.offroadSoundCd = 0;
+  state.curveSoundCd = 0;
+  state.lastCurveZone = 0;
   state.keys = {};
 
   /* rivals: 4 opponents spread over the track, each with its own lane and pace */
@@ -113,8 +121,9 @@ function segCurve(i) {
   return 0;
 }
 function segHill(i) {
-  var p = i % 180;
-  return Math.sin(p * Math.PI / 180) * 620 + Math.sin(i * 0.043) * 260;
+  var p = i % NSEG;
+  var w = 0.5 - 0.5 * Math.cos(p * 2 * Math.PI / NSEG);
+  return (Math.sin(p * Math.PI / 180) * 620 + Math.sin(i * 0.043) * 260) * w;
 }
 
 /* elevation at a fractional segment index (interpolated) */
@@ -175,14 +184,12 @@ function renderRoad() {
   /* sky + mountains (mountain setting must be visible at speed) */
   drawSky(camY, pos);
 
-  var maxY = 600;
-  var accX = 0;     /* accumulated lateral drift from curvature */
+  var accX = 0;
   var accDX = 0;
   var n;
-  var lastProjTop = null;
 
-  /* build projected quads */
-  var prev = null;
+  /* pre-project all segments so we can draw far-to-near */
+  var proj = [];
   for (n = 0; n <= DRAWDIST; n++) {
     var idx = (baseIdx + n) % NSEG;
     var page = Math.floor(idx / 90), slot = idx % 90;
@@ -195,67 +202,80 @@ function renderRoad() {
     var wy = hillPages[page][slot];
     var off = (n === 0) ? -(curve * baseFrac) : 0;
     var cx = accX + off;
-
     var p = makeProj(cx, wy, worldZ, camX, camY, pos);
-    /* road quad from previous projection to this one */
-    if (prev !== null && n > 0) {
-      var shade = (Math.floor(idx / 3) % 2) === 0;
-      var grass = shade ? "#16321c" : "#123018";
-      var rd = shade ? "#3a3f4a" : "#343944";
-      /* grass / ground */
-      var y0 = p.y, y1 = prev.y;
-      if (y1 > y0 && y1 > TOPCELL) {
-        var topY = Math.max(y0, TOPCELL);
-        ctx.fillStyle = "#1a2a1a";
-        ctx.fillRect(0, topY, 800, Math.max(1, y1 - topY));
-        /* road */
-        ctx.beginPath();
-        ctx.moveTo(prev.x - prev.w, prev.y);
-        ctx.lineTo(prev.x + prev.w, prev.y);
-        ctx.lineTo(p.x + p.w, p.y);
-        ctx.lineTo(p.x - p.w, p.y);
-        ctx.closePath();
-        ctx.fillStyle = rd;
-        ctx.fill();
-
-        /* rumble strips */
-        var rumble = (Math.floor(idx / 2) % 2) === 0 ? "#c8322c" : "#e8e8e8";
-        ctx.beginPath();
-        ctx.moveTo(prev.x - prev.w, prev.y);
-        ctx.lineTo(prev.x - prev.w * 0.86, prev.y);
-        ctx.lineTo(p.x - p.w * 0.86, p.y);
-        ctx.lineTo(p.x - p.w, p.y);
-        ctx.closePath();
-        ctx.fillStyle = rumble;
-        ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(prev.x + prev.w * 0.86, prev.y);
-        ctx.lineTo(prev.x + prev.w, prev.y);
-        ctx.lineTo(p.x + p.w, p.y);
-        ctx.lineTo(p.x + p.w * 0.86, p.y);
-        ctx.closePath();
-        ctx.fill();
-
-        /* centre dashes */
-        if ((Math.floor(idx / 2) % 2) === 0) {
-          ctx.beginPath();
-          ctx.moveTo(prev.x - prev.w * 0.03, prev.y);
-          ctx.lineTo(prev.x + prev.w * 0.03, prev.y);
-          ctx.lineTo(p.x + p.w * 0.03, p.y);
-          ctx.lineTo(p.x - p.w * 0.03, p.y);
-          ctx.closePath();
-          ctx.fillStyle = "#d8d24a";
-          ctx.fill();
-        }
-
-        /* barriers along the outer edges */
-        drawBarrier(prev, p, -1);
-        drawBarrier(prev, p, 1);
-      }
-    }
-    prev = p;
+    proj.push({ x: p.x, y: p.y, w: p.w, s: p.s, idx: idx });
     accX = accX + accDX;
     accDX = accDX + curve;
+  }
+
+  /* draw far-to-near for correct occlusion over hills */
+  for (n = DRAWDIST; n >= 1; n--) {
+    var pp = proj[n];
+    var pn = proj[n - 1];
+    var shade = (Math.floor(pp.idx / 3) % 2) === 0;
+    var rd = shade ? "#3a3f4a" : "#343944";
+    var y0 = pp.y, y1 = pn.y;
+    if (y1 > y0 && y1 > TOPCELL) {
+      var topY = Math.max(y0, TOPCELL);
+      ctx.fillStyle = "#1a2a1a";
+      ctx.fillRect(0, topY, 800, Math.max(1, y1 - topY));
+      /* road surface */
+      ctx.beginPath();
+      ctx.moveTo(pn.x - pn.w, pn.y);
+      ctx.lineTo(pn.x + pn.w, pn.y);
+      ctx.lineTo(pp.x + pp.w, pp.y);
+      ctx.lineTo(pp.x - pp.w, pp.y);
+      ctx.closePath();
+      ctx.fillStyle = rd;
+      ctx.fill();
+      /* lane edge lines for depth cue */
+      ctx.beginPath();
+      ctx.moveTo(pn.x - pn.w * 0.48, pn.y);
+      ctx.lineTo(pn.x - pn.w * 0.44, pn.y);
+      ctx.lineTo(pp.x - pp.w * 0.44, pp.y);
+      ctx.lineTo(pp.x - pp.w * 0.48, pp.y);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(200,200,200,0.35)";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(pn.x + pn.w * 0.44, pn.y);
+      ctx.lineTo(pn.x + pn.w * 0.48, pn.y);
+      ctx.lineTo(pp.x + pp.w * 0.48, pp.y);
+      ctx.lineTo(pp.x + pp.w * 0.44, pp.y);
+      ctx.closePath();
+      ctx.fill();
+      /* rumble strips */
+      var rumble = (Math.floor(pp.idx / 2) % 2) === 0 ? "#c8322c" : "#e8e8e8";
+      ctx.beginPath();
+      ctx.moveTo(pn.x - pn.w, pn.y);
+      ctx.lineTo(pn.x - pn.w * 0.86, pn.y);
+      ctx.lineTo(pp.x - pp.w * 0.86, pp.y);
+      ctx.lineTo(pp.x - pp.w, pp.y);
+      ctx.closePath();
+      ctx.fillStyle = rumble;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(pn.x + pn.w * 0.86, pn.y);
+      ctx.lineTo(pn.x + pn.w, pn.y);
+      ctx.lineTo(pp.x + pp.w, pp.y);
+      ctx.lineTo(pp.x + pp.w * 0.86, pp.y);
+      ctx.closePath();
+      ctx.fill();
+      /* centre dashes */
+      if ((Math.floor(pp.idx / 2) % 2) === 0) {
+        ctx.beginPath();
+        ctx.moveTo(pn.x - pn.w * 0.03, pn.y);
+        ctx.lineTo(pn.x + pn.w * 0.03, pn.y);
+        ctx.lineTo(pp.x + pp.w * 0.03, pp.y);
+        ctx.lineTo(pp.x - pp.w * 0.03, pp.y);
+        ctx.closePath();
+        ctx.fillStyle = "#d8d24a";
+        ctx.fill();
+      }
+      /* barriers along the outer edges */
+      drawBarrier(pn, pp, -1);
+      drawBarrier(pn, pp, 1);
+    }
   }
 }
 
@@ -468,12 +488,12 @@ function drawWorldSprites() {
   }
 }
 
-/* ---------- player car draw ---------- */
+var racer=new Image();racer.src="jmr:spr:0";
 function drawPlayer() {
   var px = 400 + state.player.x * 260;
   var py = 470;
   var bounce = Math.sin(state.player.pos * 0.05) * state.player.speed * 0.03;
-  drawCarAt(px, py + bounce, 1.0, "#e8482e", true, state.player.heading);
+  ctx.drawImage(racer, px - 84, py + bounce - 73, 168, 92);
 }
 
 /* ---------- HUD ---------- */
@@ -519,13 +539,30 @@ function drawHUD() {
   ctx.strokeRect(680, 30, 110, 12);
 
   /* controls hint (kept visible during play) */
-  ctx.fillStyle = "rgba(8,12,20,0.72)";
-  ctx.fillRect(0, 556, 800, 44);
+  ctx.fillStyle = "rgba(8,12,20,0.88)";
+  ctx.fillRect(0, 556, 800, 43);
+  ctx.strokeStyle = "#2a3a4a";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(0, 556, 800, 43);
   ctx.fillStyle = "#cfd8e4";
-  ctx.font = "14px monospace";
-  ctx.fillText("UP accelerate   DOWN brake   LEFT/RIGHT steer   R restart", 12, 574);
+  ctx.font = "13px monospace";
+  ctx.fillText("UP: gas  DN: brake  L/R: steer  R: restart", 12, 573);
   ctx.fillStyle = "#ffe14a";
-  ctx.fillText("Take checkpoints in order. Grab cyan chevrons for boost.", 12, 592);
+  ctx.fillText("Hit checkpoints in order. Cyan arrows = boost.", 12, 591);
+
+  /* off-road / shoulder screen-edge tint */
+  var absXh = Math.abs(state.player.x);
+  if (absXh > 0.76) {
+    var tAlpha = absXh > 0.88 ? 0.35 : 0.15;
+    var tCol = absXh > 0.88 ? "rgba(200,60,30," : "rgba(200,160,40,";
+    if (state.player.x < 0) {
+      ctx.fillStyle = tCol + tAlpha + ")";
+      ctx.fillRect(0, 48, 60, 508);
+    } else {
+      ctx.fillStyle = tCol + tAlpha + ")";
+      ctx.fillRect(740, 48, 60, 508);
+    }
+  }
 
   /* timed message */
   if (state.messageTimer > 0) {
@@ -582,7 +619,7 @@ function drawTitle() {
   ctx.fillText("PRESS ENTER TO START", 400, 500);
   ctx.fillStyle = "#7a8a9a";
   ctx.font = "14px monospace";
-  ctx.fillText("Works offline - no network needed.", 400, 534);
+  ctx.fillText("Brake early for tight corners", 400, 534);
   ctx.textAlign = "left";
 }
 
@@ -649,10 +686,10 @@ function updateRace() {
   if (p.speed > maxFwd) p.speed -= 1.5;
 
   /* steering: rate scales with speed but stays responsive at low speed */
-  var grip = 0.55 + Math.min(1, p.speed / 70) * 0.45;
-  var steerIn = right - left;
-  p.steer = p.steer * 0.78 + steerIn * 0.22;
-  var turn = p.steer * grip * 0.052;
+  var grip = 0.65 + Math.min(1, p.speed / 70) * 0.35;
+  var steerInput = right - left;
+  p.steer = p.steer * 0.68 + steerInput * 0.32;
+  var turn = p.steer * grip * 0.058;
 
   p.heading = turn * 2.4;   /* visible yaw angle in radians */
   p.x = clamp(p.x + turn * (0.6 + p.speed / 140), -0.96, 0.96);
@@ -665,13 +702,44 @@ function updateRace() {
   /* moving forward */
   p.pos = wrapPos(p.pos + p.speed);
 
-  /* off-road penalty */
-  var offRoad = Math.abs(p.x) > 0.88;
+  /* off-road penalty with gradual warning zone */
+  var absX = Math.abs(p.x);
+  var offRoad = absX > 0.88;
+  if (absX > 0.76 && !offRoad) {
+    state.message = "TREADING SHOULDER";
+    state.messageTimer = 10;
+  }
   if (offRoad) {
-    p.speed *= 0.955;
+    p.speed *= 0.945;
     state.message = "OFF ROAD - SLOWING";
     state.messageTimer = 20;
+    state.offroadTimer += 1;
+    if (state.offroadSoundCd <= 0) {
+      sound(3, 0, 6, 5, 0);
+      state.offroadSoundCd = 10;
+    }
+  } else {
+    state.offroadTimer = 0;
   }
+  if (state.offroadSoundCd > 0) state.offroadSoundCd -= 1;
+
+  /* corner entry warning with distinct sound */
+  var aheadIdx = (segIdx + 12) % NSEG;
+  var aheadCurve = segCurve(aheadIdx);
+  var curCurve = segCurve(segIdx);
+  var isCorner = Math.abs(curCurve) > 0.5 || Math.abs(aheadCurve) > 0.5;
+  var cornerDir = (curCurve + aheadCurve) > 0 ? 1 : -1;
+  var curveZone = isCorner ? (cornerDir > 0 ? 2 : 3) : 0;
+  if (isCorner && p.speed > 40) {
+    if (curveZone !== state.lastCurveZone && state.curveSoundCd <= 0) {
+      sound(1, cornerDir > 0 ? 440 : 520, 7, 4, 0);
+      state.curveSoundCd = 30;
+    }
+    state.message = cornerDir > 0 ? "> CORNER RIGHT" : "< CORNER LEFT";
+    state.messageTimer = 8;
+  }
+  state.lastCurveZone = curveZone;
+  if (state.curveSoundCd > 0) state.curveSoundCd -= 1;
 
   if (state.boostTimer > 0) state.boostTimer -= 1;
 

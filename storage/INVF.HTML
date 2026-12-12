@@ -31,24 +31,6 @@
 <audio id="victory"></audio>
 <audio id="explosion"></audio>
 <audio id="laser"></audio>
-<script data-host="chrome" src="INVF.ARTJS"></script>
-<script data-host="chrome">
-// Chrome-only. Maps the machine's sprite handles to the real PNGs.
-// This list is ALSO the art manifest make_artx.py reads — one source of
-// truth, so the browser and the .ARTX can never disagree about order.
-window.JMR_SPR = ["INVF-0.png"];
-(function () {
-  if (typeof __jmrSpr === "undefined") { return; }
-  var d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
-  Object.defineProperty(HTMLImageElement.prototype, "src", {
-    get: function () { return d.get.call(this); },
-    set: function (v) {
-      var m = /^jmr:spr:(\d+)$/.exec(v);
-      d.set.call(this, m ? (__jmrSpr[+m[1]] || v) : v);
-    }
-  });
-})();
-</script>
 <script>
 const scoreEl = document.querySelector("#scoreEl");
 const levelEl = document.querySelector("#levelEl");
@@ -56,7 +38,7 @@ const canvas = document.querySelector("canvas");
 const c = canvas.getContext("2d");
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(c,0,8);
-tbSessionProperty(c,1,2);
+tbSessionProperty(c,1,0);
 tbSessionProperty(c,2,"Space Invaders|Shoot the invaders before they land.|Left and Right move, Space fires.");
 
 c.imageSmoothingEnabled = false;
@@ -86,6 +68,10 @@ var sfxMarch0 = [196, 8, 10, 0, 0];
 var sfxMarch1 = [174, 8, 10, 0, 0];
 var sfxMarch2 = [164, 8, 10, 0, 0];
 var sfxMarch3 = [146, 8, 10, 0, 0];
+var sfxHit = [520, 7, 5, -180, 0];
+var sfxRespawn = [330, 7, 14, 12, 0, 550, 6, 10, 0, 0];
+var sfxWaveTick = [440, 7, 8, 0, 0];
+var sfxWaveGo = [660, 9, 14, 0, 0, 880, 9, 14, 0, 0];
 var sfxMarchI = 0;
 function playMarch() {
   if (sfxMarchI === 0) playSfx(sfxMarch0);
@@ -96,16 +82,16 @@ function playMarch() {
   if (sfxMarchI > 3) sfxMarchI = 0;
 }
 
-// NEW: native HDMI / GUI glass size (never reassign canvas.width after load)
-const GAME_WIDTH = 640;
-const GAME_HEIGHT = 480;
+// Native 800x600 viewport — gameplay area y=22..599, top menu rows 0-21 clear
+const GAME_WIDTH = 800;
+const GAME_HEIGHT = 600;
 
 // Arcade HUD / ground (green overlay band like the 1978 cabinet)
-const GROUND_Y = 454;
+const GROUND_Y = 570;
 const UFO_Y = 28;
 /* FAST: bunkers live at this y — do not cell-test the formation until it
-   actually reaches them (was ~26k dx*dx tests per frame at the top). */
-const BUNKER_Y = 350;
+   actually reaches them. */
+const BUNKER_Y = 480;
 var _bunkerDirty = 1;
 var _formBottom = 0;
 // Original UFO points by player-shot count (ROM nibble table × 10)
@@ -289,18 +275,21 @@ class Player {
     this.height = 30;
     this.position = {
       x: GAME_WIDTH / 2 - this.width / 2,
-      y: GAME_HEIGHT - this.height - 20,
+      y: GAME_HEIGHT - this.height - 30,
     };
     this.rotation = 0;
     this.opacity = 1;
+    this.targetVx = 0;
   }
 
   draw() {
     c.save();
-    c.globalAlpha = this.opacity;
+    var vis = this.opacity;
+    if (respawnProtect > 0 && ((frames >> 2) & 1)) vis *= 0.3;
+    c.globalAlpha = vis;
     drawCannon(this.position.x, this.position.y, 3);
 
-    if (shieldActive) {
+    if (shieldActive || respawnProtect > 0) {
       c.beginPath();
       c.arc(
         this.position.x + this.width / 2,
@@ -309,7 +298,7 @@ class Player {
         0,
         Math.PI * 2
       );
-      c.strokeStyle = "cyan";
+      c.strokeStyle = respawnProtect > 0 ? "#ffffff" : "cyan";
       c.lineWidth = 3;
       c.globalAlpha = 0.9;
       c.stroke();
@@ -319,6 +308,8 @@ class Player {
   }
 
   update() {
+    this.velocity.x += (this.targetVx - this.velocity.x) * 0.25;
+    if (Math.abs(this.velocity.x) < 0.15) this.velocity.x = 0;
     this.position.x += this.velocity.x;
 
     if (this.position.x < 0) this.position.x = 0;
@@ -601,8 +592,8 @@ class Bunker {
 function resetBunkers() {
   bunkers.length = 0;
   const y = BUNKER_Y;
-  // four bunkers across 640 glass
-  const xs = [70, 210, 350, 490];
+  // five bunkers across 800px width
+  const xs = [60, 200, 340, 480, 620];
   for (let i = 0; i < xs.length; i++) bunkers.push(new Bunker(xs[i], y));
   _bunkerDirty = 1;
 }
@@ -750,7 +741,11 @@ let splashClock = 0;
 let splashSaucerX = -48;
 
 let levelHasSpawned = false;
-let nextLevelTimer = null;
+
+let screenFlash = 0;
+let respawnProtect = 0;
+let waveCountdown = 0;
+let waveCountdownFrame = 0;
 
 {
   const list = getLeaderboard();
@@ -812,13 +807,10 @@ function checkVictory() {
   }
 
   if (totalInvaders === 0 && grids.length === 0) {
-    if (nextLevelTimer) return;
+    if (waveCountdown > 0) return;
     playVictorySound();
-    showNextLevelScreen();
-    nextLevelTimer = setTimeout(() => {
-      nextLevelTimer = null;
-      nextLevel();
-    }, 2000);
+    waveCountdown = 3;
+    waveCountdownFrame = frames;
   }
 }
 
@@ -838,6 +830,7 @@ function hideNextLevelScreen() {
 
 function nextLevel() {
   level++;
+  _needFull = 1;
   waveHud = "WAVE " + level;
   if (levelEl) levelEl.innerHTML = level;
   hideNextLevelScreen();
@@ -866,13 +859,13 @@ function bumpScore(n) {
 
 function drawHud() {
   c.fillStyle = "#ffffff";
-  c.fillText("SCORE", 16, 20);
-  c.fillText(score, 80, 20);
-  c.fillText("HI", 260, 20);
-  c.fillText(hiScore, 290, 20);
-  c.fillText("WAVE", 500, 20);
-  c.fillText(level, 560, 20);
-  markErase(0, 0, GAME_WIDTH, 28);
+  c.fillText("SCORE", 16, 38);
+  c.fillText(score, 80, 38);
+  c.fillText("HI", 300, 38);
+  c.fillText(hiScore, 330, 38);
+  c.fillText("WAVE", 560, 38);
+  c.fillText(level, 620, 38);
+  markErase(0, 22, GAME_WIDTH, 24);
   c.fillStyle = COL_GND;
   c.fillRect(0, GROUND_Y, GAME_WIDTH, 2);
   let extras = lives;
@@ -881,7 +874,7 @@ function drawHud() {
   for (let i = 0; i < extras; i++) {
     drawCannon(16 + i * 32, GROUND_Y + 6, 1);
   }
-  markErase(0, GROUND_Y, GAME_WIDTH, 26);
+  markErase(0, GROUND_Y, GAME_WIDTH, 28);
 }
 
 function drawSplash() {
@@ -891,64 +884,64 @@ function drawSplash() {
   if (splashSaucerX > GAME_WIDTH + 8) splashSaucerX = -48;
   const fr = invaderFrame & 1;
 
-  drawSaucerAt(splashSaucerX, 12, 3);
+  drawSaucerAt(splashSaucerX, 40, 3);
 
   c.fillStyle = COL_UFO;
-  c.fillRect(70, 40, 500, 7);
+  c.fillRect(100, 70, 600, 7);
   c.fillStyle = COL_SQUID;
-  c.fillRect(70, 47, 500, 7);
+  c.fillRect(100, 77, 600, 7);
   c.fillStyle = COL_CRAB;
-  c.fillRect(70, 54, 500, 7);
+  c.fillRect(100, 84, 600, 7);
   c.fillStyle = COL_OCTO;
-  c.fillRect(70, 61, 500, 7);
+  c.fillRect(100, 91, 600, 7);
   c.fillStyle = COL_GND;
-  c.fillRect(70, 68, 500, 7);
-  markErase(70, 40, 500, 35);
+  c.fillRect(100, 98, 600, 7);
+  markErase(100, 70, 600, 35);
 
   c.fillStyle = "#ffffff";
-  c.fillText("PLAY", 292, 100);
-  c.fillText("SPACE INVADERS", 200, 124);
-  markErase(160, 90, 320, 250);
+  c.fillText("PLAY", 360, 130);
+  c.fillText("SPACE INVADERS", 270, 154);
+  markErase(240, 110, 340, 280);
 
   c.fillStyle = COL_SQUID;
-  c.fillText("* SCORE ADVANCE TABLE *", 168, 160);
+  c.fillText("* SCORE ADVANCE TABLE *", 240, 190);
 
-  drawSaucerAt(176, 176, 3);
+  drawSaucerAt(220, 206, 3);
   c.fillStyle = COL_UFO;
-  c.fillText("= ? MYSTERY", 248, 196);
+  c.fillText("= ? MYSTERY", 300, 226);
 
-  drawAlien(0, fr, 184, 216, 3);
+  drawAlien(0, fr, 230, 246, 3);
   c.fillStyle = COL_SQUID;
-  c.fillText("= 30 POINTS", 248, 236);
+  c.fillText("= 30 POINTS", 300, 266);
 
-  drawAlien(1, fr, 182, 256, 3);
+  drawAlien(1, fr, 228, 286, 3);
   c.fillStyle = COL_CRAB;
-  c.fillText("= 20 POINTS", 248, 276);
+  c.fillText("= 20 POINTS", 300, 306);
 
-  drawAlien(2, fr, 182, 296, 3);
+  drawAlien(2, fr, 228, 326, 3);
   c.fillStyle = COL_OCTO;
-  c.fillText("= 10 POINTS", 248, 316);
+  c.fillText("= 10 POINTS", 300, 346);
 
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 10; i++) {
     const t = i % 3;
-    const ax = 72 + i * 62 + (Math.floor(splashClock / 8) % 8);
-    const ay = 348;
+    const ax = 60 + i * 70 + (Math.floor(splashClock / 8) % 8);
+    const ay = 390;
     if (t === 0) drawAlien(0, fr, ax, ay, 3);
     else if (t === 1) drawAlien(1, fr, ax, ay, 3);
     else drawAlien(2, fr, ax, ay, 3);
   }
-  drawCannon(300, GROUND_Y - 16, 2);
+  drawCannon(370, GROUND_Y - 30, 3);
   c.fillStyle = COL_GND;
   c.fillRect(0, GROUND_Y, GAME_WIDTH, 2);
 
   if ((splashClock % 48) < 32) {
     c.fillStyle = "#ffffff";
-    c.fillText("PRESS SPACE", 236, 420);
+    c.fillText("PRESS SPACE", 310, 470);
   }
   c.fillStyle = COL_GND;
-  c.fillText("LEFT / RIGHT MOVE", 196, 444);
-  markErase(60, 340, 520, 110);
-  markErase(220, 400, 200, 56);
+  c.fillText("LEFT / RIGHT MOVE", 280, 500);
+  markErase(50, 380, 700, 130);
+  markErase(290, 450, 220, 60);
 }
 
 function drawFormation() {
@@ -1048,10 +1041,15 @@ function finishDie() {
     return;
   }
   player.opacity = 1;
+  player.targetVx = 0;
+  player.velocity.x = 0;
   if (player.width) {
     player.position.x = GAME_WIDTH / 2 - player.width / 2;
   }
   invaderProjectiles.length = 0;
+  projectiles.length = 0;
+  respawnProtect = 150;
+  playSfx(sfxRespawn);
 }
 
 function invasionOver() {
@@ -1180,6 +1178,8 @@ function updateInvaderCollision(inv, grid, py, ph) {
       inv.dead = true;
       pr.dead = true;
       playSfx(sfxExplode);
+      playSfx(sfxHit);
+      screenFlash = 3;
       return;
     }
   }
@@ -1266,9 +1266,9 @@ function drawIdleFrame() {
     player.draw();
     drawHud();
     c.fillStyle = "#ffffff";
-    c.fillText("GAME OVER", 260, 240);
-    c.fillText("SPACE TO RESTART", 220, 268);
-    markErase(200, 220, 280, 60);
+    c.fillText("GAME OVER", 310, 300);
+    c.fillText("SPACE TO RESTART", 280, 330);
+    markErase(260, 280, 300, 60);
   } else {
     drawSplash();
   }
@@ -1354,8 +1354,10 @@ function animate() {
       ip.position.x <= px + pw
     ) {
       ip.dead = true;
-      if (shieldActive) {
+      if (shieldActive || respawnProtect > 0) {
         createParticles(player, "cyan");
+        playSfx(sfxHit);
+        screenFlash = 4;
         continue;
       }
       /* Die first — Audio.play is a stub; .catch on a non-Promise used to
@@ -1474,7 +1476,28 @@ function animate() {
   }
   sweepPowerUps();
 
-  // Check for victory condition
+  if (screenFlash > 0) {
+    c.fillStyle = "#ffffff";
+    c.fillRect(0, GAME_HEIGHT-3, GAME_WIDTH, 3);
+    markErase(0, GAME_HEIGHT-3, GAME_WIDTH, 3);
+    screenFlash--;
+  }
+
+  if (respawnProtect > 0) respawnProtect--;
+
+  if (waveCountdown > 0) {
+    if (frames - waveCountdownFrame >= 40) {
+      waveCountdown--;
+      waveCountdownFrame = frames;
+      if (waveCountdown > 0) playSfx(sfxWaveTick);
+      else { playSfx(sfxWaveGo); nextLevel(); }
+    }
+    c.fillStyle = "#ffffff";
+    c.fillText("NEXT WAVE IN", 310, 280);
+    c.fillText(waveCountdown, 380, 310);
+    markErase(290, 265, 220, 55);
+  }
+
   checkVictory();
 
   // player movement (cannon does not tilt)
@@ -1484,16 +1507,13 @@ function animate() {
   blocked = keys.a.pressed || (vx & 4);
   bi = keys.d.pressed || (vx & 8);
   if (playerDying) {
-    player.velocity.x = 0;
+    player.targetVx = 0;
   } else if (blocked && !bi) {
-    player.velocity.x = -5;
-    player.rotation = 0;
+    player.targetVx = -5;
   } else if (bi && !blocked) {
-    player.velocity.x = 5;
-    player.rotation = 0;
+    player.targetVx = 5;
   } else {
-    player.velocity.x = 0;
-    player.rotation = 0;
+    player.targetVx = 0;
   }
 
   player.update();
@@ -1521,11 +1541,6 @@ function animate() {
   }
 
   drawHud();
-  if (nextLevelTimer) {
-    c.fillStyle = "#ffffff";
-    c.fillText("WAVE CLEAR", 260, 240);
-    markErase(240, 220, 160, 30);
-  }
 
   frames++;
 }
@@ -1564,6 +1579,11 @@ function startGame() {
   resetBunkers(); // NEW: classic bunkers on start
 
   player.opacity = 1;
+  player.targetVx = 0;
+  player.velocity.x = 0;
+  respawnProtect = 90;
+  screenFlash = 0;
+  waveCountdown = 0;
   if (player.width) {
     player.position.x = GAME_WIDTH / 2 - player.width / 2;
   }
@@ -1577,27 +1597,8 @@ function startGame() {
   levelHasSpawned = true;
 }
 
-document.getElementById("start").tbSessionListen("click", () => {
-  startGame();
-});
-
-document.getElementById("saveScoreBtn").tbSessionListen("click", () => {
-  const name = document.getElementById("playerName").value || "Player";
-  addScore(name, score);
-  renderLeaderboard();
-
-  document.getElementById("saveScoreUI").style.display = "none";
-  document.getElementById("saveBackdrop").style.display = "none";
-});
-
-document.getElementById("playerName").tbSessionListen("keydown", (e) => {
-  if (e.key === "Enter") document.getElementById("saveScoreBtn").click();
-});
-
-document.getElementById("clearLB")?.tbSessionListen("click", () => {
-  localStorage.removeItem(LB_KEY);
-  renderLeaderboard();
-});
+// DOM event listeners removed — card platform does not provide tbSessionListen on elements.
+// All input handled via global tbSessionListen below.
 
 // Mouse steers the cannon; primary click starts or fires.
 tbSessionListen("mousemove", (e) => {
@@ -1648,53 +1649,6 @@ tbSessionListen("keyup", (e) => {
 
 tbSessionProgram('INVF.HTM');
 </script>
-<script data-host="chrome">
-(function(){
-var ctx=null,noise=null;
-function ac(){
-  var AC,i,d;
-  if(ctx) return ctx;
-  AC=window.AudioContext||window.webkitAudioContext;
-  if(!AC) return null;
-  ctx=new AC();
-  noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
-  d=noise.getChannelData(0);
-  for(i=0;i<d.length;i++) d[i]=Math.random()*2-1;
-  return ctx;
-}
-window._chromePlay=function(r){
-  var a,i,freq,vol,frames,slide,ch,dur,t0,osc,g,endF;
-  a=ac();
-  if(!a||!r||!r.length) return;
-  if(a.state==="suspended") a.resume();
-  t0=a.currentTime;
-  for(i=0;i+4<r.length;i=i+5){
-    freq=r[i]; vol=r[i+1]; frames=r[i+2]; slide=r[i+3]; ch=r[i+4];
-    if(vol<=0||frames<=0) continue;
-    dur=frames/60;
-    if(dur<0.02) dur=0.02;
-    g=a.createGain();
-    g.gain.setValueAtTime((vol/15)*0.1,t0);
-    g.gain.exponentialRampToValueAtTime(0.001,t0+dur);
-    g.connect(a.destination);
-    if(ch===3){
-      osc=a.createBufferSource();
-      osc.buffer=noise;
-      osc.loop=true;
-    }else{
-      osc=a.createOscillator();
-      osc.type="square";
-      osc.frequency.setValueAtTime(Math.max(20,freq),t0);
-      endF=freq+slide*frames;
-      if(endF<20) endF=20;
-      osc.frequency.linearRampToValueAtTime(endF,t0+dur);
-    }
-    osc.connect(g);
-    osc.start(t0);
-    osc.stop(t0+dur);
-  }
-};
-})();
-</script>
+
 </body>
 </html>

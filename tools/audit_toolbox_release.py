@@ -50,6 +50,9 @@ def required_code_words(image):
 def audit(source_root, disk):
     source_root, disk = Path(source_root), Path(disk)
     vol = open_volume(disk)
+    # Hash the exact mounted snapshot. Another build can replace the card
+    # while this audit is recompiling applications.
+    mounted_sha256 = hashlib.sha256(vol.card.image).hexdigest()
     names = {name.upper(): name for name, _ in vol.list_root_info()}
     errors, programs = [], []
     def require(condition, message):
@@ -142,7 +145,8 @@ def audit(source_root, disk):
                              physical_code_words=physical_words,ops=image.n_ops))
     for name in ['FINDER.JSH','MACPAINT.JSH','COMPILER.JSH','UTILITY.JSH','TBDEMO.JSH','COPYDEMO.JSH']:
         require(name in names,f'required program missing: {name}')
-    return dict(passed=not errors, disk=str(disk.resolve()),disk_sha256=digest(disk.read_bytes()),
+    require(digest(disk.read_bytes()) == mounted_sha256, 'disk changed during audit, rerun on a stable image')
+    return dict(passed=not errors, disk=str(disk.resolve()),disk_sha256=mounted_sha256,
                 source_root=str(source_root.resolve()),rom_sha256=digest(rom),
                 rom_identity=f'{fingerprint(payload):08x}',capabilities=VERSION,
                 system_sha256=digest(sysdata),programs=programs,errors=errors)

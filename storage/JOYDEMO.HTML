@@ -5,35 +5,32 @@
 <head><meta charset="utf-8"><title>Joystick demo — JMR</title></head>
 <body style="margin:0;background:#000">
 <!-- LOAD "JOYDEMO.HTML" then RUN. Stick / arrows / WASD move; Space fire. -->
-<canvas id="gameCanvas" width="640" height="480"></canvas>
+<canvas width="800" height="600" data-ku5p-canvas></canvas>
 <script>
 var canvas = document.querySelector("canvas");
 var c = canvas.getContext("2d");
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(c,0,8);
-tbSessionProperty(c,1,1);
+tbSessionProperty(c,1,0);
 tbSessionProperty(c,2,"Joystick Demo|Shows the stick and its buttons as you|move them. The joystick plugs into|Pmod JB.");
 
 c.imageSmoothingEnabled = false;
 
-var W = 640;
-var H = 480;
-var x = 300;
-var y = 220;
+var W = 800;
+var H = 600;
+var YOFF = 22;
+var x = 380;
+var y = 290;
 var fire = 0;
 var leftHeld = 0;
 var rightHeld = 0;
 var upHeld = 0;
 var downHeld = 0;
 var fireHeld = 0;
-var _jx = 300;
-var _jy = 220;
+var _jx = 380;
+var _jy = 290;
 var _joyBg = 0;
 
-console.log("JOY DEMO");
-
-// Stick on the chip is KEYEVT + joy_in, not e.key. PACMAN reads keyCode;
-// missing "ArrowLeft" intern still plays. 37/39/38/40/32/13 = arrows/Space/Enter.
 tbSessionListen("keydown", function (e) {
   var k = e.key;
   var c = e.keyCode;
@@ -80,8 +77,8 @@ function loop() {
   if (d) y = y + 4;
   if (x < 8) x = 8;
   if (x > W - 48) x = W - 48;
-  if (y < 40) y = 40;
-  if (y > H - 48) y = H - 48;
+  if (y < 22) y = 22;
+  if (y > 559) y = 559;
 
   if (!_joyBg) {
     c.fillStyle = "#000000";
@@ -90,28 +87,30 @@ function loop() {
   } else {
     c.fillStyle = "#000000";
     c.fillRect(_jx, _jy, 40, 40);
-    c.fillRect(0, 0, W, 40);
-    c.fillRect(0, 448, W, 32);
+    c.fillRect(0, YOFF, W, 26);
+    c.fillRect(0, 560, W, H - 538);
   }
   c.fillStyle = fire ? "#FFFF00" : "#3DFF9A";
   c.fillRect(x, y, 40, 40);
   _jx = x;
   _jy = y;
+  c.font = "8px monospace";
+  c.textBaseline = "top";
   c.fillStyle = "#FFFFFF";
-  c.fillText("JOY DEMO", 8, 16);
-  c.fillText("ARROWS / WASD / STICK   SPACE FIRE", 8, 32);
-  c.fillText("U", 8, 464);
-  c.fillText(u, 20, 464);
-  c.fillText("D", 40, 464);
-  c.fillText(d, 52, 464);
-  c.fillText("L", 72, 464);
-  c.fillText(l, 84, 464);
-  c.fillText("R", 104, 464);
-  c.fillText(r, 116, 464);
-  c.fillText("F", 136, 464);
-  c.fillText(fire, 148, 464);
-  c.fillText("JOY", 176, 464);
-  c.fillText(j, 208, 464);
+  c.fillText("JOY DEMO", 8, 24);
+  c.fillText("ARROWS / WASD / STICK   SPACE FIRE", 8, 40);
+  c.fillText("U", 8, 568);
+  c.fillText(String(u), 20, 568);
+  c.fillText("D", 40, 568);
+  c.fillText(String(d), 52, 568);
+  c.fillText("L", 72, 568);
+  c.fillText(String(l), 84, 568);
+  c.fillText("R", 104, 568);
+  c.fillText(String(r), 116, 568);
+  c.fillText("F", 136, 568);
+  c.fillText(String(fire), 148, 568);
+  c.fillText("JOY", 176, 568);
+  c.fillText(String(j), 208, 568);
   tbSessionFrame(loop);
 }
 tbSessionFrame(loop);

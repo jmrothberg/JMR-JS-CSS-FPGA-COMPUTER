@@ -8,24 +8,7 @@
 <!-- Upstream source tree kept in games_donkey/. Enter twice, WASD/arrows, Space jump. -->
 <!-- The 1510x685 world and its HUD share the area below the KU5P menu. -->
 <canvas id="myCanvas" width="800" height="600"></canvas>
-<script data-host="chrome" src="CBDNKF.ARTJS"></script>
-<script data-host="chrome">
-// Chrome-only. Maps the machine's sprite handles to the real PNGs.
-// This list is ALSO the art manifest make_artx.py reads — one source of
-// truth, so the browser and the .ARTX can never disagree about order.
-window.JMR_SPR = ["DNKF-0.png", "DNKF-1.png", "DNKF-2.png", "DNKF-3.png", "DNKF-4.png", "DNKF-5.png"];
-(function () {
-  if (typeof __jmrSpr === "undefined") { return; }
-  var d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
-  Object.defineProperty(HTMLImageElement.prototype, "src", {
-    get: function () { return d.get.call(this); },
-    set: function (v) {
-      var m = /^jmr:spr:(\d+)$/.exec(v);
-      d.set.call(this, m ? (__jmrSpr[+m[1]] || v) : v);
-    }
-  });
-})();
-</script>
+
 <script>
 var sprites, Platform, Ladder, Barrel, DK, Mario;
 /* Chrome SFX: playSfx(packed). Packed = freq,vol,frames,slide,ch repeating.
@@ -46,7 +29,10 @@ function playSfx(r) {
 /* Game speed: logic steps per frame. Every rule runs unchanged each step;
    only the last step draws. 1 is the original pace. */
 var DK_SPEED = 2, _dkDraw = 1;
-var sfxJump = [420, 10, 10, 18, 0];
+var sfxJump = [520, 9, 8, 30, 0, 620, 6, 5, 0, 0];
+var sfxLand = [160, 5, 3, -40, 3, 100, 4, 2, 0, 3];
+var sfxGrab = [330, 6, 5, 60, 0, 500, 5, 4, 0, 0];
+var sfxScore = [660, 7, 5, 80, 0, 880, 6, 4, 0, 0, 1100, 5, 4, 0, 0];
 var sfxDie = [280, 12, 28, -8, 0, 70, 10, 18, 0, 3];
 
 /* ---- sprites.js ---- */
@@ -300,6 +286,8 @@ class Barrel {
         return (this.x + this.width) / 2
     }
 
+    // The left guard keeps the player clear of Kong. The first short
+    // ladder starts at 410 and must remain reachable from the deck.
     collision(i) {
         // Negative i batches the same ordered platform checks in one activation.
         // A nonnegative i retains the original single-platform method behavior.
@@ -347,6 +335,7 @@ class Barrel {
             this.scored = true
             this.hasScored = true
             this._scoreWait = this.scoreDelay
+            playSfx(sfxScore)
         } else if (this.x + 5 < _ppR &&
                  this.x + this.width - 5 > _ppL &&
                  this.y + 5 < _ppB &&
@@ -513,6 +502,7 @@ class Mario {
         this.keys = keys
         this.currentLadder = null
         this.isJumping = false
+        this.jumpHold = 0
         this.movingLeft = false
         this.movingRight = false
         this.facingLeft = false
@@ -525,6 +515,7 @@ class Mario {
         this._joy = 0
         /* FAST: share sprites helper; frame numbers filled in setCharacter. */
         this.sprites = _dkSpr
+        this._prevJump = 0
 
         tbSessionListen("keydown", (e) => {
             // NEW: Arrow* + keyCode so Pmod stick KEYEVT still moves (same as ASTEROID)
@@ -589,7 +580,7 @@ class Mario {
         // Jumping
         if (this.isJumping) {
             
-            if (this.movingLeft) {
+            if (this.movingLeft || this.facingLeft) {
                 this.drawFrame(_dkJpL0, _dkJpL1)
             }
 
@@ -647,14 +638,16 @@ class Mario {
         return this.y + this.height
     }
 
+    // The left guard keeps the player clear of Kong. The first short
+    // ladder starts at 410 and must remain reachable from the deck.
     collision(i) {
         var end=i+1,py,bottom,x=this.x,y=this.y,speed=this.speed
         var height=this.height,width=this.width,blocked=this.jumpHeight>=750,hit=false
         var list=null,pi,band
         if(i<0){
-            if(blocked){if(_dkPN>0&&y<=86&&x<500)this.x=500;return}
+            if(blocked){if(_dkPN>0&&y<=86&&x<380)this.x=380;return}
             i=0;end=_dkPN;band=Math.floor(x/32)+1
-            if(width<=64&&band>=0&&band<_dkCollisionBands.length&&(x>=500||Math.min(y+height,y+height-speed)>=_dkWallTop)){
+            if(width<=64&&band>=0&&band<_dkCollisionBands.length&&(x>=380||Math.min(y+height,y+height-speed)>=_dkWallTop)){
                 list=_dkCollisionBands[band];end=list.length
             }
         }
@@ -662,13 +655,16 @@ class Mario {
             bottom=y+height;pi=list?list[i]:i;py=_dkPY[pi]
             if(!blocked&&bottom>py&&bottom-speed<py+24&&x+width-7>_dkPX[pi]&&x<_dkPE[pi]-50){
                 y=py-height;speed=0;hit=true
-            }else if(y<=86&&x<500){
-                x=500
+            }else if(y<=86&&x<380){
+                x=380
             }
             i=i+1
         }
         this.x=x
         if(hit){
+            if(this.isJumping){
+                playSfx(sfxLand)
+            }
             this.isJumping=false
             this.y=y
             this.force=5
@@ -685,21 +681,25 @@ class Mario {
         let ladder = this.currentLadder
         // Step sideways or jump off a rung. Vertical input takes priority
         // when the player walks into a ladder already holding Up.
-        if (ladder && (_kJump || (!_kUp && !_kDown && (_kLeft || _kRight)))) {
+        if (ladder && !_kUp && !_kDown && ((_kJump && !this._prevJump) || _kLeft || _kRight)) {
             this.currentLadder = null
             return false
         }
         if (!ladder) {
-            if ((!_kUp && !_kDown) || _kJump) return false
+            if (!_kUp && !_kDown) return false
             for (let i = 0; i < ladders.length; i++) {
                 let candidate = ladders[i]
                 if (this.x + this.width - 4 > candidate.x && this.x + 4 < candidate.x + 38) {
                     // Adjacent sloping girder tiles can differ by five units.
                     if ((_kUp && feet > candidate.top + 5 && feet <= candidate.bottom + 5) ||
                         (_kDown && feet >= candidate.top - 5 && feet < candidate.bottom - 5)) {
+                        // A valid ladder grab releases the hammer. Pressing
+                        // Up elsewhere leaves the remaining swing time intact.
+                        hammer.time = 0
                         ladder = candidate
                         this.currentLadder = ladder
                         this.x = ladder.x + (38 - this.width) / 2
+                        playSfx(sfxGrab)
                         break
                     }
                 }
@@ -720,15 +720,23 @@ class Mario {
 
     move() {
 
-        if (_kJump && !this.isJumping) {
+        // Holding jump extends a leap. It cannot initiate another leap on
+        // landing or on the step that leaves a ladder.
+        if (_kJump && !this._prevJump && !this.isJumping) {
             this.isJumping = true
             this.jumpHeight = 1000
             this.jumpHeight -= 2
+            this.jumpHold = 0
             playSfx(sfxJump)
         }
       
         if (this.isJumping) {
-            this.y -= 2
+            if (_kJump && this.jumpHold < 8) {
+                this.y -= 2.5
+                this.jumpHold++
+            } else {
+                this.y -= 2
+            }
             this.jumpHeight -= 2
         }
 
@@ -768,11 +776,9 @@ class Mario {
 
         this.setCharacter(character)
 
-        if (hammer.time > 0) {
-            _kUp = false; _kDown = false; _kJump = false
-            this.currentLadder = null
-        }
+        if (hammer.time > 0) _kJump = false
         if (this.climb(ladders)) {
+            this._prevJump = _kJump
             // A held horizontal key may have brought Mario onto the ladder.
             // He stays visible even when the walking animation is idle.
             if (this.facingLeft) this.drawFrame(_dkStL0, _dkStL1)
@@ -782,6 +788,7 @@ class Mario {
         this.gravity()
         this.drawMario(ctx, elapsed)
         this.move()
+        this._prevJump = _kJump
         this.collision(-1)
     }
 }
@@ -845,10 +852,10 @@ const canvas = document.getElementById("myCanvas")
 const ctx = canvas.getContext("2d")
 
 // Shared application menu and About metadata; no private chrome.
-tbSessionProperty(ctx,2,"Donkey Kong|Climb the girders to the top and jump|the barrels. Arrows move, Space jumps.|Grab a hammer to smash barrels.|You cannot climb or jump while swinging.");
+tbSessionProperty(ctx,2,"Donkey Kong|Climb the girders to the top and jump|the barrels. Arrows move, Space jumps.|Grab a hammer to smash barrels.|Climbing drops the hammer.|No jumping while swinging.");
 // Shared menu bar; the game keeps its existing renderer and assets.
 tbSessionProperty(ctx,0,8);
-tbSessionProperty(ctx,1,2);
+tbSessionProperty(ctx,1,0);
 tbSessionMenus(ctx,"Game|New Game - Mario=160|New Game - Luigi=161|Pause / Resume=162")
 /* FAST: one sprites helper for Mario / DK / every barrel (not new per draw). */
 var _dkSpr = new sprites(ctx)
@@ -868,13 +875,13 @@ var _ppL=0, _ppR=0, _ppT=0, _ppB=0, _ppM=0
 /* Kong's last blitted pose; 1 while that blit is still on the glass. */
 var _dkKongX = -1, _dkKongKeep = 0, _dkKongFresh = 0
 ctx.imageSmoothingEnabled = false
-// NEW: keep DKJS world coords; scale onto 640x480 glass each frame
+// Fit the original world below the menu at 800x600.
 const WORLD_W = 1510
 const WORLD_H = 685
-const GLASS_W = 640
-const GLASS_H = 480
+const GLASS_W = 800
+const GLASS_H = 578
 const WORLD_SX = GLASS_W / WORLD_W
-const WORLD_SY = (GLASS_H - 24) / WORLD_H
+const WORLD_SY = (GLASS_H - 22) / WORLD_H
 
 let gameState = "title"
 let character = "Mario"
@@ -1072,18 +1079,17 @@ class Game {
     }
 
     drawPoints() {
-        /* HUD in glass space: world setTransform shrinks 16px to k=1 (8 glass
-           px) which vanishes on FPGA-SIM. Identity + 16px → k=2, actually visible. */
+        // The world ends at row 578. The top 22 rows belong to the menu.
         tbSessionTransform(1, 0, 0, 1, 0, 0)
         ctx.fillStyle = 'white'
         ctx.font = "16px sans-serif"
         ctx.textAlign = "left"
         ctx.fillStyle = "black"
-        ctx.fillRect(0,0,GLASS_W,24)
+        ctx.fillRect(0,GLASS_H,GLASS_W,22)
         ctx.fillStyle = "white"
-        ctx.fillText("Score", 8, 20)
-        ctx.fillText(this.score, 104, 20)
-        tbSessionTransform(WORLD_SX, 0, 0, WORLD_SY, 0, 24)
+        ctx.fillText("Score", 66, 596)
+        ctx.fillText(this.score, 162, 596)
+        tbSessionTransform(WORLD_SX, 0, 0, WORLD_SY, 0, 22)
     }
 
     resetGame() {
@@ -1126,14 +1132,13 @@ class Game {
     }
 
     playerLives() {
-        /* Same glass-space HUD as drawPoints. x=408 is right of HELP (glass ~241–267). */
         tbSessionTransform(1, 0, 0, 1, 0, 0)
         ctx.fillStyle = 'white'
         ctx.font = "16px sans-serif"
         ctx.textAlign = "left"
-        ctx.fillText("Lives", 408, 20)
-        ctx.fillText(this.lives, 512, 20)
-        tbSessionTransform(WORLD_SX, 0, 0, WORLD_SY, 0, 24)
+        ctx.fillText("Lives", 572, 596)
+        ctx.fillText(this.lives, 668, 596)
+        tbSessionTransform(WORLD_SX, 0, 0, WORLD_SY, 0, 22)
     }
 
     gameOver() {
@@ -1156,9 +1161,7 @@ class Game {
         /* FAST: title runs from rAF after gameOver; skip rebuild + new Image. */
         if (this._titleDrawn) return
         this._titleDrawn = 1
-        tbSessionTransform(1,0,0,1,0,0)
-        ctx.clearRect(0,0,GLASS_W,24)
-        tbSessionTransform(WORLD_SX,0,0,WORLD_SY,0,24)
+        tbSessionTransform(WORLD_SX,0,0,WORLD_SY,0,22)
         // Clear canvas
         ctx.clearRect(0, 0, this.width, this.height)
         _dkWipe = 0
@@ -1172,16 +1175,9 @@ class Game {
             this._titleImg = new Image()
             this._titleImg.src = 'jmr:spr:4'
 
-            this._titleImg.onload = () => {
-            // Draw the title
-            const x = (this.width - 700) / 2
-            ctx.drawImage(this._titleImg, x, 10, 700, 400)
-            }
-        } else {
-            const x = (this.width - 700) / 2
-            ctx.drawImage(this._titleImg, x, 10, 700, 400)
         }
-        
+        ctx.drawImage(this._titleImg, (this.width-700)/2, 10, 700, 400)
+
         ctx.fillStyle = 'white'
         ctx.font = '16px "Press Start 2P", Arial'
         ctx.textAlign = "center"
@@ -1229,7 +1225,7 @@ class Game {
             
             gameState = "game"
 
-            tbSessionTransform(WORLD_SX, 0, 0, WORLD_SY, 0, 24)
+            tbSessionTransform(WORLD_SX, 0, 0, WORLD_SY, 0, 22)
             ctx.clearRect(0, 0, WORLD_W, WORLD_H)
             _dkWipe = 1
             _dkBgOn = 0
@@ -1394,7 +1390,7 @@ function _dkNearKong(d,x,y,w,h){
     return x<d._drawX+192&&x+w>d._drawX-40&&y<d._drawY+196&&y+h>d._drawY-40
 }
 function _dkBlitBg(elapsed) {
-    tbSessionTransform(WORLD_SX, 0, 0, WORLD_SY, 0, 24)
+    tbSessionTransform(WORLD_SX, 0, 0, WORLD_SY, 0, 22)
     _dkKongKeep = 0
     if (!_dkBgOn) {
         ctx.clearRect(0, 0, WORLD_W, WORLD_H)
@@ -1449,7 +1445,7 @@ function _dkBlitBg(elapsed) {
 }
 
 function update(timestamp) {
-    tbSessionTransform(WORLD_SX, 0, 0, WORLD_SY, 0, 24)
+    tbSessionTransform(WORLD_SX, 0, 0, WORLD_SY, 0, 22)
     if (gameState == "game") {
         const elapsed = timestamp - previous || 0
         previous = timestamp
@@ -1489,53 +1485,6 @@ tbSessionFrame(update)
 
 tbSessionProgram('CBDNKF.HTM');
 </script>
-<script data-host="chrome">
-(function(){
-var ctx=null,noise=null;
-function ac(){
-  var AC,i,d;
-  if(ctx) return ctx;
-  AC=window.AudioContext||window.webkitAudioContext;
-  if(!AC) return null;
-  ctx=new AC();
-  noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
-  d=noise.getChannelData(0);
-  for(i=0;i<d.length;i++) d[i]=Math.random()*2-1;
-  return ctx;
-}
-window._chromePlay=function(r){
-  var a,i,freq,vol,frames,slide,ch,dur,t0,osc,g,endF;
-  a=ac();
-  if(!a||!r||!r.length) return;
-  if(a.state==="suspended") a.resume();
-  t0=a.currentTime;
-  for(i=0;i+4<r.length;i=i+5){
-    freq=r[i]; vol=r[i+1]; frames=r[i+2]; slide=r[i+3]; ch=r[i+4];
-    if(vol<=0||frames<=0) continue;
-    dur=frames/60;
-    if(dur<0.02) dur=0.02;
-    g=a.createGain();
-    g.gain.setValueAtTime((vol/15)*0.1,t0);
-    g.gain.exponentialRampToValueAtTime(0.001,t0+dur);
-    g.connect(a.destination);
-    if(ch===3){
-      osc=a.createBufferSource();
-      osc.buffer=noise;
-      osc.loop=true;
-    }else{
-      osc=a.createOscillator();
-      osc.type="square";
-      osc.frequency.setValueAtTime(Math.max(20,freq),t0);
-      endF=freq+slide*frames;
-      if(endF<20) endF=20;
-      osc.frequency.linearRampToValueAtTime(endF,t0+dur);
-    }
-    osc.connect(g);
-    osc.start(t0);
-    osc.stop(t0+dur);
-  }
-};
-})();
-</script>
+
 </body>
 </html>

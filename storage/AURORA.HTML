@@ -14,11 +14,12 @@ canvas { display: block; background: #050014; }
 <canvas id="c" width="800" height="600"></canvas>
 <script>
 var canvas = document.querySelector("canvas");
-var ctx = canvas.getContext("2d");
+var ctx = canvas.getContext("2d");;
+tbSessionProperty(ctx,1,0);
+
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(ctx,0,8);
-tbSessionProperty(ctx,1,2);
-tbSessionProperty(ctx,2,"Aurora|A space shooter in colour.|Left and Right move, Space fires,|Enter starts.");
+tbSessionProperty(ctx,2,"Aurora|Catch the falling gems.|Left and Right move. Space hops.");
 
 var PAL = [
   "#050014",
@@ -30,8 +31,11 @@ var PAL = [
   "#3ef6f6",
   "#ff5ae0"
 ];
-var px = 288;
-var py = 428;
+var PXMAX = 724;
+var PYBASE = 570;
+var GEMKILL = 588;
+var px = 364;
+var py = PYBASE;
 var pw = 72;
 var ph = 14;
 var hop = 0;
@@ -47,11 +51,27 @@ var _aux = 288;
 var _auy = 428;
 var _auw = 84;
 var _auh = 24;
+var _oldCombo = 0, _oldX = 0, _oldY = 0;
+var _comboT = 0;
+var _comboX = 0;
+var _comboY = 0;
+var _comboC = 3;
 var _gx = [];
 var _gy = [];
 var _gw = [];
 var _gh = [];
 var _gn = 0;
+var _streak = 0;
+var _bestStreak = 0;
+var _flashN = 0;
+var _flashC = 0;
+var _fxX = new Float32Array(96);
+var _fxY = new Float32Array(96);
+var _fxVx = new Float32Array(96);
+var _fxVy = new Float32Array(96);
+var _fxLife = new Uint8Array(96);
+var _fxCol = new Uint8Array(96);
+var _fxN = 0;
 var _bandX = [0, 0, 0, 0, 0, 0, 0, 0];
 var _starX = [];
 var _starY = [];
@@ -60,13 +80,13 @@ function auroraErase() {
   var i;
   ctx.fillStyle = PAL[0];
   if (!_auDid) {
-    ctx.fillRect(0, 0, 640, 480);
+    ctx.fillRect(0, 22, 800, 578);
     _auDid = 1;
     return;
   }
   b = 0;
   while (b < 8) {
-    ctx.fillRect(_bandX[b], 0, 72, 16);
+    ctx.fillRect(_bandX[b], 22, 72, 16);
     b = b + 1;
   }
   i = 0;
@@ -74,13 +94,15 @@ function auroraErase() {
     if (_starX[i] !== undefined) ctx.fillRect(_starX[i], _starY[i], 2, 2);
     i = i + 1;
   }
-  ctx.fillRect(0, 16, 640, 16);
+  ctx.fillRect(0, 38, 800, 16);
   ctx.fillRect(_aux, _auy, _auw, _auh);
   i = 0;
   while (i < _gn) {
     ctx.fillRect(_gx[i], _gy[i], _gw[i], _gh[i]);
     i = i + 1;
   }
+  for (i = 0; i < _fxN; i++) ctx.fillRect(_fxX[i]-1, _fxY[i]-1, 5, 5);
+  if (_oldCombo) ctx.fillRect(_oldX - 2, _oldY - 2, 40, 12);
 }
 
 tbSessionListen("keydown", function(e) {
@@ -101,9 +123,23 @@ function paint(x, y, w, h, n) {
   ctx.fillRect(x, y, w, h);
 }
 
+function resetRun() {
+  gems.length = 0;
+  lives = 3;
+  score = 0;
+  px = 364;
+  pw = 72;
+  hop = 0;
+  frame = 0;
+  _streak = 0;
+  _comboT = 0;
+  _fxN = 0;
+  _auDid = 0;
+}
+
 function wipe() {
   ctx.fillStyle = PAL[0];
-  ctx.fillRect(0, 0, 640, 480);
+  ctx.fillRect(0, 22, 800, 578);
 }
 
 function hit(a, b) {
@@ -114,21 +150,54 @@ function spawn() {
   if (gems.length > 10) return;
   var c = Math.floor(Math.random() * 6) + 2;
   gems.push({
-    x: Math.floor(Math.random() * 592) + 8,
+    x: Math.floor(Math.random() * 752) + 8,
     y: 22,
     w: 14 + (c % 3) * 4,
     h: 14 + (c % 2) * 4,
     c: c,
-    v: 3 + Math.floor(Math.random() * 4) + Math.floor(score / 8)
+    v: 3 + Math.floor(Math.random() * 4) + Math.floor(score / 12)
   });
 }
 
-function resetRun() {
-  gems = [];
-  score = 0;
-  lives = 3;
-  px = 288;
-  hop = 0;
+function emitBurst(bx, by, bc, bn) {
+  var bi;
+  for (bi = 0; bi < bn && _fxN < 96; bi++) {
+    _fxX[_fxN] = bx;
+    _fxY[_fxN] = by;
+    _fxVx[_fxN] = (Math.random() - 0.5) * 8;
+      _fxVy[_fxN] = -(Math.random() * 5 + 1);
+      _fxLife[_fxN] = 12 + Math.floor(Math.random() * 10);
+      if (bc === 2) {
+        _fxVx[_fxN] = (Math.random() - 0.5) * 3;
+        _fxVy[_fxN] = Math.random() * 2 + 0.5;
+        _fxLife[_fxN] = 8 + Math.floor(Math.random() * 6);
+      }
+    _fxCol[_fxN] = bc;
+    _fxN++;
+  }
+}
+
+function updateParticles() {
+  var fi;
+  fi = 0;
+  while (fi < _fxN) {
+    if (_fxLife[fi] > 0) {
+      _fxX[fi] += _fxVx[fi];
+      _fxY[fi] += _fxVy[fi];
+      _fxVy[fi] += 0.4;
+      _fxLife[fi]--;
+      paint(_fxX[fi], _fxY[fi], 3, 3, _fxCol[fi]);
+      fi++;
+    } else {
+      _fxX[fi] = _fxX[_fxN - 1];
+      _fxY[fi] = _fxY[_fxN - 1];
+      _fxVx[fi] = _fxVx[_fxN - 1];
+      _fxVy[fi] = _fxVy[_fxN - 1];
+      _fxLife[fi] = _fxLife[_fxN - 1];
+      _fxCol[fi] = _fxCol[_fxN - 1];
+      _fxN--;
+    }
+  }
 }
 
 function tick() {
@@ -136,7 +205,8 @@ function tick() {
   if (leftHeld) px = px - 11;
   if (rightHeld) px = px + 11;
   if (px < 4) px = 4;
-  if (px > 640 - pw - 4) px = 640 - pw - 4;
+  PXMAX = 800 - pw - 4;
+  if (px > PXMAX) px = PXMAX;
   if (fireHeld && hop === 0) hop = 12;
   if (hop > 0) hop = hop - 1;
   var pdy = py - hop * 4;
@@ -149,41 +219,76 @@ function tick() {
     var g = gems[i];
     g.y = g.y + g.v;
     if (hit(paddle, g)) {
-      score = score + 1;
+      _streak++;
+      if (_streak > _bestStreak) _bestStreak = _streak;
+      if (_streak >= 10) {
+        score += 5;
+        sound(0, 1600, 12, 8, 300);
+        sound(1, 2000, 9, 6, 200);
+        sound(2, 2400, 6, 4, 100);
+      } else if (_streak >= 5) {
+        score += 3;
+        sound(0, 1200, 10, 6, 200);
+        sound(1, 1500, 7, 5, 150);
+      } else {
+        score += 1;
+        sound(0, 800, 8, 4, 0);
+      }
+      _flashN = 4;
+      _flashC = PAL[g.c];
+      emitBurst(g.x + g.w / 2, g.y, g.c, 8 + Math.min(_streak, 10));
+      if (_streak >= 3) {
+        _comboT = 30;
+        _comboX = g.x + g.w / 2 - 16;
+        _comboY = g.y - 16;
+        _comboC = _streak >= 10 ? 5 : (_streak >= 5 ? 6 : 3);
+      }
       pw = 72 + score;
       if (pw > 120) pw = 120;
+      px = Math.min(px,796-pw);
       gems.splice(i, 1);
-    } else if (g.y > 470) {
+    } else if (g.y > GEMKILL) {
+      _streak = 0;
       lives = lives - 1;
+      sound(3, 0, 10, 8, 0);
+      sound(0, 300, 6, 6, -40);
+      sound(1, 200, 4, 5, -30);
+      _flashN = 6;
+      _flashC = PAL[2];
+      emitBurst(g.x + g.w / 2, GEMKILL - 12, 2, 6);
       gems.splice(i, 1);
-      if (lives <= 0) resetRun();
+      if (lives <= 0) { resetRun(); pdy = py; break; }
     }
   }
 
   auroraErase();
-  /* reuse `i` for the draw loops — tick() was 17 keyed slots post-inline
-     (16 ENV_SLOTS wall; hit/paint inlined params count too — see
-     docs/GAME_DESIGN.md 16-locals note). Now 14. */
+  if (_flashN > 0) _flashN--;
   for (i = 0; i < 8; i++) {
-    _bandX[i] = ((frame * 4) + i * 80) % 640;
-    paint(_bandX[i], 0, 72, 16, (i % 6) + 2);
+    _bandX[i] = ((frame * 4) + i * 80) % 800;
+    paint(_bandX[i], 22, 72, 16, (i % 6) + 2);
   }
   for (i = 0; i < 28; i++) {
-    _starX[i] = (i * 97 + frame * 2) % 640;
-    _starY[i] = 24 + (i * 53) % 360;
+    _starX[i] = (i * 97 + frame * 2) % 800;
+    _starY[i] = 44 + (i * 53) % 440;
     paint(_starX[i], _starY[i], 2, 2, (i % 6) + 2);
   }
   var tickN = score;
   if (tickN > 48) tickN = 48;
   var s;
   for (s = 0; s < tickN; s++) {
-    paint(8 + s * 6, 20, 4, 10, 5);
+    paint(8 + s * 6, 40, 4, 10, 5);
   }
   for (i = 0; i < lives; i++) {
-    paint(600 + i * 12, 20, 10, 10, 2);
+    paint(760 + i * 12, 40, 10, 10, 2);
   }
-  paint(0, 458, 640, 22, 4);
-  paint(0, 462, 640, 6, 6);
+  if (_streak >= 3) {
+    paint(340, 40, Math.min(400,_streak * 6), 10, 3);
+    if (_streak >= 5) paint(340, 38, Math.min(400,_streak * 6), 3, 5);
+    if (_streak >= 10) paint(340, 38, Math.min(400,_streak * 6), 3, 6);
+  }
+  paint(0, GEMKILL, 800, 12, 4);
+  if (_flashN > 0) { ctx.fillStyle = _flashC; ctx.fillRect(0,GEMKILL,800,4); }
+  paint(0, GEMKILL + 4, 800, 6, 6);
   paint(px - 6, pdy + 4, pw + 12, 6, 6);
   paint(px, pdy, pw, ph, 1);
   paint(px + 8, pdy + 3, 10, 8, 6);
@@ -193,6 +298,14 @@ function tick() {
     paint(g.x - 2, g.y - 2, g.w + 4, g.h + 4, 1);
     paint(g.x, g.y, g.w, g.h, g.c);
     paint(g.x + 3, g.y + 3, 4, 4, 1);
+  }
+  _oldCombo = _comboT; _oldX = _comboX; _oldY = _comboY;
+  if (_comboT > 0) {
+    _comboT--;
+    _comboY -= 0.5;
+    ctx.globalAlpha = Math.min(1, _comboT / 10);
+    paint(_comboX, _comboY, 36, 8, _comboC);
+    ctx.globalAlpha = 1;
   }
   _aux = px - 6;
   _auy = pdy;
@@ -206,6 +319,7 @@ function tick() {
     _gw[i] = g.w + 4;
     _gh[i] = g.h + 4;
   }
+  updateParticles();
   tbSessionFrame(tick);
 }
 tbSessionFrame(tick);

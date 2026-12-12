@@ -4,23 +4,6 @@
 <html><head><meta charset="utf-8"><title>PrinceB</title></head>
 <body style="margin:0;background:#000">
 <canvas id="c" width="800" height="600"></canvas>
-<script data-host="chrome" src="PRINCEB.ARTJS"></script>
-<script data-host="chrome">
-// Chrome-only preview plumbing. JMR_SPR is the art manifest make_artx.py
-// reads — append only: the index IS the sheet number.
-window.JMR_SPR = ["PRINCE-0.png", "PRINCE-1.png", "PRINCE-2.png", "PRINCE-3.png"];
-(function () {
-  if (typeof __jmrSpr === "undefined") { return; }
-  var d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
-  Object.defineProperty(HTMLImageElement.prototype, "src", {
-    get: function () { return d.get.call(this); },
-    set: function (v) {
-      var m = /^jmr:spr:(\d+)$/.exec(String(v));
-      d.set.call(this, m ? (__jmrSpr[+m[1]] || v) : v);
-    }
-  });
-})();
-</script>
 <script>
 /* PRINCE — a Prince of Persia style dungeon crawl for this machine.
 
@@ -45,8 +28,8 @@ window.JMR_SPR = ["PRINCE-0.png", "PRINCE-1.png", "PRINCE-2.png", "PRINCE-3.png"
    (artwork/Persia(COLOR)), scaled onto the Apple II feet.
    tools/make_prince_art.py builds the four sheets.
 
-   One room is 280x192 hi-res pixels, drawn at 2x (560x384) with a 40-pixel
-   margin. A block is 28x63 source pixels, so 56x126 on screen, and the feet
+   One room is 280x192 hi-res pixels, drawn at 2x (560x384) with a 120-pixel
+   side margin. A block is 28x63 source pixels, so 56x126 on screen, and the feet
    stand 20 pixels above the bottom of the block (VertDist 10, times 2).
    Walking off an edge follows the room link on that side. Run, jump, grab
    ledges (hold Z or Up),
@@ -58,33 +41,18 @@ window.JMR_SPR = ["PRINCE-0.png", "PRINCE-1.png", "PRINCE-2.png", "PRINCE-3.png"
 
 var ctx = document.querySelector("canvas").getContext("2d");
 tbSessionProperty(ctx, 0, 8);
-tbSessionProperty(ctx, 1, 2);
+tbSessionProperty(ctx, 1, 0);
 tbSessionProperty(ctx, 2, "Prince B|Prince moved by the original Apple II|move tables. Arrows run, jump, climb|and crouch.");
 
 ctx.imageSmoothingEnabled = false;
 
-var S_TILE = new Image(); S_TILE.src = "jmr:spr:0";   // level 1 rooms, then the change-patches
-var S_KID = new Image();  S_KID.src = "jmr:spr:1";    // 17 poses facing left, then mirrored
-var S_GRD = new Image();  S_GRD.src = "jmr:spr:2";    // 7 poses facing left, then mirrored
-var S_CEL = new Image();  S_CEL.src = "jmr:spr:3";    // one cell per tile, for levels 2-12
+var SPR=[null,null,null,null];
+SPR[0]=new Image();SPR[0].src="jmr:spr:0";
+SPR[1]=new Image();SPR[1].src="jmr:spr:1";
+SPR[2]=new Image();SPR[2].src="jmr:spr:2";
+SPR[3]=new Image();SPR[3].src="jmr:spr:3";
 
-/* Tile ids, as stored in the blueprint (char code - 65). These are the
-   Apple II ids from BGDATA.S: 19 is a TORCH (decor), 3 is POSTS (decor you
-   can stand on), 21 is BONES (decor), 22 is the SWORD, 6 is the pressplate
-   that CLOSES its gate and 15 the raise plate that OPENS one. */
-var T_AIR = 0, T_FLOOR = 1, T_SPIKE = 2, T_POSTS = 3, T_GATE = 4;
-var T_PLATEX = 5, T_PLATEDN = 6, T_PANEL = 7, T_BPILB = 8, T_BPILT = 9;
-var T_POTION = 10, T_LOOSE = 11, T_PANEL2 = 12, T_MIRROR = 13, T_DEBRIS = 14;
-var T_PLATEUP = 15, T_DOORL = 16, T_DOORR = 17, T_CHOMP = 18;
-var T_TORCH = 19, T_BLOCK = 20, T_BONES = 21, T_SWORD = 22, T_WINDOW = 23;
-/* runtime-only tiles (never in the blueprint) */
-/* 24-29 are real tiles in the later levels (windows and palace arches),
-   so an opened gate or door uses a number none of the level files contain. */
-var T_GATE_O = 30, T_DOORL_O = 31, T_DOORR_O = 32;
-
-/* tile id -> art sheet cell (-1 draws nothing) */
-var DRAWCELL = [-1, 0, 6, 1, 2, 5, 4, 0, 1, 1, 9, 7, -1, -1, 8, 4,
-                11, 12, -1, 18, 16, 8, 10, -1, 3, 13, 14];
+var T_AIR=0,T_FLOOR=1,T_SPIKE=2,T_POSTS=3,T_GATE=4,T_PLATEX=5,T_PLATEDN=6,T_PANEL=7,T_BPILB=8,T_BPILT=9,T_POTION=10,T_LOOSE=11,T_PANEL2=12,T_MIRROR=13,T_DEBRIS=14,T_PLATEUP=15,T_DOORL=16,T_DOORR=17,T_CHOMP=18,T_TORCH=19,T_BLOCK=20,T_BONES=21,T_SWORD=22,T_WINDOW=23,T_GATE_O=30,T_DOORL_O=31,T_DOORR_O=32;
 
 /* All 12 levels from the Apple II LEVEL files. Each string is run-length
    tiles (char 48+id, char 48+count), then 96 link chars, the kid's start,
@@ -118,6 +86,14 @@ var sfxHit = [170, 13, 12, -6, 3];
 var sfxClang = [1200, 9, 4, -160, 0];
 var sfxDie = [140, 12, 30, -4, 3];
 var sfxWin = [520, 11, 8, 45, 0, 660, 11, 8, 40, 1, 880, 12, 14, 20, 2];
+var sfxLandSoft = [200, 6, 3, -50, 1];
+var sfxGrabSnap = [500, 7, 4, 80, 0];
+var sfxLandHard = [100, 13, 16, -8, 3, 80, 11, 8, -4, 3];
+var sfxLedgeGrip = [600, 9, 6, 120, 0, 400, 8, 4, -40, 1];
+var sfxCoyoteJump = [520, 9, 6, 100, 0, 780, 7, 4, 60, 1];
+var sfxLedgeWarn = [800, 6, 4, -80, 1, 600, 5, 3, -40, 1];
+var sfxLandImpact = [120, 10, 10, -30, 3, 200, 8, 6, -60, 1];
+var sfxGrabHold = [450, 8, 5, 60, 0, 700, 6, 4, -30, 1];
 
 function playSfx(r) {
   var i = 0;
@@ -130,8 +106,8 @@ function playSfx(r) {
 /* ------------------------------------------------------------- state -- */
 /* Playfield is the Apple II screen at 2x, centred. A block is 56x126 and
    the walk line (FLOOR0, then +FH per row) is 20px above the block bottom. */
-var OX = 40, OY = 48, TW = 56, FH = 126, ROOMH = 378;
-var RY = 48;
+var OX = 120, OY = 108, TW = 56, FH = 126, ROOMH = 378;
+var RY = 108;
 var FLOOR0 = 158;
 var KIDH = 96;              /* body height for head checks */
 
@@ -154,6 +130,11 @@ var FDR = "012341234123412055555555555555555555555555555<<<<<0000000000000000055
 var SIP = 0, CPOS = 15, CACT = 0, CX = 65, CY = 55, CFACE = -1;
 var XV = 0, YV = 0, ENG = 0, KBTN = 0, HITF = 0, WTLESS = 0;
 var HELPON = 0;             /* 1 while H is showing this room's hint */
+var COYOTE = 0;
+var LANDFX = 0, LFX = 0, LFY = 0;
+var GRABFX = 0, GFX2 = 0, GFY = 0;
+var LEDGEHL = 0, LHFX = 0, LFHX = 0, LFHY = 0;
+var JBUF = 0;
 var SPOT = -1, SPDW = 0;    /* spike tile you are standing on, and frames left */
 var DOOR = 0, SKEL = 0;     /* exit has opened; level 3 skeleton has risen */
 /* Gates whose Apple II spec byte is 1 (raised). Two chars each: room, tile. */
@@ -279,7 +260,7 @@ function unpack() {
   i = 0;
   while (i < 72) {
     WMAP[i] = [];
-    if (!ORIG[i]) { ORIG[i] = []; }
+    if (!ORIG[i]) { ORIG[i] = new Uint8Array(10); }
     i = i + 1;
   }
   i = 0;
@@ -422,7 +403,6 @@ function startGame() {
   HEARTS = 3;
   TL = 3600 * 60;
   loadLevel();
-  say("LEVEL 1 - THE DUNGEON");
   MODE = 1;
 }
 function nextLevel() {
@@ -710,7 +690,14 @@ function seqKid() {
     CX = CX + XV;
     CY = CY + YV;
   }
+  if (GROUND === 1 && COYOTE > 0) { COYOTE = 0; }
+  if (COYOTE > 0) { COYOTE = COYOTE - 1; }
+  if (LANDFX > 0) { LANDFX = LANDFX - 1; }
+  if (GRABFX > 0) { GRABFX = GRABFX - 1; }
+  if (LEDGEHL > 0) { LEDGEHL = LEDGEHL - 1; }
+  if (JBUF > 0) { JBUF = JBUF - 1; }
   if (KU === 0) { JUMPL = 0; }
+  if (KU === 1 && GROUND === 1 && JUMPL === 0) { JBUF = 8; }
   fwd = 0;
   back = 0;
   if (CFACE < 0) { if (KL === 1) { fwd = 1; } if (KR === 1) { back = 1; } }
@@ -724,8 +711,8 @@ function seqKid() {
     else if (fwd === 1) { jumpSeq(86); }
   } else if (CPOS === 15 || (CPOS >= 50 && CPOS <= 52)) {
     if (KBTN === 1 && SWORD === 1) { ENG = 2; KBTN = 0; jumpSeq(55); }
-    else if (KU === 1 && JUMPL === 0 && fwd === 1) { JUMPL = 1; jumpSeq(3); }
-    else if (KU === 1 && JUMPL === 0) { JUMPL = 1; jumpSeq(14); }
+    else if ((KU === 1 || JBUF > 0) && JUMPL === 0 && fwd === 1) { JUMPL = 1; JBUF = 0; COYOTE = 20; playSfx(sfxJump); jumpSeq(3); }
+    else if ((KU === 1 || JBUF > 0) && JUMPL === 0) { JUMPL = 1; JBUF = 0; COYOTE = 20; playSfx(sfxJump); jumpSeq(14); }
     else if (fwd === 1 && KC === 1) { jumpSeq(42); }
     else if (fwd === 1) { jumpSeq(1); }
     else if (back === 1) { jumpSeq(5); }
@@ -734,7 +721,7 @@ function seqKid() {
     if (KU === 1 && fwd === 1 && JUMPL === 0) { JUMPL = 1; jumpSeq(3); }
   } else if (CPOS >= 4 && CPOS < 15) {
     if (back === 1) { jumpSeq(6); }
-    else if (KU === 1 && JUMPL === 0) { JUMPL = 1; jumpSeq(4); }
+    else if ((KU === 1 || JBUF > 0) && (JUMPL === 0 || COYOTE > 0)) { JUMPL = 1; JBUF = 0; playSfx(COYOTE > 0 ? sfxCoyoteJump : sfxJump); COYOTE = 0; JBUF = 0; jumpSeq(4); }
     else if (KD === 1) { jumpSeq(26); }
     else if (fwd === 0 && (CPOS === 7 || CPOS === 11)) { jumpSeq(13); }
   } else if (CPOS === 109) {
@@ -778,17 +765,38 @@ function seqKid() {
       if (YV >= 33) { killKid(); return; }
       if (YV >= 22) {
         HEARTS = HEARTS - 1; HURT = 30;
+        playSfx(sfxHit);
         if (HEARTS <= 0) { killKid(); return; }
         jumpSeq(20);
-      } else { jumpSeq(17); }
+      } else {
+        if (YV >= 10) { LANDFX = 18; LFX = X; LFY = Y; playSfx(YV >= 22 ? sfxLandHard : YV >= 16 ? sfxLandImpact : sfxLandSoft); }
+        jumpSeq(17);
+      }
       YV = 0; XV = 0;
       animChar();
       syncKid();
     } else {
-      VY = YV;
-      grabLedge();
+      if (YV > 0 && supportBelow(X, Y + 16) <= Y + 16) {
+        CY = (supportBelow(X, Y + 16) - OY) / 2;
+        if (YV >= 22) {
+          HEARTS = HEARTS - 1; HURT = 30;
+          LANDFX = 20; LFX = X; LFY = Y;
+          playSfx(sfxLandHard);
+          if (HEARTS <= 0) { killKid(); return; }
+          jumpSeq(20);
+        } else {
+          if (YV >= 10) { LANDFX = 18; LFX = X; LFY = Y; playSfx(YV >= 16 ? sfxLandImpact : sfxLandSoft); }
+          jumpSeq(17);
+        }
+        YV = 0; XV = 0;
+        animChar(); syncKid();
+      } else {
+        VY = YV;
+        grabLedge();
+      }
     }
-  } else if (GROUND === 1 && supportBelow(X, Y) > Y + 20) {
+  } else  if (GROUND === 1 && supportBelow(X, Y) > Y + 20) {
+    if (COYOTE <= 0) { COYOTE = 22; LFX = X; LFY = Y; LEDGEHL = 30; LHFX = X; LFHX = X; LFHY = Y; playSfx(sfxLedgeWarn); }
     jumpSeq(7);
     animChar();
     syncKid();
@@ -804,16 +812,17 @@ function grabLedge() {
   gx = X + FACE * 14;
   c = colOf(gx);
   b = supportBelow(c * TW + 32, Y - 84);
-  if (b - (Y - 88) >= -2 && b - (Y - 88) <= 18) {
+  if (b - (Y - 88) >= -12 && b - (Y - 88) <= 30) {
     if (bodyHits(c * TW + 32, b)) { return; }
     CX = 58 + ((c * TW + 32) - OX) / 4;
     CY = (b - OY) / 2;
     YV = 0;
     XV = 0;
+    GRABFX = 20; GFX2 = X; GFY = Y;
     jumpSeq(9);
     animChar();
     syncKid();
-    playSfx(sfxGrab);
+    playSfx(sfxGrabHold);
   }
 }
 
@@ -860,64 +869,40 @@ function updateKid() {
 }
 
 /* ------------------------------------------------------------ drawing -- */
-function drawRoom() {
-  var sx, sy, i, id, r, c, t;
-  ctx.fillStyle = "#000000";
-  ctx.fillRect(OX, OY, 560, 384);
-  if (LV !== 1) {
-    /* Levels 2-12 share one tile cell. An open gate is just another cell. */
-    for (r = 0; r < 3; r = r + 1) {
-      for (c = 0; c < 10; c = c + 1) {
-        t = tileAt(r, c);
-        if (t === 0) { continue; }
-        if (t === T_MIRROR) { t = 4; }   /* the gate cell is the visible mirror */
-        ctx.drawImage(S_CEL, t * 28, 0, 28, 63,
-                      OX + c * TW, OY + (3 + r * 63) * 2, TW, FH);
-      }
-    }
+function drawRoom(){
+  var sx,sy,i,id,r,c,t,row;
+  ctx.fillStyle="#000000";ctx.fillRect(OX,OY,560,384);
+  if(LV!==1){
+    for(r=0;r<3;r=r+1){for(c=0;c<10;c=c+1){
+      t=tileAt(r,c);if(t===0)continue;if(t===T_MIRROR)t=4;
+      ctx.drawImage(SPR[3],t*28,0,28,63,OX+c*TW,OY+(3+r*63)*2,TW,FH);
+    }}
     return;
   }
-  sx = (ROOM % 4) * 280;
-  sy = Math.floor(ROOM / 4) * 192;
-  ctx.drawImage(S_TILE, sx, sy, 280, 192, OX, OY, 560, 384);
-  /* Patches sit on the row under the 24 rooms (y=1152). One 28x63 crop
-     per tile the game can change, scanned in the same order as the art. */
-  for (i = 0; i < NPATCH; i = i + 1) {
-    id = PATCH[i];
-    if (Math.floor(id / 30) !== ROOM) { continue; }
-    r = Math.floor((id % 30) / 10);
-    c = id % 10;
-    t = tileAt(r, c);
-    if (t === ORIG[ROOM * 3 + r][c]) { continue; }
-    ctx.drawImage(S_TILE, i * 28, 1152, 28, 63,
-                  OX + c * TW, OY + (3 + r * 63) * 2, TW, FH);
+  sx=(ROOM%4)*280;sy=Math.floor(ROOM/4)*192;
+  ctx.drawImage(SPR[0],sx,sy,280,192,OX,OY,560,384);
+  for(i=0;i<NPATCH;i=i+1){
+    id=PATCH[i];if(Math.floor(id/30)!==ROOM)continue;
+    r=Math.floor((id%30)/10);c=id%10;t=tileAt(r,c);
+    if(t===ORIG[ROOM*3+r][c])continue;
+    ctx.drawImage(SPR[0],i*28,1152,28,63,OX+c*TW,OY+(3+r*63)*2,TW,FH);
   }
 }
 
-function drawKid() {
-  var cell = POSE;
-  var dx, dy, frac;
-  if (FACE > 0) { cell = POSE + 17; }
-  /* cell is 64x48 source, drawn at 2x; feet are on source y=45 */
-  dx = Math.floor(X) - 64;
-  dy = Math.floor(Y) - 90;
-  if (HANG === 1) {
-    dy = Math.floor(HANY) - 20;
-  } else if (CLIMB > 0) {
-    frac = (22 - CLIMB) / 22;
-    dy = Math.floor(HANY) - 20 - Math.floor(frac * 70);
-  }
-  if (HURT > 0 && FRAME % 4 < 2) { return; }   /* hurt blink */
-  ctx.drawImage(S_KID, cell * 64, 0, 64, 48, dx, dy, 128, 96);
+function drawKid(){
+  var cell=POSE,dx,dy,frac;
+  if(FACE>0)cell=POSE+17;
+  dx=Math.floor(X)-64;dy=Math.floor(Y)-90;
+  if(HANG===1)dy=Math.floor(HANY)-20;
+  else if(CLIMB>0){frac=(22-CLIMB)/22;dy=Math.floor(HANY)-20-Math.floor(frac*70);}
+  if(HURT>0&&FRAME%4<2)return;
+  ctx.drawImage(SPR[1],cell*64,0,64,48,dx,dy,128,96);
 }
 
-function drawGuard() {
-  var cell = GPOSE;
-  bindGuard();
-  if (GCUR < 0) { return; }
-  if (GFACE > 0) { cell = GPOSE + 7; }
-  ctx.drawImage(S_GRD, cell * 64, 0, 64, 48,
-                Math.floor(GX) - 64, Math.floor(GY) - 90, 128, 96);
+function drawGuard(){
+  var cell=GPOSE;bindGuard();if(GCUR<0)return;
+  if(GFACE>0)cell=GPOSE+7;
+  ctx.drawImage(SPR[2],cell*64,0,64,48,Math.floor(GX)-64,Math.floor(GY)-90,128,96);
 }
 
 /* H reads this room. One fixed line, under 64 letters, so fillText draws it all. */
@@ -972,92 +957,92 @@ function drawHint() {
   ctx.fillStyle = "#FFD680";
   bindGuard();
   if (roomHas(T_DOORL_O) || roomHas(T_DOORR_O)) {
-    ctx.fillText("PRESS UP INSIDE THE OPEN DOOR.", 8, 462);
+    ctx.fillText("PRESS UP INSIDE THE OPEN DOOR.", 8, 594);
     return;
   }
   if (SWORD === 0 && roomHas(T_SWORD)) {
-    ctx.fillText("THE SWORD IS HERE. WALK ONTO IT.", 8, 462);
+    ctx.fillText("THE SWORD IS HERE. WALK ONTO IT.", 8, 594);
     return;
   }
   if (GCUR >= 0 && GDEAD === 0) {
-    if (SWORD === 0) { ctx.fillText("A GUARD IS HERE. COME BACK WITH THE SWORD.", 8, 462); }
-    else { ctx.fillText("A GUARD IS HERE. FACE HIM AND PRESS SPACE.", 8, 462); }
+    if (SWORD === 0) { ctx.fillText("A GUARD IS HERE. COME BACK WITH THE SWORD.", 8, 594); }
+    else { ctx.fillText("A GUARD IS HERE. FACE HIM AND PRESS SPACE.", 8, 594); }
     return;
   }
   if (roomHas(T_DOORL) || roomHas(T_DOORR)) {
     if (roomHas(T_PLATEUP) || roomHas(T_PLATEDN) || roomHas(T_PLATEX)) {
-      ctx.fillText("STEP ON THE PLATE, THEN PRESS UP IN THE DOOR.", 8, 462);
+      ctx.fillText("STEP ON THE PLATE, THEN PRESS UP IN THE DOOR.", 8, 594);
     } else {
-      ctx.fillText("THE DOOR IS SHUT. FIND THE PLATE THAT OPENS IT.", 8, 462);
+      ctx.fillText("THE DOOR IS SHUT. FIND THE PLATE THAT OPENS IT.", 8, 594);
     }
     return;
   }
   if (roomHas(T_MIRROR)) {
-    ctx.fillText("WALK THROUGH THE MIRROR.", 8, 462);
+    ctx.fillText("WALK THROUGH THE MIRROR.", 8, 594);
     return;
   }
   if (roomHas(T_LOOSE)) {
-    ctx.fillText("STAND ON THE LOOSE FLOOR AND WAIT. IT FALLS.", 8, 462);
+    ctx.fillText("STAND ON THE LOOSE FLOOR AND WAIT. IT FALLS.", 8, 594);
     return;
   }
   if (roomHas(T_GATE)) {
-    ctx.fillText("A GATE IS SHUT. FIND THE PLATE THAT OPENS IT.", 8, 462);
+    ctx.fillText("A GATE IS SHUT. FIND THE PLATE THAT OPENS IT.", 8, 594);
     return;
   }
   if (roomHas(T_CHOMP)) {
-    ctx.fillText("THE CHOPPER KILLS YOU. CROSS WHILE IT IS UP.", 8, 462);
+    ctx.fillText("THE CHOPPER KILLS YOU. CROSS WHILE IT IS UP.", 8, 594);
     return;
   }
   if (roomHas(T_SPIKE)) {
-    ctx.fillText("CROSS THE SPIKES WITHOUT STOPPING.", 8, 462);
+    ctx.fillText("CROSS THE SPIKES WITHOUT STOPPING.", 8, 594);
     return;
   }
   L = edgeOpen(0);
   R = edgeOpen(1);
-  if (L > 0 && R > 0) { ctx.fillText("LEFT AND RIGHT BOTH LEAVE.", 8, 462); return; }
-  if (R > 0 && canDrop()) { ctx.fillText("GO RIGHT, OR DROP DOWN.", 8, 462); return; }
-  if (L > 0 && canDrop()) { ctx.fillText("GO LEFT, OR DROP DOWN.", 8, 462); return; }
-  if (R === 1) { ctx.fillText("GO RIGHT ON THE TOP FLOOR.", 8, 462); return; }
-  if (R === 2) { ctx.fillText("GO RIGHT ON THE MIDDLE FLOOR.", 8, 462); return; }
-  if (R === 3) { ctx.fillText("GO RIGHT ON THE BOTTOM FLOOR.", 8, 462); return; }
-  if (L === 1) { ctx.fillText("GO LEFT ON THE TOP FLOOR.", 8, 462); return; }
-  if (L === 2) { ctx.fillText("GO LEFT ON THE MIDDLE FLOOR.", 8, 462); return; }
-  if (L === 3) { ctx.fillText("GO LEFT ON THE BOTTOM FLOOR.", 8, 462); return; }
-  if (canDrop()) { ctx.fillText("DROP THROUGH A HOLE IN THE FLOOR.", 8, 462); return; }
-  if (canClimb()) { ctx.fillText("CLIMB UP THROUGH THE CEILING.", 8, 462); return; }
-  if (roomHas(T_POTION) && HEARTS < 5) { ctx.fillText("A POTION IS HERE. WALK ONTO IT.", 8, 462); return; }
-  ctx.fillText("NO OPEN EDGE. GO BACK THE WAY YOU CAME.", 8, 462);
+  if (L > 0 && R > 0) { ctx.fillText("LEFT AND RIGHT BOTH LEAVE.", 8, 594); return; }
+  if (R > 0 && canDrop()) { ctx.fillText("GO RIGHT, OR DROP DOWN.", 8, 594); return; }
+  if (L > 0 && canDrop()) { ctx.fillText("GO LEFT, OR DROP DOWN.", 8, 594); return; }
+  if (R === 1) { ctx.fillText("GO RIGHT ON THE TOP FLOOR.", 8, 594); return; }
+  if (R === 2) { ctx.fillText("GO RIGHT ON THE MIDDLE FLOOR.", 8, 594); return; }
+  if (R === 3) { ctx.fillText("GO RIGHT ON THE BOTTOM FLOOR.", 8, 594); return; }
+  if (L === 1) { ctx.fillText("GO LEFT ON THE TOP FLOOR.", 8, 594); return; }
+  if (L === 2) { ctx.fillText("GO LEFT ON THE MIDDLE FLOOR.", 8, 594); return; }
+  if (L === 3) { ctx.fillText("GO LEFT ON THE BOTTOM FLOOR.", 8, 594); return; }
+  if (canDrop()) { ctx.fillText("DROP THROUGH A HOLE IN THE FLOOR.", 8, 594); return; }
+  if (canClimb()) { ctx.fillText("CLIMB UP THROUGH THE CEILING.", 8, 594); return; }
+  if (roomHas(T_POTION) && HEARTS < 5) { ctx.fillText("A POTION IS HERE. WALK ONTO IT.", 8, 594); return; }
+  ctx.fillText("NO OPEN EDGE. GO BACK THE WAY YOU CAME.", 8, 594);
 }
 
 function drawHud() {
   var n, mn, sc;
   ctx.fillStyle = "#1B2130";
-  ctx.fillRect(0, 0, 640, 48);
-  ctx.fillRect(0, 432, 640, 48);
+  ctx.fillRect(0, 22, 800, 22);
+  ctx.fillRect(0, 578, 800, 22);
   /* 8px matches the gaps below. 16px made the words land on each other. */
   ctx.font = "8px mono";
   ctx.fillStyle = "#C9962F";
-  ctx.fillText("LEVEL", 12, 22);
-  ctx.fillText(LV > 12 ? 12 : LV, 56, 22);
+  ctx.fillText("LEVEL", 12, 38);
+  ctx.fillText(LV > 12 ? 12 : LV, 56, 38);
   ctx.fillStyle = "#6C7690";
-  ctx.fillText("THE DUNGEON", 100, 22);
+  ctx.fillText("THE DUNGEON", 100, 38);
   n = 0;
   while (n < 5) {
     ctx.fillStyle = n < HEARTS ? "#D63C42" : "#3A2A34";
-    ctx.fillRect(250 + n * 20, 12, 14, 14);
+    ctx.fillRect(250 + n * 20, 28, 14, 14);
     n = n + 1;
   }
   if (SWORD === 1) {
     ctx.fillStyle = "#C4CCE0";
-    ctx.fillText("SWORD", 366, 22);
+    ctx.fillText("SWORD", 366, 38);
   }
   mn = Math.floor(TL / 3600);
   sc = Math.floor(TL / 60) - mn * 60;
   ctx.fillStyle = TL < 2700 ? "#D63C42" : "#E6ECFF";
-  ctx.fillText("TIME", 470, 22);
-  ctx.fillText(mn, 526, 22);
-  ctx.fillText(sc < 10 ? ":0" : ":", 542, 22);
-  ctx.fillText(sc, 558, 22);
+  ctx.fillText("TIME", 470, 38);
+  ctx.fillText(mn, 526, 38);
+  ctx.fillText(sc < 10 ? ":0" : ":", 542, 38);
+  ctx.fillText(sc, 558, 38);
   if (HELPON === 1) {
     drawHint();
   } else if (MSGT > 0) {
@@ -1071,53 +1056,52 @@ function drawHud() {
 
 function drawTitle() {
   ctx.fillStyle = "#12122A";
-  ctx.fillRect(0, 0, 640, 480);
+  ctx.fillRect(0, 22, 800, 578);
   ctx.font = "24px mono";
   ctx.fillStyle = "#C9962F";
-  ctx.fillText("PRINCE OF PERSIA", 128, 120);
+  ctx.fillText("PRINCE OF PERSIA", 208, 180);
   ctx.font = "16px mono";
   ctx.fillStyle = "#E6ECFF";
-  ctx.fillText("LEVEL 1 - THE DUNGEON", 152, 176);
+  ctx.fillText("LEVEL 1 - THE DUNGEON", 232, 240);
   ctx.fillStyle = "#6C7690";
-  /* 16px is 16 pixels a letter. These start far enough left to end before 640. */
-  ctx.fillText("FIND THE SWORD. BEAT THE GUARD.", 72, 240);
-  ctx.fillText("LEAVE BEFORE THE HOUR RUNS OUT.", 72, 272);
+  ctx.fillText("FIND THE SWORD. BEAT THE GUARD.", 184, 320);
+  ctx.fillText("LEAVE BEFORE THE HOUR RUNS OUT.", 184, 352);
   if (Math.floor(FRAME / 24) % 2 === 0) {
     ctx.fillStyle = "#E6ECFF";
-    ctx.fillText("PRESS ENTER TO BEGIN", 208, 360);
+    ctx.fillText("PRESS ENTER OR SPACE TO BEGIN", 216, 440);
   }
 }
 
 function drawEnd() {
   var mn, sc;
   ctx.fillStyle = "#12122A";
-  ctx.fillRect(0, 0, 640, 480);
+  ctx.fillRect(0, 22, 800, 578);
   ctx.font = "24px mono";
   if (MODE === 3 && LV <= 12) {
     ctx.fillStyle = "#C9962F";
-    ctx.fillText("THE NEXT LEVEL AWAITS", 68, 160);
+    ctx.fillText("THE NEXT LEVEL AWAITS", 148, 220);
   } else if (MODE === 3) {
     ctx.fillStyle = "#C9962F";
-    ctx.fillText("THE DOOR CLOSES BEHIND YOU", 8, 160);
+    ctx.fillText("THE DOOR CLOSES BEHIND YOU", 88, 220);
     ctx.font = "16px mono";
     ctx.fillStyle = "#E6ECFF";
-    ctx.fillText("ALL TWELVE LEVELS CLEAR", 152, 224);
+    ctx.fillText("ALL TWELVE LEVELS CLEAR", 232, 280);
     mn = Math.floor((216000 - TL) / 3600);
     sc = Math.floor((216000 - TL) / 60) - mn * 60;
     ctx.fillStyle = "#6C7690";
-    ctx.fillText("TIME USED", 240, 280);
+    ctx.fillText("TIME USED", 300, 340);
     ctx.fillStyle = "#E6ECFF";
-    ctx.fillText(mn, 352, 280);
-    ctx.fillText(sc < 10 ? ":0" : ":", 368, 280);
-    ctx.fillText(sc, 384, 280);
+    ctx.fillText(mn, 420, 340);
+    ctx.fillText(sc < 10 ? ":0" : ":", 436, 340);
+    ctx.fillText(sc, 452, 340);
   } else {
     ctx.fillStyle = "#D63C42";
-    ctx.fillText("THE HOURGLASS IS EMPTY", 56, 160);
+    ctx.fillText("THE HOURGLASS IS EMPTY", 168, 220);
   }
   if (Math.floor(FRAME / 24) % 2 === 0) {
     ctx.font = "16px mono";
     ctx.fillStyle = "#E6ECFF";
-    ctx.fillText(MODE === 3 && LV <= 12 ? "PRESS ENTER TO CONTINUE" : "PRESS ENTER TO PLAY AGAIN", MODE === 3 && LV <= 12 ? 136 : 176, 360);
+    ctx.fillText(MODE === 3 && LV <= 12 ? "PRESS ENTER TO CONTINUE" : "PRESS ENTER TO PLAY AGAIN", MODE === 3 && LV <= 12 ? 248 : 264, 440);
   }
 }
 
@@ -1139,11 +1123,70 @@ function playFrame() {
   /* The room picture leaves the side margins alone, and its black is
      see-through, so a full clear removes the title text first. */
   ctx.fillStyle = "#000000";
-  ctx.fillRect(0, 0, 640, 480);
+  ctx.fillRect(0, 22, 800, 578);
   drawRoom();
   drawGuard();
   drawKid();
+  drawLandingFx();
   drawHud();
+}
+
+function drawLandingFx() {
+  var i, alpha, px, py, sz;
+  if (LANDFX > 0) {
+    alpha = LANDFX / 18;
+    ctx.fillStyle = "rgba(200,180,130," + (alpha * 0.8).toFixed(2) + ")";
+    for (i = 0; i < 12; i++) {
+      px = LFX - 24 + i * 4 + Math.sin(FRAME * 0.7 + i * 1.3) * 5;
+      py = LFY - 2 + (18 - LANDFX) * 2.0;
+      sz = 2 + (18 - LANDFX) * 0.7;
+      ctx.fillRect(px, py, sz, sz);
+    }
+    ctx.fillStyle = "rgba(255,240,200," + (alpha * 0.6).toFixed(2) + ")";
+    ctx.fillRect(LFX - 22, LFY - 1, 44, 3);
+    if (LANDFX > 12) {
+      ctx.fillStyle = "rgba(255,255,220," + ((LANDFX - 12) / 6 * 0.4).toFixed(2) + ")";
+      ctx.fillRect(LFX - 28, LFY - 2, 56, 5);
+    }
+  }
+  if (GRABFX > 0) {
+    alpha = GRABFX / 20;
+    ctx.strokeStyle = "rgba(255,220,100," + (alpha * 0.9).toFixed(2) + ")";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(GFX2 - 12 - (20 - GRABFX), GFY - 52 - (20 - GRABFX),
+                   24 + (20 - GRABFX) * 2, 54 + (20 - GRABFX));
+    ctx.fillStyle = "rgba(255,200,60," + (alpha * 0.7).toFixed(2) + ")";
+    ctx.fillRect(GFX2 - 10, GFY - 5, 20, 5);
+    if (GRABFX > 14) {
+      ctx.fillStyle = "rgba(255,255,150," + ((GRABFX - 14) / 6 * 0.5).toFixed(2) + ")";
+      ctx.fillRect(GFX2 - 14, GFY - 7, 28, 8);
+    }
+  }
+  if (LEDGEHL > 0) {
+    alpha = LEDGEHL / 30;
+    ctx.strokeStyle = "rgba(255,160,40," + (alpha * 0.9).toFixed(2) + ")";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.strokeRect(LFHX - 16, LFHY - 7, 32, 10);
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(255,200,60," + (alpha * 0.6).toFixed(2) + ")";
+    ctx.fillRect(LFHX - 12, LFHY - 3, 24, 5);
+    if (FRAME % 4 < 2) {
+      ctx.fillStyle = "rgba(255,240,100," + (alpha * 0.3).toFixed(2) + ")";
+      ctx.fillRect(LFHX - 18, LFHY - 9, 36, 14);
+    }
+  }
+  if (COYOTE > 0 && GROUND === 0) {
+    alpha = COYOTE / 22;
+    ctx.fillStyle = "rgba(100,200,255," + (alpha * 0.8).toFixed(2) + ")";
+    ctx.fillRect(LFX - 14, LFY + 2, 28, 3);
+    ctx.fillStyle = "rgba(100,200,255," + (alpha * 0.4).toFixed(2) + ")";
+    ctx.fillRect(LFX - 18, LFY + 5, 36, 2);
+    if (COYOTE > 10) {
+      ctx.fillStyle = "rgba(150,230,255," + ((COYOTE - 10) / 6 * 0.3).toFixed(2) + ")";
+      ctx.fillRect(LFX - 20, LFY + 1, 40, 5);
+    }
+  }
 }
 
 function frame() {
@@ -1154,7 +1197,7 @@ function frame() {
     playFrame();
   } else if (MODE === 2) {
     ctx.fillStyle = "#000000";
-    ctx.fillRect(0, 0, 640, 480);
+    ctx.fillRect(0, 22, 800, 578);
     DEADT = DEADT - 1;
     drawRoom();
     drawGuard();
@@ -1187,12 +1230,16 @@ tbSessionListen("keydown", function (e) {
   else if (k === 90) { KC = 1; }
   else if (k === 32) {
     if (MODE === 3 && LV <= 12) { nextLevel(); }
-    else if (MODE === 0 || MODE === 3 || MODE === 4) { startGame(); }
+    else if (MODE === 0) { startGame(); }
+    else if (MODE === 4) { startGame(); }
+    else if (MODE === 3) { MODE = 0; }
     else { KBTN = 1; }
   }
   else if (k === 13) {
     if (MODE === 3 && LV <= 12) { nextLevel(); }
-    else if (MODE !== 1 && MODE !== 2) { startGame(); }
+    else if (MODE === 0) { startGame(); }
+    else if (MODE === 4) { startGame(); }
+    else if (MODE === 3) { MODE = 0; }
   }
   else if (k === 72 && MODE === 1) { HELPON = HELPON === 0 ? 1 : 0; }
 });
@@ -1228,6 +1275,6 @@ buildPatches();
 loadLevel();
 MODE = 0;
 tbSessionFrame(frame);
-tbSessionProgram("PRINCE.HTM");
+tbSessionProgram("PRINCEB.HTM");
 </script>
 </body></html>

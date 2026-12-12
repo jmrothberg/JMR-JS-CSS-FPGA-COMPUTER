@@ -11,10 +11,10 @@
    splatter. A kill shatters the hull, then the tank is gone.
    Three red tanks turn toward you and shoot. Esc is the machine
    BREAK, so it is not bound here. R starts the arena again. */
-var c = document.querySelector("canvas").getContext("2d");
+var c = document.getElementById("c").getContext("2d");
 // Shared application menu and About metadata; no private chrome.
 tbSessionProperty(c,0,8);
-tbSessionProperty(c,1,2);
+tbSessionProperty(c,1,0);
 tbSessionProperty(c,2,"Tank|Drive around the arena and shoot the|other tanks. Arrows drive, Space fires.");
 
 var CX = [0,0.098,0.1951,0.2903,0.3827,0.4714,0.5556,0.6344,0.7071,0.773,0.8315,0.8819,0.9239,0.9569,0.9808,0.9952,1,0.9952,0.9808,0.9569,0.9239,0.8819,0.8315,0.773,0.7071,0.6344,0.5556,0.4714,0.3827,0.2903,0.1951,0.098,0,-0.098,-0.1951,-0.2903,-0.3827,-0.4714,-0.5556,-0.6344,-0.7071,-0.773,-0.8315,-0.8819,-0.9239,-0.9569,-0.9808,-0.9952,-1,-0.9952,-0.9808,-0.9569,-0.9239,-0.8819,-0.8315,-0.773,-0.7071,-0.6344,-0.5556,-0.4714,-0.3827,-0.2903,-0.1951,-0.098];
@@ -30,7 +30,7 @@ var px = 200, pz = 200, hd = 0, barrel = 0, php = 100, pNext = 0, pscore = 0, ps
 var pgun = 0;
 var GSPD = [4.5, 7.2, 3.2], GLIFE = [80, 24, 120], GDMG = [20, 8, 60], GCOOL = [16, 5, 42];
 var ex = [40, 360, 360], ez = [40, 40, 360], eh = [0, 32, 48], ehp = [60, 60, 60], eNext = [0, 0, 0];
-var ox = [100, 170, 260, 320, 80, 220];
+var ox = [100, 170, 260, 320, 80, 250];
 var oz = [140, 300, 90, 250, 320, 200];
 var os = [11, 13, 10, 12, 10, 12];
 /* 0 health, 1 speed, 2 minigun, 3 rocket, 4 cannon. */
@@ -47,14 +47,12 @@ var xl = [0,0,0,0,0,0], xm = [0,0,0,0,0,0], xon = [0,0,0,0,0,0];
 var camx = 0, camy = 18, camz = 0, fdx = 0, fdz = 1, rdx = 1, rdz = 0;
 var SX = 0, SY = 0, SOK = 0, AX = 0, AY = 0, AZ = 0, AOK = 0;
 var WX = 0, WY = 0, WZ = 0;
-var over = 0, won = 0;
+var over = 0, won = 0, turnSpd = 0;
 var BSX = 4, BSY = 2, BSZ = 6, STCOL = "#66AAFF", STID = 1;
 var PEN = 0, CID = -1, TURCOL = "#DDDDDD", TURID = 5;
 
 function wrapH(h) {
-  if (h < 0) return 63;
-  if (h > 63) return 0;
-  return h;
+  return (h + 64) % 64;
 }
 
 function near2(x, z, tx, tz, r) {
@@ -84,6 +82,7 @@ function blocked(x, z, skip) {
 }
 
 function tryMove(x, z, h, spd, skip) {
+  h = Math.round(h) % 64;
   var nx, nz;
   nx = x + CX[h] * spd;
   nz = z + CZ[h] * spd;
@@ -94,6 +93,7 @@ function tryMove(x, z, h, spd, skip) {
 }
 
 function spawnShot(x, z, h, br, who) {
+  h = Math.round(h) % 64;
   var i, sp, kind;
   i = 0;
   kind = 0;
@@ -112,9 +112,9 @@ function spawnShot(x, z, h, br, who) {
       bdmg[i] = GDMG[kind];
       blife[i] = GLIFE[kind];
       bon[i] = 1;
-      if (kind === 1) sound(0, 1400, 5, 2, -20);
-      else if (kind === 2) sound(0, 220, 10, 8, -6);
-      else sound(0, 880, 8, 4, -30);
+      if (kind === 1) { sound(0, 1400, 5, 2, -20); sound(2, 2800, 3, 1, 0); }
+      else if (kind === 2) { sound(0, 220, 10, 8, -6); sound(3, 0, 6, 6, 0); }
+      else { sound(0, 880, 8, 4, -30); sound(2, 1760, 4, 2, -400); }
       return;
     }
     i = i + 1;
@@ -150,9 +150,9 @@ function stepPlayer(j) {
   back = kDn || (j & 2);
   left = kLf || (j & 4);
   right = kRt || (j & 8);
-  /* Left is the pygame rotate(+angle): nose goes toward -X. */
-  if (left && (frames % 4) === 0) hd = wrapH(hd - 1);
-  if (right && (frames % 4) === 0) hd = wrapH(hd + 1);
+  if (left) { turnSpd = Math.min(turnSpd + 0.15, 2); hd = wrapH(hd - turnSpd); }
+  else if (right) { turnSpd = Math.min(turnSpd + 0.15, 2); hd = wrapH(hd + turnSpd); }
+  else { turnSpd *= 0.7; if (turnSpd < 0.05) turnSpd = 0; }
   if (kQ && barrel < 4 && (frames % 6) === 0) barrel = barrel + 1;
   if (kZ && barrel > -2 && (frames % 6) === 0) barrel = barrel - 1;
   if (k1) pgun = 0;
@@ -213,6 +213,8 @@ function hitTank(x, z, y, who, dmg) {
       burst(px, pz, 2);
     } else burst(px, pz, 1);
     sound(0, 160, 8, 4, -40);
+    sound(3, 0, 10, 8, 0);
+    sound(1, 90, 6, 6, -15);
     return 1;
   }
   if (who === 1) {
@@ -224,8 +226,15 @@ function hitTank(x, z, y, who, dmg) {
         if (ehp[i] <= 0) {
           ehp[i] = 0;
           burst(ex[i], ez[i], 2);
-        } else burst(ex[i], ez[i], 1);
-        sound(0, 160, 8, 4, -40);
+          sound(0, 120, 12, 12, -10);
+          sound(3, 0, 14, 16, 0);
+          sound(1, 60, 8, 10, -5);
+          sound(2, 440, 6, 4, -110);
+        } else {
+          burst(ex[i], ez[i], 1);
+          sound(0, 160, 8, 4, -40);
+          sound(3, 0, 6, 4, 0);
+        }
         return 1;
       }
       i = i + 1;
@@ -303,7 +312,7 @@ function stepBursts() {
 
 function resetArena() {
   var i;
-  px = 200; pz = 200; hd = 0; barrel = 0; php = 100; pspeed = 2.2; pscore = 0; pNext = 0;
+  px = 200; pz = 200; hd = 0; barrel = 0; php = 100; turnSpd = 0; pspeed = 2.2; pscore = 0; pNext = 0;
   pgun = 0;
   ex[0] = 40; ez[0] = 40; eh[0] = 8;
   ex[1] = 360; ez[1] = 40; eh[1] = 24;
@@ -329,9 +338,9 @@ function project(x, y, z) {
   dep = dx * fdx + dz * fdz;
   SOK = 0;
   if (dep > 2) {
-    SX = 320 + sx * 340 / dep;
-    SY = 240 - sy * 340 / dep;
-    if (SX > -80 && SX < 720 && SY > -80 && SY < 560) SOK = 1;
+    SX = 400 + sx * 420 / dep;
+    SY = 200 - sy * 420 / dep;
+    if (SX > -100 && SX < 900 && SY > -100 && SY < 700) SOK = 1;
   }
 }
 
@@ -360,6 +369,7 @@ function seg(x0, y0, z0, x1, y1, z1) {
 }
 
 function place(x, z, h, lx, ly, lz) {
+  h = Math.round(h) % 64;
   var fx, fz, rx, rz;
   fx = CX[h];
   fz = CZ[h];
@@ -406,15 +416,21 @@ function drawTank(x, z, h, br, col) {
   seg(bx0, 6.5, bz0, WX, WY, WZ);
 }
 
+var skyline=new Image();
+skyline.src="jmr:spr:0";
 function drawGround() {
-  var g;
-  STCOL = "#1E7A32";
-  STID = 1;
-  g = 0;
-  while (g <= 400) {
-    seg(g, 0, 0, g, 0, 400);
-    seg(0, 0, g, 400, 0, g);
-    g = g + 80;
+  var pan=Math.floor(hd*18.75);
+  c.drawImage(skyline,-pan,22);
+  if(pan>400)c.drawImage(skyline,1200-pan,22);
+  c.fillStyle="#277CA2";c.fillRect(0,199,800,2);
+  // Clip the arena grid to a neighborhood around the camera.
+  var x0=Math.floor(px/40)*40,z0=Math.floor(pz/40)*40;
+  STCOL="#238075"; STID=1;
+  for(var a=-160;a<=160;a+=40){
+    for(var b=-160;b<160;b+=40){
+      seg(x0+a,0,z0+b,x0+a,0,z0+b+40);
+      seg(x0+b,0,z0+a,x0+b+40,0,z0+a);
+    }
   }
 }
 
@@ -511,8 +527,8 @@ function shatterOn() {
 }
 
 function setCam() {
-  fdx = CX[hd];
-  fdz = CZ[hd];
+  fdx = CX[Math.round(hd) % 64];
+  fdz = CZ[Math.round(hd) % 64];
   rdx = fdz;
   rdz = -fdx;
   camx = px - fdx * 70;
@@ -533,19 +549,65 @@ function drawNum(n, x, y) {
   c.fillText(DG[d], x + 16, y);
 }
 
+function drawWarnings() {
+  var i, dx, dz, dist, ang, sx, sy, sz, sw, sh, wx, wy, al, ed, ef;
+  for (i = 0; i < 3; i++) {
+    if (ehp[i] <= 0) continue;
+    dx = ex[i] - px;
+    dz = ez[i] - pz;
+    dist = Math.sqrt(dx * dx + dz * dz);
+    if (dist > 200 || dist < 1) continue;
+    ang = Math.atan2(dz, dx) - Math.atan2(fdz, fdx);
+    while (ang > Math.PI) ang -= 2 * Math.PI;
+    while (ang < -Math.PI) ang += 2 * Math.PI;
+    if (Math.abs(ang) > 1.2) continue;
+    sx = 400 + ang * 160;
+    sy = 560;
+    sz = Math.max(4, 14 - dist * 0.04);
+    sw = sz * 0.6;
+    sh = sz;
+    al = Math.max(0.3, 1 - dist / 200);
+    ed = Math.max(1, 3 - dist * 0.01);
+    ef = Math.max(1, ed * 0.5);
+    c.globalAlpha = al;
+    c.fillStyle = "#FF4444";
+    c.beginPath();
+    c.moveTo(sx, sy - sh);
+    c.lineTo(sx + sw, sy + sh * 0.5);
+    c.lineTo(sx - sw, sy + sh * 0.5);
+    c.closePath();
+    c.fill();
+    c.strokeStyle = "#FF8888";
+    c.lineWidth = 1;
+    c.stroke();
+    c.globalAlpha = 1;
+  }
+}
+
 function drawHud() {
-  var i, alive, mx, my;
-  /* Corner square is the whole 0..400 arena. 0.22 fits a 3px blip inside. */
+  var i, alive, mx, my, bx0, by0, bw, bh, hpw, pct;
+  bx0 = 120; by0 = 26; bw = 120; bh = 10;
   c.fillStyle = "#111111";
-  c.fillRect(8, 8, 100, 100);
+  c.fillRect(bx0 - 2, by0 - 2, bw + 4, bh + 4);
+  c.strokeStyle = "#555555";
+  c.lineWidth = 1;
+  c.strokeRect(bx0 - 2, by0 - 2, bw + 4, bh + 4);
+  pct = php / 100;
+  hpw = Math.round(bw * pct);
+  if (pct > 0.5) c.fillStyle = "#44DD44";
+  else if (pct > 0.25) c.fillStyle = "#DDDD44";
+  else c.fillStyle = "#DD4444";
+  c.fillRect(bx0, by0, hpw, bh);
+  c.fillStyle = "#1A1A2E";
+  c.fillRect(8, 44, 100, 100);
   c.strokeStyle = "#888888";
-  c.strokeRect(8, 8, 100, 100);
+  c.strokeRect(8, 44, 100, 100);
   i = 0;
   while (i < 3) {
     if (ehp[i] > 0) {
       c.fillStyle = "#FF4444";
       mx = 12 + ex[i] * 0.22;
-      my = 12 + ez[i] * 0.22;
+      my = 48 + ez[i] * 0.22;
       c.fillRect(mx, my, 3, 3);
     }
     i = i + 1;
@@ -554,47 +616,56 @@ function drawHud() {
   while (i < 6) {
     c.fillStyle = "#3DDC5A";
     mx = 12 + ox[i] * 0.22;
-    my = 12 + oz[i] * 0.22;
+    my = 48 + oz[i] * 0.22;
     c.fillRect(mx, my, 3, 3);
     i = i + 1;
   }
   c.fillStyle = "#66AAFF";
   mx = 12 + px * 0.22;
-  my = 12 + pz * 0.22;
+  my = 48 + pz * 0.22;
   c.fillRect(mx, my, 4, 4);
+  c.fillStyle = "#66AAFF";
+  c.beginPath();
+  c.moveTo(12 + px * 0.22 + 2, 48 + pz * 0.22 + 2);
+  c.lineTo(12 + px * 0.22 + 2 + CX[Math.round(hd) % 64] * 8, 48 + pz * 0.22 + 2 + CZ[Math.round(hd) % 64] * 8);
+  c.strokeStyle = "#66AAFF";
+  c.lineWidth = 1;
+  c.stroke();
   c.font = "8px monospace";
   c.fillStyle = "#FFE566";
-  c.fillText("HP", 168, 16);
-  drawNum(php, 192, 16);
-  c.fillText("SC", 232, 16);
-  drawNum(pscore, 256, 16);
-  if (pgun === 1) { c.fillStyle = "#AA66FF"; c.fillText("MINIGUN", 304, 16); }
-  else if (pgun === 2) { c.fillStyle = "#FF66CC"; c.fillText("ROCKET", 304, 16); }
-  else { c.fillStyle = "#FFFFFF"; c.fillText("CANNON", 304, 16); }
+  c.fillText("HP", 250, 34);
+  drawNum(php, 274, 34);
+  c.fillText("SC", 306, 34);
+  drawNum(pscore, 330, 34);
+  if (pgun === 1) { c.fillStyle = "#AA66FF"; c.fillText("MINIGUN", 370, 34); }
+  else if (pgun === 2) { c.fillStyle = "#FF66CC"; c.fillText("ROCKET", 370, 34); }
+  else { c.fillStyle = "#FFFFFF"; c.fillText("CANNON", 370, 34); }
   c.fillStyle = "#FFE566";
-  c.fillText("BR", 376, 16);
-  if (barrel < 0) c.fillText("-", 400, 16);
-  drawNum(barrel < 0 ? -barrel : barrel, 408, 16);
+  c.fillText("BR", 440, 34);
+  if (barrel < 0) c.fillText("-", 462, 34);
+  drawNum(barrel < 0 ? -barrel : barrel, 470, 34);
   alive = 0;
   i = 0;
   while (i < 3) { if (ehp[i] > 0) alive = alive + 1; i = i + 1; }
-  c.fillText("FOES", 448, 16);
-  drawNum(alive, 488, 16);
-  c.fillText("ARROWS DRIVE  Q Z BARREL  1 2 3 GUN  SPACE FIRE", 8, 472);
+  c.fillText("FOES", 500, 34);
+  drawNum(alive, 540, 34);
+  c.fillStyle = "#888888";
+  c.fillText("ARROWS DRIVE  Q Z BARREL  1 2 3 GUN  SPACE FIRE", 8, 590);
+  drawWarnings();
   if (over && shatterOn() === 0) {
     c.font = "16px monospace";
     c.fillStyle = "#FFFFFF";
-    if (won) c.fillText("YOU WIN", 248, 240);
-    else c.fillText("YOU LOST", 240, 240);
+    if (won) c.fillText("YOU WIN", 328, 280);
+    else c.fillText("YOU LOST", 320, 280);
     c.font = "8px monospace";
-    c.fillText("R STARTS AGAIN", 248, 264);
+    c.fillText("R STARTS AGAIN", 328, 304);
   }
 }
 
 function paint() {
   var i;
-  c.fillStyle = "#000000";
-  c.fillRect(0, 0, 640, 480);
+  c.fillStyle = "#0A0A1A";
+  c.fillRect(0, 200, 800, 400);
   c.lineWidth = 1;
   PEN = 0;
   CID = -1;

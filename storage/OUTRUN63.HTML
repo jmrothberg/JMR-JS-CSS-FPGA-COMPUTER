@@ -1,14 +1,14 @@
 <!-- jmr-clean-ui: session-v3-explicit -->
 <!-- jmr-toolbox: resident-v2 -->
 <!DOCTYPE html>
-<html><head><title>Coast Road Racer</title></head><body>
+<html><head><title>OutRun</title></head><body>
 <canvas id="c" width="800" height="600"></canvas>
 <script data-ku5p-canvas>
 var ctx = document.getElementById("c").getContext("2d");
 tbSessionProgram("OUTRUN63.HTM");
 tbSessionProperty(ctx, 0, 8);
 tbSessionProperty(ctx, 1, 0);
-tbSessionProperty(ctx, 2, "Coast Road Racer|ArrowUp accelerate, ArrowDown brake, ArrowLeft/Right steer, Space boost, Enter restart.");
+tbSessionProperty(ctx, 2, "OutRun|ArrowUp accelerate, ArrowDown brake,|ArrowLeft/Right steer, Space boost, Enter|restart.");
 
 var imgCar   = new Image(); imgCar.src   = "jmr:spr:0";
 var imgSedan = new Image(); imgSedan.src = "jmr:spr:1";
@@ -158,7 +158,10 @@ function updateRace(dt) {
   if (sp < 0) sp = 0;
   if (sp > 334) sp = 334;
 
-  if (wantBoost && state.lastBoost === 0) sound(0, 420, 8, 10, 60);
+  if (wantBoost && state.lastBoost === 0) {
+    sound(0, 420, 8, 10, 60);
+    sound(2, 600, 5, 6, 120);
+  }
   state.lastBoost = wantBoost ? 1 : 0;
 
   var steer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
@@ -166,7 +169,7 @@ function updateRace(dt) {
   state.playerX -= curveAt(state.dist + 900) * 0.00022 * (sp / 150) * dt;
   if (state.playerX > 1.10) state.playerX = 1.10;
   if (state.playerX < -1.10) state.playerX = -1.10;
-  if (Math.abs(state.playerX) > 0.97) sp -= 2.4 * dt;
+  if (Math.abs(state.playerX) > 0.97) sp = Math.max(0, sp - 2.4 * dt);
 
   state.speed = sp;
   state.dist += sp * 6 * dt;
@@ -184,14 +187,19 @@ function updateRace(dt) {
     }
     if (c.hit === 0 && c.d < 540 && c.d > -180 && Math.abs(c.lane - state.playerX) < 0.30) {
       c.hit = 1;
-      state.speed = state.speed * 0.32;
-      state.playerX = c.lane + (state.playerX >= c.lane ? 0.44 : -0.44);
+      var crashForce = 0.28 + sp / 500;
+      state.speed = state.speed * 0.28;
+      state.playerX = c.lane + (state.playerX >= c.lane ? 0.52 : -0.52);
       if (state.playerX > 1.08) state.playerX = 1.08;
       if (state.playerX < -1.08) state.playerX = -1.08;
       state.msg = "CRASH!";
       state.msgT = 80;
-      state.flash = 12;
+      state.flash = 14;
       sound(3, 90, 13, 16, -30);
+      sound(0, 300, 10, 8, -20);
+      sound(3, 55, 14, 22, -15);
+      sound(1, 180, 7, 6, -80);
+      sound(2, 140, 5, 10, -40);
     }
   }
 
@@ -201,6 +209,8 @@ function updateRace(dt) {
     state.mode = "over";
     state.msg = "";
     sound(0, 220, 12, 40, -3);
+    sound(1, 165, 10, 30, -2);
+    sound(2, 110, 10, 35, -1);
     return;
   }
 
@@ -210,12 +220,19 @@ function updateRace(dt) {
     state.msg = "CHECKPOINT  +18 SEC";
     state.msgT = 110;
     sound(1, 880, 11, 10, 14);
+    sound(2, 1320, 9, 8, 0);
+    sound(1, 1100, 10, 12, 0);
+    sound(0, 660, 7, 8, 40);
+    sound(2, 1760, 6, 6, 0);
   }
 
   if (state.dist >= state.finishAt) {
     state.mode = "finish";
     state.msg = "";
     sound(0, 660, 12, 12, 22);
+    sound(1, 880, 10, 10, 0);
+    sound(2, 1100, 10, 10, 0);
+    sound(0, 1320, 12, 18, 0);
   }
 }
 
@@ -313,7 +330,57 @@ function drawRival(c) {
   ctx.fill();
   ctx.globalAlpha = 1;
 
-  ctx.drawImage(img, 0, 0, cw, ch, sx - w / 2, gy - h, w, h);
+  if (w >= 14) {
+    var cx = sx;
+    var cy = gy;
+    var bw = w * 0.88;
+    var bh = w * 0.52;
+    var bodyY = cy - bh - w * 0.07;
+    var cabW = bw * 0.68;
+    var cabH = w * 0.30;
+    var cabY = bodyY - cabH + w * 0.02;
+    var wr = w * 0.09;
+    var colors = ["#cc2244","#2255bb","#dd8811","#22aa66","#8844aa"];
+    var bc = colors[c.k % 5];
+    var dk = "rgba(0,0,0,0.3)";
+    var lc = "#1a1a2e";
+    var wc = "#111118";
+    var whl = "#888899";
+    var brk = c.hit ? "#ff0000" : "#cc1111";
+    var brkG = c.hit ? "rgba(255,60,0,0.7)" : "rgba(255,40,0,0.3)";
+    var wsC = "#8ec8ee";
+    var wsH = "rgba(200,230,255,0.35)";
+    var i;
+    ctx.fillStyle = wc;
+    ctx.beginPath(); ctx.arc(cx - bw*0.36, cy - wr*0.3, wr, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + bw*0.36, cy - wr*0.3, wr, 0, 6.283); ctx.fill();
+    ctx.fillStyle = whl;
+    ctx.beginPath(); ctx.arc(cx - bw*0.36, cy - wr*0.3, wr*0.45, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + bw*0.36, cy - wr*0.3, wr*0.45, 0, 6.283); ctx.fill();
+    ctx.fillStyle = bc;
+    ctx.fillRect(cx - bw/2, bodyY, bw, bh);
+    ctx.fillStyle = dk;
+    ctx.fillRect(cx - bw/2, bodyY + bh*0.7, bw, bh*0.3);
+    ctx.fillStyle = bc;
+    ctx.fillRect(cx - cabW/2, cabY, cabW, cabH);
+    ctx.fillStyle = wsC;
+    ctx.fillRect(cx - cabW*0.42, cabY + cabH*0.1, cabW*0.84, cabH*0.55);
+    ctx.fillStyle = wsH;
+    ctx.fillRect(cx - cabW*0.35, cabY + cabH*0.12, cabW*0.70, cabH*0.22);
+    ctx.fillStyle = brkG;
+    ctx.fillRect(cx - bw*0.44, bodyY + bh*0.05, bw*0.16, bh*0.25);
+    ctx.fillRect(cx + bw*0.28, bodyY + bh*0.05, bw*0.16, bh*0.25);
+    ctx.fillStyle = brk;
+    ctx.fillRect(cx - bw*0.42, bodyY + bh*0.08, bw*0.12, bh*0.18);
+    ctx.fillRect(cx + bw*0.30, bodyY + bh*0.08, bw*0.12, bh*0.18);
+    ctx.fillStyle = "#ddddee";
+    ctx.fillRect(cx - bw*0.42, bodyY + bh*0.78, bw*0.10, bh*0.12);
+    ctx.fillRect(cx + bw*0.32, bodyY + bh*0.78, bw*0.10, bh*0.12);
+    ctx.fillStyle = "#222233";
+    ctx.fillRect(cx - bw*0.15, bodyY + bh*0.82, bw*0.30, bh*0.10);
+  } else {
+    ctx.drawImage(img, 0, 0, cw, ch, sx - w / 2, gy - h, w, h);
+  }
 }
 
 function drawCars() {
@@ -335,12 +402,14 @@ function drawCars() {
 
 function drawPlayer() {
   var px = 400 + state.playerX * 150 - 62;
-  var py = 434;
+  var shadowY = 548;
+  var carBot = shadowY;
+  var py = shadowY - 110;
 
   ctx.globalAlpha = 0.42;
   ctx.fillStyle = "#1a1020";
   ctx.beginPath();
-  ctx.ellipse(400 + state.playerX * 150, 588, 68, 13, 0, 0, 6.283);
+  ctx.ellipse(400 + state.playerX * 150, shadowY, 68, 13, 0, 0, 6.283);
   ctx.fill();
   ctx.globalAlpha = 1;
 
@@ -348,16 +417,16 @@ function drawPlayer() {
     ctx.globalAlpha = 0.85;
     ctx.fillStyle = "#ffb347";
     ctx.beginPath();
-    ctx.moveTo(px + 42, py + 150);
-    ctx.lineTo(px + 82, py + 150);
-    ctx.lineTo(px + 62, py + 196);
+    ctx.moveTo(px + 42, carBot - 15);
+    ctx.lineTo(px + 82, carBot - 15);
+    ctx.lineTo(px + 62, carBot + 31);
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = "#fff3b0";
     ctx.beginPath();
-    ctx.moveTo(px + 50, py + 150);
-    ctx.lineTo(px + 74, py + 150);
-    ctx.lineTo(px + 62, py + 182);
+    ctx.moveTo(px + 50, carBot - 15);
+    ctx.lineTo(px + 74, carBot - 15);
+    ctx.lineTo(px + 62, carBot + 17);
     ctx.closePath();
     ctx.fill();
     ctx.globalAlpha = 1;
@@ -368,7 +437,9 @@ function drawPlayer() {
     if (keys.left === 1 && keys.right === 0) cell = 1;
     if (keys.right === 1 && keys.left === 0) cell = 2;
   }
-  ctx.drawImage(imgCar, cell * 96, 0, 96, 128, px, py, 124, 165);
+  var srcH = 64;
+  var dstH = 110;
+  ctx.drawImage(imgCar, cell * 96, 64, 96, srcH, px, py, 124, dstH);
 }
 
 function drawWorld() {
@@ -435,7 +506,7 @@ function drawIntro() {
 
   ctx.fillStyle = "#ffd166";
   ctx.font = "28px monospace";
-  ctx.fillText("COAST ROAD RACER", 232, 152);
+  ctx.fillText("OUTRUN", 304, 152);
 
   ctx.fillStyle = "#8ee7ff";
   ctx.font = "16px monospace";

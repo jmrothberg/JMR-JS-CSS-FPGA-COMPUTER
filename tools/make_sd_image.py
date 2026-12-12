@@ -33,6 +33,7 @@ Keep leaves the current file unchanged.
 from __future__ import annotations
 
 import argparse
+import re
 import os
 import struct
 import subprocess
@@ -103,7 +104,7 @@ def compile_sidecars(
     strict=True rejects a failed mint before an import writes any file.
     The default batch-build mode reports and skips failures for legacy callers.
     """
-    from tools.compile_js import compile_html_text, encode_html_chunk
+    from tools.compile_js import GameFormatError, compile_html_text, encode_html_chunk
 
     out: list[tuple[str, bytes]] = []
     have = {n.upper() for n, _ in files}
@@ -130,7 +131,7 @@ def compile_sidecars(
                 )
             )
         except Exception as exc:  # compile error: report, keep going
-            if strict:
+            if strict or isinstance(exc, GameFormatError):
                 raise ValueError(f"{name}: compilation failed; no files imported: {exc}") from exc
             print(f"note: {name}: no .JSH sidecar ({type(exc).__name__}: {exc})")
             continue
@@ -732,10 +733,48 @@ def create_image(
                 f"{len(errors)} problem(s) the board cannot load; "
                 f"fix them or pass --force"
             )
-    pairs.append(("CARD.SYS", card_info(image) + build_label()))
+    # Preserve the 40-byte header read by existing Finder versions.
+    header = card_info(image) + build_label()
+    pairs.append(("CARD.SYS", header.ljust(40, b"\0") + finder_labels(pairs)))
     image = populate(image, pairs, card_mtimes([n for n, _ in pairs]))
     path.write_bytes(image)
     return path
+
+
+def finder_labels(pairs: list[tuple[str, bytes]]) -> bytes:
+    """Optional Finder icon captions from the applications' About titles.
+
+    Each record has two counted ASCII strings, FAT filename and caption.
+    Ignore duplicates and titles too wide for the 102-pixel Finder grid.
+    Short names remain the identifiers for launches, list views and edits.
+    """
+    from collections import Counter
+    from tools.compile_js import game_script_blocks
+    from tools.game_export import _ADVANCES
+
+    records = []
+    for name, data in pairs:
+        if not name.endswith(".HTM") or len(name) > 12 or not name.isascii():
+            continue
+        for script in game_script_blocks(data.decode("utf-8", "replace")):
+            match = re.search(
+                r"""\btbSessionProperty\(\s*\w+\s*,\s*2\s*,\s*["']([^"'|\\]{1,14})[|"'\\]""",
+                script[2],
+            )
+            if not match:
+                continue
+            title = match[1].strip()
+            if (title and title.isascii() and title.isprintable()
+                    and sum(ord(_ADVANCES[ord(c)-32])-64 for c in title) <= 94):
+                records.append((name, title))
+            break
+    occurrences = Counter(title.casefold() for _, title in records)
+    table = bytearray()
+    for name, title in records[:250]:
+        if occurrences[title.casefold()] == 1:
+            table.extend(bytes([len(name)]) + name.encode("ascii"))
+            table.extend(bytes([len(title)]) + title.encode("ascii"))
+    return bytes(table)
 
 
 def build_label() -> bytes:

@@ -1,16 +1,17 @@
 <!-- jmr-clean-ui: session-v3-explicit -->
 <!-- jmr-toolbox: resident-v2 -->
 <!DOCTYPE html>
-<html><head><title>Quake Corridors</title></head><body>
+<html><head><title>Quake</title></head><body>
 <canvas id="c" width="800" height="600"></canvas>
 <script data-host="chrome">
-window.JMR_SPR=["QUAKE-0.png","QUAKE-1.png","QUAKE-2.png","QUAKE-3.png","QUAKE-4.png"];
+window.JMR_SPR=["QUAKE-0.png","QUAKE-1.png","QUAKE-2.png","QUAKE-3.png","QUAKE-4.png","QUAKE-5.png"];
 </script>
 <script>
-var ctx = document.getElementById("c").getContext("2d");
+var ctx = document.getElementById("c").getContext("2d");;
+tbSessionProperty(ctx,1,0);
+
 tbSessionProperty(ctx, 0, 8);
-tbSessionProperty(ctx, 1, 0);
-tbSessionProperty(ctx, 2, "Quake Corridors|WASD move, arrows turn, Space fire, E use, R restart.");
+tbSessionProperty(ctx, 2, "Quake|Up/Down or W/S walk. Left/Right turn.|A/D strafe. Space fires. E uses. R restarts.");
 
 var atlas0 = new Image(); atlas0.src = "jmr:spr:0";
 var atlas1 = new Image(); atlas1.src = "jmr:spr:1";
@@ -18,11 +19,9 @@ var atlas2 = new Image(); atlas2.src = "jmr:spr:2";
 var atlas3 = new Image(); atlas3.src = "jmr:spr:3";
 var atlas4 = new Image(); atlas4.src = "jmr:spr:4";
 
-/* QUAKE-0: 0 wall_stone, 1 wall_metal                       64x64 cells */
-/* QUAKE-1: grunt idle/attack/hit, sentry idle/attack/hit     64x96 cells */
-/* QUAKE-2: warden idle/attack/hit                            96x128 cells */
-/* QUAKE-3: health, ammo, keycard                              32x32 cells */
-/* QUAKE-4: weapon idle, weapon fire                          320x220 cells */
+var planes = new Image(); planes.src = "jmr:spr:5";
+// The packed wall atlas has three light levels. Both monster sheets
+// use 192-pixel square cells for idle, attack and recoil, in that order.
 
 var STRIPS = 100;
 var STRIP_W = 8;
@@ -122,12 +121,13 @@ var state = {
   pickups: [],
   exitOpen: false,
   exitCell: { x: 0, y: 0 },
-  turnLeft: 0, turnRight: 0, fwd: 0, back: 0, strafeL: 0, strafeR: 0,
+  turnLeft: 0, turnRight: 0, fwd: 0, arrowUp: 0, back: 0, arrowDown: 0, strafeL: 0, strafeR: 0,
   time: 0,
-  frames: 0
+  frames: 0,
+  kills: 0
 };
 
-var depth = [];
+var depth = new Float32Array(STRIPS);
 
 function reset() {
   state.level = 1;
@@ -139,8 +139,9 @@ function reset() {
   state.hitFlash = 0;
   state.message = "";
   state.messageTime = 0;
+  state.kills = 0;
   state.mode = "play";
-  state.fwd = 0; state.back = 0; state.strafeL = 0; state.strafeR = 0;
+  state.fwd = 0; state.arrowUp = 0; state.back = 0; state.arrowDown = 0; state.strafeL = 0; state.strafeR = 0;
   state.turnLeft = 0; state.turnRight = 0;
   loadLevel(1);
 }
@@ -186,7 +187,7 @@ function loadLevel(n) {
     state.pickups.push({ kind: "health", x: 3.5, y: 8.5, taken: false });
   }
   state.muzzleFlash = 0;
-  state.message = "LEVEL " + n + " - FIND THE RED KEYCARD";
+  state.message = "FIND THE RED KEYCARD";
   state.messageTime = 150;
 }
 
@@ -212,7 +213,9 @@ function tryMove(nx, ny) {
 function keyDown(e) {
   var k = e.keyCode;
   if (k === 87) state.fwd = 1;
+  if (k === 38) state.arrowUp = 1;
   if (k === 83) state.back = 1;
+  if (k === 40) state.arrowDown = 1;
   if (k === 65) state.strafeL = 1;
   if (k === 68) state.strafeR = 1;
   if (k === 37) state.turnLeft = 1;
@@ -220,12 +223,14 @@ function keyDown(e) {
   if (k === 32) { e.preventDefault && e.preventDefault(); fire(); }
   if (k === 69) interact();
   if (k === 82) reset();
-  if (k === 13 && state.mode === "title") reset();
+  if (k === 13 && (state.mode === "title" || state.mode === "dead" || state.mode === "victory")) reset();
 }
 function keyUp(e) {
   var k = e.keyCode;
   if (k === 87) state.fwd = 0;
+  if (k === 38) state.arrowUp = 0;
   if (k === 83) state.back = 0;
+  if (k === 40) state.arrowDown = 0;
   if (k === 65) state.strafeL = 0;
   if (k === 68) state.strafeR = 0;
   if (k === 37) state.turnLeft = 0;
@@ -250,7 +255,7 @@ function fire() {
   state.fireCooldown = 14;
   state.muzzleFlash = 5;
   sound(0, 1100, 10, 4, -300);
-  /* hit scan: nearest enemy within a narrow cone */
+  /* hit scan: nearest enemy with LOS check */
   var best = null, bestD = 999;
   for (var i = 0; i < state.enemies.length; i++) {
     var en = state.enemies[i];
@@ -261,14 +266,27 @@ function fire() {
     var a = Math.atan2(dy, dx) - state.player.angle;
     while (a > Math.PI) a -= Math.PI * 2;
     while (a < -Math.PI) a += Math.PI * 2;
-    if (Math.abs(a) < 0.22) { best = en; bestD = d; }
+    if (Math.abs(a) < 0.22) {
+      /* line-of-sight check against walls */
+      var blocked = false;
+      var steps = Math.ceil(d * 4);
+      for (var t = 1; t < steps; t++) {
+        var fx = state.player.x + dx * t / steps;
+        var fy = state.player.y + dy * t / steps;
+        if (isWall(Math.floor(fx), Math.floor(fy))) { blocked = true; break; }
+      }
+      if (!blocked) { best = en; bestD = d; }
+    }
   }
   if (best) {
     best.hp--;
     best.anim = 12;
+    best.frame = 2;
     if (best.hp <= 0) {
       best.dead = true;
+      state.kills++;
       sound(3, 120, 10, 14, -40);
+      sound(0, 200, 8, 8, 150);
       say("ENEMY DOWN");
     } else {
       sound(1, 600, 8, 4, -100);
@@ -302,10 +320,15 @@ function interact() {
       if (state.level >= 3) {
         say("FINAL ENCOUNTER DONE");
         state.mode = "victory";
+        sound(0, 500, 12, 12, 200);
+        sound(1, 700, 10, 14, 150);
+        sound(2, 900, 8, 16, 100);
       } else {
         say("LEVEL CLEAR");
         state.mode = "levelclear";
         state.messageTime = 90;
+        sound(0, 600, 10, 10, 200);
+        sound(1, 800, 8, 10, 150);
       }
     } else {
       say("LOCKED - NEED A RED KEYCARD");
@@ -336,8 +359,8 @@ function update(dt) {
   var speed = 0.075;
   var c = Math.cos(state.player.angle), s = Math.sin(state.player.angle);
   var mx = 0, my = 0;
-  if (state.fwd) { mx += c * speed; my += s * speed; }
-  if (state.back) { mx -= c * speed; my -= s * speed; }
+  if (state.fwd || state.arrowUp) { mx += c * speed; my += s * speed; }
+  if (state.back || state.arrowDown) { mx -= c * speed; my -= s * speed; }
   if (state.strafeL) { mx += s * speed; my -= c * speed; }
   if (state.strafeR) { mx -= s * speed; my += c * speed; }
   if (mx !== 0 || my !== 0) tryMove(state.player.x + mx, state.player.y + my);
@@ -351,12 +374,31 @@ function update(dt) {
     var d = Math.hypot(dx, dy);
     if (d < 0.7) { damagePlayer(1); en.cool = 40; }
     if (d < 7.5) {
-      /* face player with a bit of strafing */
-      if (en.cool > 0) en.cool--;
-      else {
-        en.anim = 10;
-        en.cool = 55 + Math.floor(Math.random() * 30);
-        if (Math.abs(Math.atan2(dy, dx) - state.player.angle) < 1.3) damagePlayer(en.type === "warden" ? 12 : 6);
+      /* check line of sight before attacking */
+      var losBlocked = false;
+      var losSteps = Math.ceil(d * 4);
+      for (var lt = 1; lt < losSteps; lt++) {
+        var lfx = en.x + dx * lt / losSteps;
+        var lfy = en.y + dy * lt / losSteps;
+        if (isWall(Math.floor(lfx), Math.floor(lfy))) { losBlocked = true; break; }
+      }
+      if (!losBlocked && d < 7.5) {
+        if (en.cool > 0) en.cool--;
+        else {
+          en.anim = 10;
+          en.frame = 1;
+          en.cool = 55 + Math.floor(Math.random() * 30);
+          /* directional audio cue: pan by angle difference */
+          var eAng = Math.atan2(-dy, -dx);
+          var relA = eAng - state.player.angle;
+          while (relA > Math.PI) relA -= Math.PI * 2;
+          while (relA < -Math.PI) relA += Math.PI * 2;
+          var panFreq = 300 + Math.abs(relA) * 120;
+          sound(2, panFreq, 6, 5, -40);
+          if (Math.abs(relA) < 1.3) damagePlayer(en.type === "warden" ? 12 : 6);
+        }
+      } else if (losBlocked) {
+        if (en.cool > 0) en.cool--;
       }
     }
   }
@@ -378,10 +420,13 @@ function damagePlayer(n) {
   state.health -= n;
   state.hitFlash = 8;
   sound(3, 90, 10, 8, -10);
+  /* secondary impact tone for weight */
+  sound(1, 180, 7, 5, -60);
   if (state.health <= 0) {
     state.health = 0;
     state.mode = "dead";
     say("YOU DIED - PRESS R");
+    sound(0, 400, 10, 18, -25);
   }
 }
 
@@ -395,11 +440,12 @@ function castRays() {
   var horizon = HORIZON;
   var map = state.map;
 
-  ctx.fillStyle = "#141416"; ctx.fillRect(0, VIEW_TOP, 800, VIEW_H);
-  ctx.fillStyle = "#1c1b1a"; ctx.fillRect(0, horizon, 800, VIEW_TOP + VIEW_H - horizon);
+  cameraXDir = dirX;
+  cameraYDir = dirY;
+  ctx.drawImage(planes,0,0,400,290,0,VIEW_TOP,800,VIEW_H);
 
   for (var i = 0; i < STRIPS; i++) {
-    var cameraX = (2 * i) / STRIPS - 1;
+    var cameraX = (2 * i + 1) * 0.01 - 1;
     var rdx = dirX + planeX * cameraX;
     var rdy = dirY + planeY * cameraX;
     var mapX = Math.floor(px), mapY = Math.floor(py);
@@ -424,111 +470,108 @@ function castRays() {
 
     var lineH = VIEW_H / perp;
     var top = horizon - lineH / 2;
-    var bot = horizon + lineH / 2;
 
     var cell = (mapY >= 0 && mapX >= 0 && mapY < map.length && mapX < map[0].length) ? map[mapY][mapX] : 1;
-    var atlas = (cell === 2 || cell === 3) ? atlas0 : atlas0;
-    var tex = (cell === 2 || cell === 3) ? 1 : 0;
-
-    /* texture x */
-    var wallX;
-    if (side === 0) wallX = py + perp * rdy;
-    else wallX = px + perp * rdx;
-    wallX -= Math.floor(wallX);
-    var texX = 1 - wallX;
-    var sxCell = ((cell === 2 || cell === 3) ? 1 : 0) * 64;
-    var sx = sxCell + Math.floor(texX * 56);
-
-    var alpha = 1 - Math.min(0.72, perp * 0.035);
-    ctx.globalAlpha = alpha;
-
-    var dTop = top, dBot = bot;
-    var cTop = Math.max(VIEW_TOP, dTop);
-    var cBot = Math.min(VIEW_TOP + VIEW_H, dBot);
-    if (cBot > cTop) {
-      var vh = dBot - dTop;
-      var sy = (cTop - dTop) / vh * 64;
-      var sh = (cBot - cTop) / vh * 64;
-      if (sh < 1) sh = 1;
-      if (sy + sh > 64) sh = 64 - sy;
-      ctx.drawImage(atlas, sx, sy, 8, sh, i * STRIP_W, cTop, STRIP_W, cBot - cTop);
+    // The strip's footprint grows as the ray grazes a wall. Let the
+    // indexed blitter sample the entire span in one transfer.
+    var u = side === 0 ? py + perp*rdy : px + perp*rdx;
+    u = ((u - Math.floor(u))*128)|0;
+    if (side === 0 ? rdx < 0 : rdy > 0) u = 127-u;
+    var span = (perp * (side === 0 ? deltaX : deltaY) * 1.6896 + 0.5)|0;
+    if (span < 1) span = 1;
+    if (span > STRIP_W) span = STRIP_W;
+    u -= span >> 1;
+    if (u < 0) u = 0;
+    if (u + span > 128) u = 128 - span;
+    if (cell === 2 || cell === 3) u += 128;
+    var shade = side + (perp > 3.5 ? 1 : 0) + (perp > 7 ? 1 : 0);
+    var v = shade === 0 ? 0 : shade === 1 ? 128 : 256;
+    var sh = 128;
+    if (lineH > VIEW_H) {
+      var inset = (64 * (1 - perp))|0;
+      v += inset;
+      sh -= inset * 2;
+      top = VIEW_TOP;
+      lineH = VIEW_H;
     }
-    /* subtle topographic darkening toward edge */
-    ctx.globalAlpha = 1;
+    ctx.drawImage(atlas0, u, v, span, sh, i*STRIP_W, top, STRIP_W, lineH);
   }
-  ctx.globalAlpha = 1;
 }
 
 /* ---------------- sprites ---------------- */
-function drawSprite(img, sx, sy, sw, sh, cx, cy, worldDist, screenH, up, atlasSize) {
-  /* screen-space size based on distance */
-  var size = Math.min(560, (VIEW_H / worldDist) * screenH);
-  var w = size * (sw / atlasSize);
-  var h = size * (sh / atlasSize) * 2.2;
-  if (h > 540) h = 540;
-  var x0 = cx - w / 2;
-  var yBase = HORIZON + (VIEW_H / worldDist) * 0.12 + up;
-  var y0 = yBase - h;
-  if (y0 < VIEW_TOP) y0 = VIEW_TOP;
-  var x1 = x0 + w;
+var cameraXDir = 1, cameraYDir = 0;
+var visible = [], visibleN = 0;
+function projectObject(obj, height) {
+  var dx = obj.x - state.player.x, dy = obj.y - state.player.y;
+  var z = dx*cameraXDir + dy*cameraYDir;
+  if (z <= 0.05) return;
+  var lateral = dy*cameraXDir - dx*cameraYDir;
+  var size = (VIEW_H*height/z)|0;
+  var x = (400 + lateral * (400/0.66) / z - size*0.5)|0;
+  if (x+size <= 0 || x >= 800 || size < 2) return;
+  obj.left = x;
+  obj.width = size;
+  obj.z = z;
+  // Insertion sort this small list by forward depth, far to near.
+  var i = visibleN;
+  while (i > 0 && visible[i-1].z < z) {
+    visible[i] = visible[i-1];
+    i--;
+  }
+  visible[i] = obj;
+  visibleN++;
+}
 
-  var startStrip = Math.max(0, Math.floor(x0 / STRIP_W));
-  var endStrip = Math.min(STRIPS - 1, Math.floor((x1 - 1) / STRIP_W));
-  for (var i = startStrip; i <= endStrip; i++) {
-    if (depth[i] < worldDist * 0.92) continue;
-    var dx0 = Math.max(x0, i * STRIP_W);
-    var dx1 = Math.min(x1, (i + 1) * STRIP_W);
-    if (dx1 <= dx0) continue;
-    var frac0 = (dx0 - x0) / w;
-    var frac1 = (dx1 - x0) / w;
-    var ssx = sx + frac0 * sw;
-    var ssw = Math.max(0.5, (frac1 - frac0) * sw);
-    ctx.drawImage(img, ssx, sy, ssw, sh, dx0, y0, dx1 - dx0, h);
+// Clip both source and destination. Draw one bitmap per visible run,
+// including at doorways where only part of a monster can be seen.
+function drawSprite(obj, sheet, cell, pose, offset) {
+  var size = obj.width, x = obj.left;
+  var foot = (HORIZON + (VIEW_H * 0.5) / obj.z)|0;
+  var y = foot - size + ((size * offset)|0);
+  var top = Math.max(y, VIEW_TOP), bottom = Math.min(600, y+size);
+  if (bottom <= top) return;
+  var scale = cell / size;
+  var sy = ((top-y)*scale)|0;
+  var sh = Math.min(cell-sy, Math.ceil((bottom-top)*scale));
+  var i = Math.max(0, x >> 3);
+  var end = Math.min(STRIPS, (x + size + 7) >> 3);
+  while (i < end) {
+    if (depth[i] < obj.z) { i++; continue; }
+    var left = Math.max(x, i*STRIP_W);
+    while (i < end && depth[i] >= obj.z) i++;
+    var right = Math.min(x+size, i*STRIP_W);
+    var sx = ((left-x)*scale)|0;
+    var sw = Math.min(cell-sx, Math.ceil((right-left)*scale));
+    if (cell === 192 && foot < 600) {
+      var start = Math.max(left, x + (size>>3));
+      var finish = Math.min(right, x + size - (size>>3));
+      if (finish > start) {
+        ctx.fillStyle = "#100d10";
+        ctx.fillRect(start, foot - (size>>7), finish-start, (size>>6)+1);
+        var pad = (finish-start)>>3;
+        ctx.fillRect(start+pad, foot-(size>>6), finish-start-pad*2, (size>>5)+1);
+      }
+    }
+    if (sw>0 && sh>0) ctx.drawImage(sheet, pose*cell+sx, sy, sw, sh, left, top, right-left, bottom-top);
   }
 }
 
 function drawEntities() {
-  var list = [];
-  for (var i = 0; i < state.enemies.length; i++) {
+  visibleN = 0;
+  var i;
+  for (i=0; i<state.enemies.length; i++) {
     var en = state.enemies[i];
-    if (en.dead) continue;
-    en.dist = Math.hypot(en.x - state.player.x, en.y - state.player.y);
-    list.push({ x: en.x, y: en.y, d: en.dist, type: "enemy", ref: en });
+    if (!en.dead) projectObject(en, en.type==="warden" ? 1.15 : 0.92);
   }
-  for (var j = 0; j < state.pickups.length; j++) {
-    var p = state.pickups[j];
-    if (p.taken) continue;
-    p.dist = Math.hypot(p.x - state.player.x, p.y - state.player.y);
-    list.push({ x: p.x, y: p.y, d: p.dist, type: "pickup", ref: p });
+  for (i=0; i<state.pickups.length; i++) {
+    var pk = state.pickups[i];
+    if (!pk.taken) projectObject(pk, 0.44);
   }
-  /* insert sort, far to near */
-  for (var a = 1; a < list.length; a++) {
-    var key = list[a];
-    var b = a - 1;
-    while (b >= 0 && list[b].d < key.d) { list[b + 1] = list[b]; b--; }
-    list[b + 1] = key;
-  }
-
-  var a2 = state.player.angle;
-  for (var k = 0; k < list.length; k++) {
-    var it = list[k];
-    var dx = it.x - state.player.x, dy = it.y - state.player.y;
-    var ang = Math.atan2(dy, dx) - a2;
-    while (ang > Math.PI) ang -= Math.PI * 2;
-    while (ang < -Math.PI) ang += Math.PI * 2;
-    if (Math.abs(ang) > 1.05) continue;
-    var screenX = 400 + Math.tan(ang) * (400 / 0.66);
-    if (it.type === "enemy") {
-      var en = it.ref;
-      var sheet, sx, sy, sw, sh, size;
-      if (en.type === "warden") { sheet = atlas2; sw = 96; sh = 128; size = 96; sx = (en.anim > 0 ? 1 : 0) * 96; sy = 0; }
-      else { sheet = atlas1; sw = 64; sh = 96; size = 64; sx = (en.anim > 0 ? 1 : 0) * 64; sy = 0; }
-      drawSprite(sheet, sx, sy, sw, sh, screenX, 0, it.d, sh, -10, size);
-    } else {
-      var pkind = it.ref.kind;
-      var sx2 = (pkind === "key" ? 2 : pkind === "ammo" ? 1 : 0) * 32;
-      drawSprite(atlas3, sx2, 0, 32, 32, screenX, 0, it.d, 32, -6, 32);
-    }
+  for (i=0; i<visibleN; i++) {
+    var obj = visible[i];
+    if (obj.type==="warden") drawSprite(obj,atlas2,192,obj.anim>0?obj.frame:0,0.02);
+    else if (obj.type==="grunt") drawSprite(obj,atlas1,192,obj.anim>0?obj.frame:0,0.055);
+    else drawSprite(obj,atlas3,32,obj.kind==="key"?2:obj.kind==="ammo"?1:0,0.20);
   }
 }
 
@@ -560,11 +603,8 @@ function drawCrosshair() {
 function drawMinimap() {
   var scale = 4;
   var mw = MAP_W * scale, mh = MAP_H * scale;
-  var ox = 800 - mw - 20, oy = VIEW_TOP + 12;
-  ctx.globalAlpha = 0.72;
-  ctx.fillStyle = "#050508";
-  ctx.fillRect(ox - 4, oy - 4, mw + 8, mh + 8);
-  ctx.globalAlpha = 1;
+  var ox = 800 - mw - 22, oy = VIEW_TOP + 20;
+  panel(ox-6,oy-6,mw+12,mh+12);
   for (var y = 0; y < MAP_H; y++) {
     for (var x = 0; x < MAP_W; x++) {
       var c = state.map[y][x];
@@ -580,99 +620,87 @@ function drawMinimap() {
   ctx.fillStyle = "#eaff40";
   ctx.fillRect(hx - 1, hy - 1, 2, 2);
 
-  ctx.fillStyle = "#b8b8b0";
-  ctx.font = "12px monospace";
-  ctx.fillText("MAP", ox, oy + mh + 16);
+
+}
+
+function panel(x,y,w,h) {
+  ctx.fillStyle="#110e0e";ctx.fillRect(x,y,w,h);
+  ctx.strokeStyle="#996239";ctx.strokeRect(x+1,y+1,w-2,h-2);
+  ctx.fillStyle="#e1ac62";ctx.fillRect(x+2,y+2,w-4,1);
+  ctx.fillStyle="#54331f";ctx.fillRect(x+3,y+h-4,w-6,2);
 }
 
 function drawHUD() {
-  /* health + ammo panel */
-  ctx.globalAlpha = 0.82;
-  ctx.fillStyle = "#050608";
-  ctx.fillRect(14, VIEW_TOP + 10, 244, 70);
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = "#5a5a5a";
-  ctx.strokeRect(14, VIEW_TOP + 10, 244, 70);
-
-  ctx.fillStyle = "#d8d8d0";
-  ctx.font = "16px monospace";
-  ctx.fillText("HEALTH", 26, VIEW_TOP + 34);
-  ctx.fillStyle = state.health > 35 ? "#6cff6c" : "#ff6040";
-  ctx.fillRect(110, VIEW_TOP + 22, Math.max(0, state.health) * 1.2, 14);
-
-  ctx.fillStyle = "#d8d8d0";
-  ctx.fillText("AMMO", 26, VIEW_TOP + 62);
-  ctx.fillStyle = "#ffd040";
-  ctx.font = "20px monospace";
-  ctx.fillText(String(state.ammo), 110, VIEW_TOP + 64);
-
-  ctx.fillStyle = state.keycards > 0 ? "#ff4030" : "#404040";
-  ctx.fillRect(196, VIEW_TOP + 50, 16, 16);
-  ctx.strokeStyle = "#aaaaaa";
-  ctx.strokeRect(196, VIEW_TOP + 50, 16, 16);
-
-  ctx.fillStyle = "#9aa0a8";
-  ctx.font = "14px monospace";
-  ctx.fillText("LEVEL " + state.level, 26, VIEW_TOP + 78);
-  ctx.fillText("WASD MOVE  ARROWS TURN  SPACE FIRE  E USE  R RESTART", 26, VIEW_TOP + 100);
-
-  /* health danger vignette */
   if (state.hitFlash > 0) {
-    ctx.globalAlpha = 0.28;
-    ctx.fillStyle = "#ff0000";
-    ctx.fillRect(0, VIEW_TOP, 800, VIEW_H);
-    ctx.globalAlpha = 1;
+    // Keep the enemy visible through a hit on indexed hardware.
+    ctx.fillStyle=state.hitFlash>4 ? "#ff4922" : "#90201a";
+    ctx.fillRect(0,VIEW_TOP,800,5); ctx.fillRect(0,595,800,5);
+    ctx.fillRect(0,27,5,568);ctx.fillRect(795,27,5,568);
   }
+  panel(16,36,130,62);
+  ctx.font="12px monospace";
+  ctx.fillStyle="#e1ac62"; ctx.fillText("LEVEL",26,60);
+  ctx.fillStyle="#fff1cd"; ctx.fillText(state.level,118,60);
+  ctx.fillStyle=state.keycards ? "#ff6538" : "#aa9990";
+  ctx.fillText(state.keycards ? "GOT KEY" : "NO KEY",26,85);
 
-  if (state.messageTime > 0) {
-    ctx.globalAlpha = 0.8;
-    ctx.fillStyle = "#000000";
-    ctx.fillRect(160, 470, 480, 40);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = "#f0e080";
-    ctx.font = "18px monospace";
-    var msg = state.message;
-    if (msg.length > 40) msg = msg.substring(0, 40);
-    ctx.fillText(msg, 180, 496);
+  // Side plaques leave the center of the view clear, including the feet.
+  panel(16,515,209,69);
+  panel(575,515,209,69);
+  ctx.font="14px monospace";
+  ctx.fillStyle="#e1ac62";
+  ctx.fillText("HEALTH",30,548);ctx.fillText("AMMO",591,548);
+  ctx.font="21px monospace";
+  ctx.fillStyle=state.health>30 ? "#fff1cd" : "#ff4922";
+  ctx.fillText(state.health,139,551);
+  ctx.fillStyle=state.ammo>5 ? "#fff1cd" : "#ff4922";
+  ctx.fillText(state.ammo,700,551);
+  ctx.fillStyle="#39251e";
+  ctx.fillRect(30,561,180,9);ctx.fillRect(590,561,180,9);
+  ctx.fillStyle=state.health>30 ? "#cc3825" : "#ff4922";
+  ctx.fillRect(30,561,state.health*1.8,9);
+  ctx.fillStyle="#ff7952";ctx.fillRect(30,561,state.health*1.8,2);
+  var ammoWidth=Math.min(180,state.ammo*4.5);
+  ctx.fillStyle="#c67a31";ctx.fillRect(590,561,ammoWidth,9);
+  ctx.fillStyle="#ffdf7e";ctx.fillRect(590,561,ammoWidth,2);
+  if(state.messageTime>0) {
+    ctx.font="12px monospace";
+    ctx.textAlign="center";
+    ctx.fillStyle="#110e0e";ctx.fillText(state.message,402,61);
+    ctx.fillStyle="#ffdf7e";ctx.fillText(state.message,400,59);
+    ctx.textAlign="left";
   }
 }
 
-/* ---------------- title screen ---------------- */
 var titleDrawn = false;
 function drawTitle() {
-  ctx.fillStyle = "#0a0a10";
-  ctx.fillRect(0, VIEW_TOP, 800, VIEW_H);
-  /* decorative corridor lines */
-  for (var i = 0; i < 12; i++) {
-    var w = 60 + i * 30;
-    ctx.globalAlpha = 0.14;
-    ctx.fillStyle = i % 2 ? "#4a5058" : "#6a5040";
-    ctx.fillRect(400 - w, VIEW_TOP + 40 + i * 6, w * 2, 4);
-    ctx.globalAlpha = 1;
-  }
-  ctx.fillStyle = "#c8b060";
-  ctx.font = "52px monospace";
-  ctx.fillText("QUAKE CORRIDORS", 142, 130);
-  ctx.fillStyle = "#8a8a80";
-  ctx.font = "18px monospace";
-  ctx.fillText("THREE STONE LEVELS - FIND THE RED KEYCARD", 172, 176);
-
-  ctx.fillStyle = "#e0e0d8";
-  ctx.font = "20px monospace";
-  ctx.fillText("CONTROLS", 340, 236);
-  ctx.font = "17px monospace";
-  ctx.fillStyle = "#c0c0b8";
-  ctx.fillText("W A S D   MOVE / STRAFE", 240, 274);
-  ctx.fillText("LEFT / RIGHT ARROW   TURN", 240, 304);
-  ctx.fillText("SPACE   FIRE", 240, 334);
-  ctx.fillText("E   USE / COLLECT / OPEN EXIT", 240, 364);
-  ctx.fillText("R   RESTART", 240, 394);
-  ctx.fillStyle = "#ffd040";
-  ctx.font = "22px monospace";
-  ctx.fillText("PRESS ENTER OR CLICK TO START", 172, 468);
-  ctx.fillStyle = "#6a6a60";
-  ctx.font = "14px monospace";
-  ctx.fillText("RED KEYCARD UNLOCKS EXIT.  SURVIVE ALL THREE LEVELS.", 176, 508);
+  castRays();
+  ctx.drawImage(atlas2,192,0,192,192,357,89,432,432);
+  panel(32,77,327,455);
+  ctx.textAlign="center";
+  ctx.font="44px monospace";
+  ctx.fillStyle="#6f2a17";ctx.fillText("QUAKE",197,162);
+  ctx.fillStyle="#ffcc6c";ctx.fillText("QUAKE",195,159);
+  ctx.font="12px monospace";
+  ctx.fillStyle="#d0995d";
+  ctx.fillText("FIND RED KEYCARD",195,195);
+  ctx.textAlign="left";
+  ctx.fillRect(57,218,277,2);
+  ctx.fillStyle="#fff1cd";
+  ctx.fillText("WASD",57,260);
+  ctx.fillText("ARROWS",57,293);
+  ctx.fillText("SPACE",57,326);
+  ctx.fillText("E",57,359);
+  ctx.fillText("R",57,392);
+  ctx.fillStyle="#d0995d";
+  ctx.fillText("MOVE",193,260);
+  ctx.fillText("WALK/TURN",193,293);
+  ctx.fillText("FIRE",193,326);
+  ctx.fillText("USE / EXIT",193,359);
+  ctx.fillText("RESTART",193,392);
+  ctx.fillRect(57,417,277,2);
+  ctx.fillStyle="#ffcc6c";
+  ctx.fillText("CLICK OR ENTER",84,477);
 }
 
 function drawEnd() {
@@ -738,6 +766,7 @@ function frame() {
 reset();
 state.mode = "title";
 drawTitle();
+titleDrawn = true;
 tbSessionProgram("QUAKE.HTM");
 tbSessionFrame(frame);
 </script>

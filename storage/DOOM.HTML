@@ -1,13 +1,13 @@
 <!-- jmr-clean-ui: session-v3-explicit -->
 <!-- jmr-toolbox: resident-v2 -->
 <!DOCTYPE html>
-<html><head><title>Foundry 7</title></head><body>
+<html><head><title>Doom</title></head><body>
 <canvas id="c" width="800" height="600"></canvas>
-<script data-ku5p-canvas>
+<script>
 var ctx = document.getElementById("c").getContext("2d");
 tbSessionProperty(ctx, 0, 8);
 tbSessionProperty(ctx, 1, 0);
-tbSessionProperty(ctx, 2, "Foundry 7|Industrial maze shooter. Arrow keys move/turn, mouse aims, Space fires. Kill the Warden, take the keycard, reach the exit.");
+tbSessionProperty(ctx, 2, "Doom|Industrial maze shooter. Arrow keys move/turn,|mouse aims, Space fires. Kill the Warden, take|the keycard, reach the exit.");
 
 var atlas0 = new Image(); atlas0.src = "jmr:spr:0";
 var atlas1 = new Image(); atlas1.src = "jmr:spr:1";
@@ -17,13 +17,19 @@ var atlas4 = new Image(); atlas4.src = "jmr:spr:4";
 var atlas5 = new Image(); atlas5.src = "jmr:spr:5";
 var atlas6 = new Image(); atlas6.src = "jmr:spr:6";
 
+var warden = new Image(); warden.src = "jmr:spr:11";
 var HORIZON = 311;
 var FOV = Math.PI / 3;
 var PROJ = 692.8;
-var STRIPS = 112;
+var dim0=new Image(),dim1=new Image(),far0=new Image(),far1=new Image();
+dim0.src="jmr:spr:7";dim1.src="jmr:spr:8";far0.src="jmr:spr:9";far1.src="jmr:spr:10";
+var STRIPS = 100;
 var STRIPW = 800 / STRIPS;
+var rayU = [];
+for (var ri=0; ri<STRIPS; ri++) rayU.push(((ri+0.5)*STRIPW-400)/PROJ);
 var depth = [];
 for (var di = 0; di < STRIPS; di++) depth.push(0);
+var dmgFlash = 0;
 
 var map = [
   [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
@@ -55,8 +61,8 @@ var state = {
   bossDead: 0,
   won: 0,
   dead: 0,
-  up: 0,
-  down: 0,
+  up: 0, arrowUp: 0,
+  down: 0, arrowDown: 0,
   turnL: 0,
   turnR: 0,
   strafeL: 0,
@@ -87,12 +93,6 @@ function clamp(v, lo, hi) {
   return v;
 }
 
-function normAngle(a) {
-  while (a > Math.PI) a -= Math.PI * 2;
-  while (a < -Math.PI) a += Math.PI * 2;
-  return a;
-}
-
 function isWall(x, y) {
   var cx = Math.floor(x);
   var cy = Math.floor(y);
@@ -112,14 +112,10 @@ function canStand(x, y, r) {
 function los(x1, y1, x2, y2) {
   var dx = x2 - x1;
   var dy = y2 - y1;
-  var d = Math.hypot(dx, dy);
-  var steps = Math.ceil(d / 0.16);
-  if (steps < 2) return true;
-  for (var i = 1; i < steps; i++) {
-    var t = i / steps;
-    if (isWall(x1 + dx * t, y1 + dy * t)) return false;
-  }
-  return true;
+  // Parametrize the ray so the target is at distance 1.
+  if (dx === 0 && dy === 0) return true;
+  castRay(x1, y1, dx, dy);
+  return rayDist >= 1;
 }
 
 function setMessage(t) {
@@ -131,14 +127,13 @@ function addEnemy(x, y, hp, boss, patrol) {
   enemies.push({
     x: x, y: y, hp: hp, maxHp: hp,
     boss: boss ? 1 : 0,
-    scale: boss ? 1.35 : 1.0,
+    scale: boss ? 1.16 : 0.94,
     patrolAngle: patrol,
     patrolTimer: 1.5,
     attackTimer: 0,
     cooldown: 0.5,
     mode: 0,
-    flash: 0,
-    dist: 0
+    flash: 0
   });
 }
 
@@ -148,7 +143,7 @@ function addPickup(x, y, type) {
 
 function initEnemies() {
   enemies = [];
-  addEnemy(6.5, 3.5, 3, 0, 0.4);
+  addEnemy(7.5, 1.5, 3, 0, 0.4);
   addEnemy(8.5, 5.5, 3, 0, 2.1);
   addEnemy(3.5, 7.5, 3, 0, 1.2);
   addEnemy(10.5, 7.5, 3, 0, 3.3);
@@ -174,8 +169,8 @@ function reset() {
   state.bossDead = 0;
   state.won = 0;
   state.dead = 0;
-  state.up = 0;
-  state.down = 0;
+  state.up = 0; state.arrowUp = 0;
+  state.down = 0; state.arrowDown = 0;
   state.turnL = 0;
   state.turnR = 0;
   state.strafeL = 0;
@@ -191,6 +186,7 @@ function reset() {
   state.time = 0;
   state.lastTime = 0;
   state.mouseX = -1;
+  dmgFlash = 0;
   initEnemies();
   initPickups();
   ctx.fillStyle = "#000000";
@@ -201,16 +197,16 @@ function startGame() {
   reset();
   state.mode = "play";
   state.titleDrawn = 1;
-  setMessage("FIND THE KEYCARD. KILL THE WARDEN. REACH THE EXIT.");
+  setMessage("FIND THE KEYCARD AND DEFEAT THE WARDEN");
 }
 
 var rcHit = 0;
 var rcSide = 0;
 var rcN = 0;
 
-function castRay(px, py, ang) {
-  rcDx = Math.cos(ang);
-  rcDy = Math.sin(ang);
+function castRay(px, py, dx, dy) {
+  rcDx = dx;
+  rcDy = dy;
   rcMx = Math.floor(px);
   rcMy = Math.floor(py);
   rcDdx = rcDx === 0 ? 1000000 : Math.abs(1 / rcDx);
@@ -252,11 +248,7 @@ function castRay(px, py, ang) {
     rcN++;
   }
   if (rcHit === 0) rayType = 1;
-  if (rcSide === 0) {
-    rayDist = (rcMx - px + (1 - rcStepX) / 2) / rcDx;
-  } else {
-    rayDist = (rcMy - py + (1 - rcStepY) / 2) / rcDy;
-  }
+  rayDist=rcSide===0?rcSdx-rcDdx:rcSdy-rcDdy;
   if (rayDist < 0.04) rayDist = 0.04;
   if (rcSide === 0) {
     rayTex = py + rayDist * rcDy;
@@ -265,8 +257,7 @@ function castRay(px, py, ang) {
   }
   rayTex = rayTex - Math.floor(rayTex);
   rayTex = Math.floor(rayTex * 128);
-  if (rayTex < 0) rayTex = 0;
-  if (rayTex > 127) rayTex = 127;
+  if (rcSide===0 ? rcDx<0 : rcDy>0) rayTex=127-rayTex;
   raySide = rcSide;
   rayMapX = rcMx;
   rayMapY = rcMy;
@@ -276,6 +267,7 @@ function tryFire() {
   if (state.mode !== "play" || state.dead || state.won) return;
   if (state.fireCd > 0) return;
   if (state.ammo <= 0) {
+    state.fireCd = 0.6;
     setMessage("OUT OF AMMO");
     sound(3, 70, 6, 4, 0);
     return;
@@ -290,6 +282,7 @@ function tryFire() {
 
   var best = -1;
   var bestDist = 999;
+  var fx = Math.cos(state.player.angle), fy = Math.sin(state.player.angle);
   var px = state.player.x;
   var py = state.player.y;
   for (var i = 0; i < enemies.length; i++) {
@@ -297,10 +290,10 @@ function tryFire() {
     if (e.hp <= 0) continue;
     var dx = e.x - px;
     var dy = e.y - py;
-    var d = Math.hypot(dx, dy);
-    if (d > 18) continue;
-    var a = normAngle(Math.atan2(dy, dx) - state.player.angle);
-    if (Math.abs(a) < 0.115 && los(px, py, e.x, e.y)) {
+    var d = dx*fx + dy*fy;
+    if (d <= 0.1 || d > 18) continue;
+    var lateral = dy*fx - dx*fy;
+    if (Math.abs(lateral) < (e.boss ? 0.46 : 0.30) && los(px, py, e.x, e.y)) {
       if (d < bestDist) {
         bestDist = d;
         best = i;
@@ -310,16 +303,25 @@ function tryFire() {
   if (best >= 0) {
     var en = enemies[best];
     en.hp--;
-    en.flash = 0.18;
+    en.flash = 0.16;
+    if (!en.boss || en.hp % 3 === 0) {
+      en.attackTimer = 0;
+      en.cooldown = 0.32;
+    }
     state.hitMark = 0.22;
     sound(1, 620, 8, 4, 25);
     if (en.hp <= 0) {
       state.hitKill = 1;
       if (en.boss) {
         state.bossDead = 1;
-        setMessage("WARDEN DOWN - TAKE THE KEYCARD");
+        setMessage(state.key ? "WARDEN DOWN - REACH THE EXIT" : "WARDEN DOWN - TAKE THE KEYCARD");
+        sound(0, 220, 14, 18, -8);
+        sound(1, 440, 10, 12, 15);
+        sound(3, 60, 12, 20, -2);
       } else {
         setMessage("TARGET DOWN");
+        sound(3, 200, 10, 8, -25);
+        sound(0, 300, 8, 6, -50);
       }
     }
   } else {
@@ -337,8 +339,10 @@ tbSessionListen("keydown", function(e) {
     state.fireHeld = 1;
     tryFire();
   }
-  if (k === 38 || k === 87) state.up = 1;
-  if (k === 40 || k === 83) state.down = 1;
+  if (k === 87) state.up = 1;
+  if (k === 38) state.arrowUp = 1;
+  if (k === 83) state.down = 1;
+  if (k === 40) state.arrowDown = 1;
   if (k === 37) state.turnL = 1;
   if (k === 39) state.turnR = 1;
   if (k === 65) state.strafeL = 1;
@@ -348,8 +352,10 @@ tbSessionListen("keydown", function(e) {
 tbSessionListen("keyup", function(e) {
   var k = e.keyCode;
   if (k === 32 || e.code === " ") state.fireHeld = 0;
-  if (k === 38 || k === 87) state.up = 0;
-  if (k === 40 || k === 83) state.down = 0;
+  if (k === 87) state.up = 0;
+  if (k === 38) state.arrowUp = 0;
+  if (k === 83) state.down = 0;
+  if (k === 40) state.arrowDown = 0;
   if (k === 37) state.turnL = 0;
   if (k === 39) state.turnR = 0;
   if (k === 65) state.strafeL = 0;
@@ -380,6 +386,7 @@ tbSessionListen("mouseup", function(e) {
 
 function updateTimers(dt) {
   state.time += dt;
+  if (dmgFlash > 0) dmgFlash -= dt;
   if (state.messageTimer > 0) state.messageTimer -= dt;
   if (state.fireCd > 0) state.fireCd -= dt;
   if (state.hitMark > 0) state.hitMark -= dt;
@@ -404,11 +411,11 @@ function updatePlayer(dt) {
   var fy = Math.sin(p.angle);
   var mvx = 0;
   var mvy = 0;
-  if (state.up) {
+  if (state.up || state.arrowUp) {
     mvx += fx;
     mvy += fy;
   }
-  if (state.down) {
+  if (state.down || state.arrowDown) {
     mvx -= fx;
     mvy -= fy;
   }
@@ -451,11 +458,11 @@ function enemyFollow(e, edx, edy, edist, dt) {
 
 function enemyStrike(e) {
   var p = state.player;
-  e.attackTimer = 0.36;
-  e.cooldown = e.boss ? 0.85 : 1.15;
   p.health -= e.boss ? 12 : 7;
   if (p.health < 0) p.health = 0;
   sound(3, 120, 9, 7, -35);
+  sound(0, 160, 11, 5, -60);
+  dmgFlash = 0.4;
   setMessage(e.boss ? "WARDEN STRIKE!" : "HIT!");
   if (p.health <= 0) {
     state.dead = 1;
@@ -491,21 +498,28 @@ function updateEnemies(dt) {
     var edx = p.x - e.x;
     var edy = p.y - e.y;
     var edist = Math.hypot(edx, edy);
-    e.dist = edist;
     if (e.flash > 0) e.flash -= dt;
     if (e.cooldown > 0) e.cooldown -= dt;
-    if (e.attackTimer > 0) e.attackTimer -= dt;
-    if (edist < 11 && los(e.x, e.y, p.x, p.y)) {
-      e.patrolTimer = 1.2 + Math.random() * 2;
-      if (edist > 2.1) enemyFollow(e, edx, edy, edist, dt);
-      else {
-        e.mode = 2;
-        if (e.cooldown <= 0) enemyStrike(e);
+    var reach = e.boss ? 1.95 : 1.55;
+    if (e.attackTimer > 0) {
+      e.attackTimer -= dt;
+      if (e.attackTimer <= 0) {
+        e.cooldown = e.boss ? 0.65 : 0.85;
+        if (edist <= reach+0.18 && los(e.x,e.y,p.x,p.y)) enemyStrike(e);
+        if (state.dead) return;
+      }
+      continue;
+    }
+    if (e.flash > 0) continue;
+    if (edist < 11 && los(e.x,e.y,p.x,p.y)) {
+      if (edist > reach) enemyFollow(e, edx, edy, edist, dt);
+      else if (e.cooldown <= 0) {
+        e.attackTimer = e.boss ? 0.47 : 0.36;
+        sound(2, e.boss ? 90 : 175, 7, 9, 12);
       }
     } else {
       enemyPatrol(e, dt);
     }
-    if (e.hp > 0 && e.attackTimer > 0) e.mode = 2;
   }
 }
 
@@ -531,6 +545,8 @@ function grabPickup(pk) {
       pk.active = 0;
       setMessage("KEYCARD ACQUIRED");
       sound(0, 1000, 9, 8, 140);
+      sound(1, 1200, 7, 6, 200);
+      sound(2, 800, 6, 10, -60);
     }
   }
 }
@@ -572,143 +588,156 @@ function update(dt) {
 }
 
 function drawBackground() {
-  ctx.globalAlpha = 0.9;
   ctx.drawImage(atlas2, 128, 0, 128, 128, 0, 22, 800, 289);
   ctx.drawImage(atlas2, 0, 0, 128, 128, 0, 311, 800, 289);
-  ctx.globalAlpha = 1;
-  ctx.globalAlpha = 0.30;
-  ctx.fillStyle = "#000000";
-  ctx.fillRect(0, 22, 800, 578);
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = "#101018";
-  ctx.globalAlpha = 0.45;
-  ctx.fillRect(0, 289, 800, 22);
   ctx.globalAlpha = 1;
 }
 
 function drawWalls() {
   var p = state.player;
+  var dx=Math.cos(p.angle),dy=Math.sin(p.angle);
+  cameraXDir=dx;cameraYDir=dy;
   for (var i = 0; i < STRIPS; i++) {
-    var rayAng = p.angle - FOV / 2 + (i + 0.5) * FOV / STRIPS;
-    castRay(p.x, p.y, rayAng);
+    // Cast through a flat camera plane so walls stay straight at the edges.
+    var u=rayU[i];
+    castRay(p.x, p.y, dx-dy*u, dy+dx*u);
     var dist = rayDist;
     if (dist < 0.05) dist = 0.05;
     depth[i] = dist;
-    var lineH = PROJ / dist;
-    if (lineH > 2400) lineH = 2400;
+    var lineH = Math.max(1,Math.floor(PROJ/dist));
     var x = i * STRIPW;
-    var y0 = HORIZON - lineH / 2;
-    if (rayType === 3) {
-      ctx.drawImage(atlas1, 128 + rayTex, 0, 1, 256, x, y0, STRIPW + 1, lineH);
-    } else if (rayType === 4) {
-      ctx.drawImage(atlas1, rayTex, 0, 1, 256, x, y0, STRIPW + 1, lineH);
-    } else if (rayType === 2) {
-      ctx.drawImage(atlas0, 128 + rayTex, 0, 1, 128, x, y0, STRIPW + 1, lineH);
+    var y0 = HORIZON - (lineH >> 1);
+    var shade=(raySide===1?1:0)+(dist>4?1:0)+(dist>8?1:0);
+    var tall=rayType>=3;
+    var sheet=tall?(shade===0?atlas1:shade===1?dim1:far1):(shade===0?atlas0:shade===1?dim0:far0);
+    // Door sheets have a transparent surround. Keep the wall in the opaque core.
+    // The blitter can fetch a span of texels in the same transfer. At a
+    // grazing angle an eight-pixel strip covers much more than one texel.
+    var span=1, tx=rayTex;
+    var sy=0,sh=128;
+    if(tall){
+      tx=rayType===3?164+((rayTex*56)>>7):24+((rayTex*80)>>7);
+      sy=52;sh=144;
     } else {
-      ctx.drawImage(atlas0, rayTex, 0, 1, 128, x, y0, STRIPW + 1, lineH);
+      span=(dist*(raySide===0?rcDdx:rcDdy)*1.478+0.5)|0;
+      if(span>8)span=8;
+      if(span<1)span=1;
+      tx-=span>>1;
+      if(tx<0)tx=0;
+      if(tx+span>128)tx=128-span;
+      if(rayType===2)tx+=128;
     }
-    if (raySide === 1) {
-      ctx.globalAlpha = 0.22;
-      ctx.fillStyle = "#000000";
-      ctx.fillRect(x, y0, STRIPW + 1, lineH);
-      ctx.globalAlpha = 1;
+    if(lineH>578){
+      var skip=Math.floor((lineH-578)*sh/(2*lineH));
+      sy+=skip;sh-=2*skip;
+      lineH=578;y0=22;
     }
+    ctx.drawImage(sheet,tx,sy,span,sh,x,y0,STRIPW,lineH);
   }
 }
 
-function billboardX(dx, dy) {
-  var p = state.player;
-  var ang = normAngle(Math.atan2(dy, dx) - p.angle);
-  if (Math.abs(ang) > FOV * 0.72) return -1;
-  var ca = Math.cos(ang);
-  if (Math.abs(ca) < 0.01) return -1;
-  return 400 + PROJ * Math.sin(ang) / ca;
-}
-
-function occluded(sx, dist) {
-  var si = Math.floor(sx / STRIPW);
-  if (si < 0 || si >= STRIPS) return false;
-  return depth[si] < dist - 0.18;
-}
-
-function drawPickups(now) {
-  var p = state.player;
-  for (var i = 0; i < pickups.length; i++) {
-    var pk = pickups[i];
-    if (!pk.active) continue;
-    var dx = pk.x - p.x;
-    var dy = pk.y - p.y;
-    var dist = Math.hypot(dx, dy);
-    if (dist < 0.18) continue;
-    var sx = billboardX(dx, dy);
-    if (sx < 0) continue;
-    var h = PROJ / dist * 0.38;
-    if (sx + h / 2 < 0 || sx - h / 2 > 800) continue;
-    if (occluded(sx, dist)) continue;
-    var bob = Math.sin(now * 0.006 + pk.x * 3 + pk.y * 2) * h * 0.12;
-    var bottom = HORIZON + (PROJ * 0.5) / dist + bob;
-    ctx.drawImage(atlas4, pk.type * 48, 0, 48, 48, sx - h / 2, bottom - h, h, h);
+var cameraXDir = 1, cameraYDir = 0;
+var visible = [], visibleN = 0;
+function projectObject(obj, height) {
+  var dx = obj.x - state.player.x, dy = obj.y - state.player.y;
+  var z = dx*cameraXDir + dy*cameraYDir;
+  if (z <= 0.1) return;
+  var lateral = dy*cameraXDir - dx*cameraYDir;
+  var size = (PROJ*height/z)|0;
+  var x = (400 + lateral * PROJ / z - size*0.5)|0;
+  if (x+size <= 0 || x >= 800 || size < 2) return;
+  obj.left = x;
+  obj.width = size;
+  obj.z = z;
+  // Insertion sort this small list by forward depth, far to near.
+  var i = visibleN;
+  while (i > 0 && visible[i-1].z < z) {
+    visible[i] = visible[i-1];
+    i--;
   }
+  visible[i] = obj;
+  visibleN++;
 }
 
-function drawEnemies(now) {
-  var p = state.player;
-  for (var a = 0; a < enemies.length; a++) {
-    for (var b = a + 1; b < enemies.length; b++) {
-      if (enemies[b].dist > enemies[a].dist) {
-        var tmp = enemies[a];
-        enemies[a] = enemies[b];
-        enemies[b] = tmp;
+// Clip both source and destination. Draw one bitmap per visible run,
+// including at doorways where only part of a monster can be seen.
+function drawSprite(obj, sheet, cell, pose, offset) {
+  var size = obj.width, x = obj.left;
+  var foot = (HORIZON + (PROJ * 0.5) / obj.z)|0;
+  var y = foot - size + ((size * offset)|0);
+  var top = Math.max(y, 22), bottom = Math.min(600, y+size);
+  if (bottom <= top) return;
+  var scale = cell / size;
+  var sy = ((top-y)*scale)|0;
+  var sh = Math.min(cell-sy, Math.ceil((bottom-top)*scale));
+  var i = Math.max(0, x >> 3);
+  var end = Math.min(100, (x + size + 7) >> 3);
+  while (i < end) {
+    if (depth[i] < obj.z) { i++; continue; }
+    var left = Math.max(x, i*8);
+    while (i < end && depth[i] >= obj.z) i++;
+    var right = Math.min(x+size, i*8);
+    var sx = ((left-x)*scale)|0;
+    var sw = Math.min(cell-sx, Math.ceil((right-left)*scale));
+    if (cell === 192 && foot < 600) {
+      var start = Math.max(left, x + (size>>3));
+      var finish = Math.min(right, x + size - (size>>3));
+      if (finish > start) {
+        ctx.fillStyle = "#100d10";
+        ctx.fillRect(start, foot - (size>>7), finish-start, (size>>6)+1);
+        var pad = (finish-start)>>3;
+        ctx.fillRect(start+pad, foot-(size>>6), finish-start-pad*2, (size>>5)+1);
       }
     }
-  }
-  for (var i = 0; i < enemies.length; i++) {
-    var e = enemies[i];
-    if (e.hp <= 0) continue;
-    var dx = e.x - p.x;
-    var dy = e.y - p.y;
-    var dist = Math.hypot(dx, dy);
-    if (dist < 0.18) continue;
-    var sx = billboardX(dx, dy);
-    if (sx < 0) continue;
-    var h = (PROJ / dist) * 1.05 * e.scale;
-    var w = h * (96 / 128);
-    if (sx + w / 2 < 0 || sx - w / 2 > 800) continue;
-    if (occluded(sx, dist)) continue;
-    var bottom = HORIZON + (PROJ * 0.5) / dist * e.scale;
-    var y = bottom - h;
-    var frame = e.mode;
-    if (frame > 2) frame = 2;
-    if (e.flash > 0) ctx.globalAlpha = 0.78;
-    ctx.drawImage(atlas3, frame * 96, 0, 96, 128, sx - w / 2, y, w, h);
-    ctx.globalAlpha = 1;
-    if (e.boss) {
-      ctx.fillStyle = "#000000";
-      ctx.fillRect(sx - w * 0.32, y - 12, w * 0.64, 7);
-      ctx.fillStyle = "#FF3030";
-      ctx.fillRect(sx - w * 0.32, y - 12, w * 0.64 * (e.hp / e.maxHp), 7);
-    }
+    if (sw>0 && sh>0) ctx.drawImage(sheet, pose*cell+sx, sy, sw, sh, left, top, right-left, bottom-top);
   }
 }
 
 function drawWorld(now) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 22, 800, 578);
-  ctx.clip();
   drawBackground();
   drawWalls();
-  drawPickups(now);
-  drawEnemies(now);
-  ctx.restore();
+  visibleN = 0;
+  var i;
+  for (i=0; i<enemies.length; i++) {
+    var e = enemies[i];
+    if (e.hp>0) projectObject(e,e.scale);
+  }
+  for (i=0; i<pickups.length; i++) {
+    if (pickups[i].active) projectObject(pickups[i],0.44);
+  }
+  for (i=0; i<visibleN; i++) {
+    var obj = visible[i];
+    if (obj.hp > 0) {
+      var pose = obj.flash>0 ? 2 : obj.attackTimer>0 ? 1 : 0;
+      drawSprite(obj,obj.boss ? warden : atlas3,192,pose,0.03);
+      if (obj.boss && obj.hp < obj.maxHp && obj.left>=0 && obj.left+obj.width<=800) {
+        var cx = obj.left+(obj.width>>1);
+        if (depth[cx>>3] > obj.z) {
+          ctx.fillStyle="#100E13";ctx.fillRect(302,40,196,12);
+          ctx.fillStyle="#FF6030";ctx.fillRect(305,43,190*obj.hp/obj.maxHp,6);
+        }
+      }
+    } else {
+      drawSprite(obj,atlas4,48,obj.type,0.12+Math.sin(now*0.006+obj.x)*0.08);
+    }
+  }
 }
 
+// Use the isolated lower part of the first frame. The other atlas cells
+// include the photographic backdrop and don't have transparent silhouettes.
+function drawHand(recoil){
+  var y=342+recoil;
+  ctx.drawImage(atlas5,75,70,10,12,390,y,20,24);
+  ctx.drawImage(atlas5,71,82,18,12,382,y+24,36,24);
+  ctx.drawImage(atlas5,66,94,28,11,372,y+48,56,22);
+  ctx.drawImage(atlas5,0,105,160,95,240,y+70,320,190);
+}
 function drawWeapon() {
   var f = 0;
   if (state.weaponTimer > 0 && state.weaponAnim > 0) f = state.weaponAnim;
-  ctx.drawImage(atlas5, f * 160, 0, 160, 200, 300, 345, 200, 250);
+  drawHand(f===1?24:f===2?10:0);
   if (f === 1 && state.weaponTimer > 0) {
-    ctx.drawImage(atlas6, 0, 0, 64, 64, 372, 300, 56, 56);
+    ctx.drawImage(atlas6, 0, 0, 64, 64, 352, 305, 96, 96);
   }
 }
 
@@ -734,11 +763,11 @@ function drawCrosshair() {
   ctx.stroke();
   if (state.hitMark > 0) {
     ctx.beginPath();
-    ctx.ellipse(cx, cy, 18, 18, 0, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 18, 0, Math.PI * 2);
     ctx.stroke();
     if (state.hitKill) {
       ctx.beginPath();
-      ctx.ellipse(cx, cy, 26, 26, 0, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 26, 0, Math.PI * 2);
       ctx.stroke();
     }
   }
@@ -789,8 +818,8 @@ function drawHUD() {
   ctx.strokeStyle = "#806030";
   ctx.strokeRect(8, 24, 300, 78);
 
-  ctx.drawImage(atlas4, 0, 0, 48, 48, 18, 32, 26, 26);
-  ctx.drawImage(atlas4, 48, 0, 48, 48, 18, 64, 26, 26);
+  ctx.drawImage(atlas4, 16, 12, 16, 24, 20, 28, 20, 27);
+  ctx.drawImage(atlas4, 58, 8, 28, 30, 17, 60, 28, 30);
   ctx.fillStyle = "#FFFFFF";
   ctx.font = "15px monospace";
   ctx.fillText("HEALTH " + state.player.health, 52, 50);
@@ -806,7 +835,7 @@ function drawHUD() {
   }
   ctx.fillStyle = "#909090";
   ctx.font = "11px monospace";
-  ctx.fillText("X " + (Math.floor(state.player.x * 10) / 10), 52, 96);
+  ctx.fillText(state.bossDead ? "WARDEN DOWN" : "WARDEN ALIVE", 52, 96);
   ctx.font = "15px monospace";
 
   var msg = "";
@@ -817,75 +846,50 @@ function drawHUD() {
   }
   if (msg === "" && state.messageTimer > 0) msg = state.message;
   if (msg !== "") {
-    ctx.textAlign = "center";
-    ctx.font = "15px monospace";
+    ctx.textAlign = "left";
+    ctx.font = "14px monospace";
     ctx.fillStyle = "#FFD040";
-    ctx.fillText(msg, 400, 40);
+    ctx.fillText(msg, 16, 124);
   }
   ctx.textAlign = "left";
 
   drawMap();
 
-  ctx.globalAlpha = 0.62;
-  ctx.fillStyle = "#000000";
-  ctx.fillRect(8, 542, 300, 52);
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = "#C8C8C8";
-  ctx.font = "11px monospace";
-  ctx.fillText("ARROWUP/W MOVE  ARROWDOWN/S BACK", 16, 558);
-  ctx.fillText("A/D STRAFE  MOUSE/ARROWS AIM", 16, 574);
-  ctx.fillText("SPACE/CLICK FIRE  ENTER RESTART", 16, 590);
+
 }
 
 function drawTitle() {
-  ctx.fillStyle = "#000000";
-  ctx.fillRect(0, 22, 800, 578);
-  ctx.globalAlpha = 0.45;
-  ctx.drawImage(atlas0, 0, 0, 128, 128, 0, 22, 800, 310);
-  ctx.drawImage(atlas2, 0, 0, 128, 128, 0, 332, 800, 268);
-  ctx.globalAlpha = 0.62;
-  ctx.fillStyle = "#000000";
-  ctx.fillRect(0, 22, 800, 578);
-  ctx.globalAlpha = 1;
-
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#E8C040";
-  ctx.font = "bold 46px monospace";
-  ctx.fillText("FOUNDRY 7", 400, 104);
-  ctx.fillStyle = "#FFFFFF";
-  ctx.font = "17px monospace";
-  ctx.fillText("INDUSTRIAL MAZE SHOOTER", 400, 136);
-
-  ctx.strokeStyle = "#C08020";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(150, 162, 500, 246);
-  ctx.fillStyle = "#FFD040";
-  ctx.font = "15px monospace";
-  ctx.fillText("CLEAR THE FOUNDRY - KILL THE WARDEN", 400, 190);
-  ctx.fillStyle = "#D0D0D0";
-  ctx.font = "15px monospace";
-  ctx.fillText("MOUSE / LEFT+RIGHT ARROWS : AIM", 400, 222);
-  ctx.fillText("ARROWUP / W : MOVE FORWARD", 400, 248);
-  ctx.fillText("ARROWDOWN / S : MOVE BACK", 400, 274);
-  ctx.fillText("A / D : STRAFE", 400, 300);
-  ctx.fillText("SPACE / CLICK : FIRE", 400, 326);
-  ctx.fillText("ENTER : START", 400, 352);
-  ctx.fillStyle = "#60C0FF";
-  ctx.font = "13px monospace";
-  ctx.fillText("TAKE THE KEYCARD. THE GREEN EXIT AWAITS.", 400, 384);
-
-  ctx.drawImage(atlas3, 0, 0, 96, 128, 96, 428, 96, 128);
-  ctx.drawImage(atlas5, 0, 0, 160, 200, 600, 418, 128, 160);
-  ctx.globalAlpha = 0.85;
-  ctx.drawImage(atlas6, 0, 0, 64, 64, 636, 388, 52, 52);
-  ctx.globalAlpha = 1;
-  ctx.textAlign = "left";
+  drawBackground();
+  drawWalls();
+  ctx.drawImage(warden,192,0,192,192,347,88,450,450);
+  ctx.fillStyle="#100E13";
+  ctx.fillRect(24,69,326,470);
+  ctx.fillStyle="#CC4721";
+  ctx.fillRect(24,69,326,6);
+  ctx.fillRect(24,533,326,6);
+  ctx.textAlign="center";
+  ctx.font="bold 46px monospace";
+  ctx.fillStyle="#A02C18";ctx.fillText("DOOM",190,159);
+  ctx.fillStyle="#FFD040";ctx.fillText("DOOM",187,155);
+  ctx.font="15px monospace";
+  ctx.fillText("KILL THE WARDEN",187,209);
+  ctx.fillStyle="#60C0FF";
+  ctx.fillText("TAKE THE KEYCARD",187,237);
+  ctx.fillStyle="#80FF90";
+  ctx.fillText("REACH THE EXIT",187,265);
+  ctx.fillStyle="#E0E0E0";
+  ctx.fillText("UP/DOWN OR W/S",187,327);
+  ctx.fillText("LEFT/RIGHT TURN",187,357);
+  ctx.fillText("A/D STRAFE",187,387);
+  ctx.fillText("SPACE/CLICK FIRE",187,417);
+  ctx.fillStyle="#FFD040";
+  ctx.fillText("ENTER TO START",187,491);
+  ctx.textAlign="left";
 }
 
 function drawEndOverlay() {
-  ctx.globalAlpha = 0.70;
-  ctx.fillStyle = "#000000";
-  ctx.fillRect(0, 22, 800, 578);
+  ctx.fillStyle = "#100E13";
+  ctx.fillRect(36, 180, 728, 208);
   ctx.globalAlpha = 1;
   ctx.textAlign = "center";
   if (state.mode === "won") {
@@ -894,7 +898,7 @@ function drawEndOverlay() {
     ctx.fillText("EXIT SECURED", 400, 250);
     ctx.fillStyle = "#FFFFFF";
     ctx.font = "18px monospace";
-    ctx.fillText("THE WARDEN FALLS. YOU ESCAPE THE FOUNDRY.", 400, 294);
+    ctx.fillText("YOU ESCAPE THE FOUNDRY.", 400, 294);
     ctx.fillStyle = "#FFD040";
     ctx.fillText("ENTER RESTARTS", 400, 344);
   } else {
@@ -931,8 +935,14 @@ function frame(ts) {
 
   drawWorld(ts);
   drawHUD();
-  drawCrosshair();
   drawWeapon();
+  drawCrosshair();
+  if (dmgFlash > 0) {
+    ctx.globalAlpha = Math.min(dmgFlash * 0.55, 0.35);
+    ctx.fillStyle = "#FF0000";
+    ctx.fillRect(0, 22, 800, 6);ctx.fillRect(0,594,800,6);
+    ctx.globalAlpha = 1;
+  }
   if (state.mode === "dead" || state.mode === "won") drawEndOverlay();
 
   tbSessionFrame(frame);

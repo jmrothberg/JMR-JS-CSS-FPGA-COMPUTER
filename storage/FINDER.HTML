@@ -84,25 +84,24 @@ function tbWindowAt(i){return i>=0&&i<tbClientOrder.length?tbClientOrder[i]:255;
 // window content otherwise), 15 flags (1 selected, 2 Trash, 4 keep, 8 locked,
 // 16/32 hidden kinds, 64 has a window place). Windows at 16896 (16 bytes, 8
 // of them): 3 view, 4 scroll down, 14 scroll across (16-pixel steps).
-// Order at 20480. Comments at 24576 (24 bytes). Desktop image at 32768.
+// Order at 20480. Icon captions at 20736 (15 bytes per slot). Comments at 24576 (24 bytes). Desktop image at 32768.
 // Names at 30000 and 30100. DESKTOP.FDR name at 30200. Icon name at 30300.
 // CARD.SYS name at 30400, its 8 bytes at 30420.
 // Alert: sysDocument record at 17152, icon descriptor at 17216, icon at 17280.
-// Copy chunk at 45056. 16471 is the Chicago ink (0 black, 1 blue).
+// Copy chunk at 45056. 16471 is the Chicago ink (0 black, 1 white).
 // Icon cache: flag at 48000, file scratch at 50000. Runs (32 rows of up
-// to 24) packed from 52000, one icon after another; each slot's offset in
+// to 32) packed from 52000, one icon after another; each slot's offset in
 // eighths at 49152, the end at 16458. A full cache empties and refills
-// from the icons drawn next. 24 runs is the widest icon row.
-// The picture is the 1984 Finder (System 1.0): striped title, Disk at the
-// upper right, Trash at the lower right, Chicago names. Icons stay the
-// color pictures already on the disk. Infinite Mac runs that Finder in
-// an emulator; this program draws the same screen.
+// from the icons drawn next. 32 runs is the widest icon row.
+// Finder presents card icons in one bit. Keep the original ICN (and
+// the application's palette) intact when launching or editing an icon.
 var ctx=document.getElementById("c").getContext("2d");
 ctx.imageSmoothingEnabled=false;
 var fontImage=new Image();
 fontImage.src="jmr:spr:0";
 tbSessionProperty(ctx,0,9);
-tbSessionMenus(ctx,["File|New Folder=160|Open=161|Close=162|Close All=163|Get Info=164|Duplicate=165|Put Back=166|Print=167|Page Setup=168|Eject=169", "Edit|Undo=170|Cut=171|Copy=172|Paste=173|Clear=174|Select All=175|Show Clipboard=176", "View|by Icon=177|by Small Icon=178|by Name=179|by Size=180|by Kind=181|by Date=182|Hidden files=183", "Special|Clean Up=184|Empty Trash=185|Restart=187|Erase Disk=188|Compile=190|Editor=189|Reader=1011|Utility=1013|Note=1014|Help=1015"]);
+tbSessionProperty(ctx,2,"About the Finder|JMR JavaScript Computer|KU5P    800 x 600|Double-click an icon to open it.|Type a name to find it.");
+tbSessionMenus(ctx,["File|New Folder=160|Open=161|Close=162|Close All=163|-|Get Info=164|Duplicate=165|Put Back=166|-|Print=167|Page Setup=168|Eject=169", "Edit|Undo=170|-|Cut=171|Copy=172|Paste=173|Clear=174|Select All=175|Show Clipboard=176", "View|by Icon=177|by Small Icon=178|-|by Name=179|by Size=180|by Kind=181|by Date=182|-|Hidden files=183", "Special|Clean Up=184|Empty Trash=185|-|Restart=187|Erase Disk=188|-|Compile=190|Editor=189|Reader=1011|Utility=1013|Note=1014|Help=1015"]);
 ctx.font="8px";
 ctx.fillStyle="#000000";
 
@@ -110,14 +109,13 @@ function wid(c){
  if(c<32||c>126)return 0;
  return _tbWidths[c-32];
 }
+// Use the same one-bit Chicago glyphs as the menus, including inverse text.
+var letter=[0];
 function ch(c,x,y){
- var col,row;
  if(c<32||c>126)return;
- col=c-Math.floor(c/32)*32;
- row=Math.floor(c/32)*16;
- if(stgRead(16471)){
-  tbInk(_tbD,255,1);tbText([c],x,y);tbInk(_tbD,0,1);
- }else ctx.drawImage(fontImage,col*16,row,16,16,x,y,16,16);
+ letter[0]=c;
+ if(stgRead(16471)){tbInk(_tbD,255,1);tbText(letter,x,y);tbInk(_tbD,0,1);}
+ else tbText(letter,x,y);
 }
 function r16(a){return stgRead(a)+stgRead(a+1)*256;}
 function w16(a,v){
@@ -163,20 +161,28 @@ function labelLen(slot){
  a=8192+slot*32;n=stgRead(a);
  // With Hidden files shown, PRINCE.JSH and PRINCE.ART need their extensions.
  if(stgRead(16390))return n>12?12:n;
+ if(stgRead(20736+slot*15))return stgRead(20736+slot*15);
  // Otherwise the name without its extension, short names too (NOTE, SINE).
  for(i=0;i<n&&i<8;i++)if(stgRead(a+1+i)==46)return i;
  return n>8?8:n;
 }
+// Keep the literal FAT spelling in lists, Get Info, rename and Hidden files.
+function labelChar(slot,i){
+ var c=stgRead(8192+slot*32+1+i);
+ if(!stgRead(16390)&&stgRead(20736+slot*15))return stgRead(20737+slot*15+i);
+ if(i&&!stgRead(16390)&&c>=65&&c<=90)return c+32;
+ return c;
+}
 function labelWidth(slot){
  var i,n,w;
  n=labelLen(slot);w=0;
- for(i=0;i<n;i++)w=w+wid(stgRead(8192+slot*32+1+i));
+ for(i=0;i<n;i++)w=w+wid(labelChar(slot,i));
  return w;
 }
 function labelAt(slot,x,y){
  var i,n,c;
  n=labelLen(slot);
- for(i=0;i<n;i++){c=stgRead(8192+slot*32+1+i);ch(c,x,y);x=x+wid(c);}
+ for(i=0;i<n;i++){c=labelChar(slot,i);ch(c,x,y);x=x+wid(c);}
 }
 function txt(s,x,y){
  var i,c;
@@ -290,7 +296,7 @@ function allocSlot(){
  n=stgRead(16386);
  for(i=0;i<n;i++){
   a=8192+i*32;
-  if(stgRead(a)==0)return i;
+  if(stgRead(a)==0){stgWrite(20736+i*15,0);return i;}
  }
  if(n>=250)return -1;
  stgWrite(16386,n+1);
@@ -318,7 +324,7 @@ function refreshHostCatalog(){
   if(s>=0){tbMove(p+1+n,8192+s*32+16,6);hint=s+1;}
   p=p+n+8;count=count+1;
  }
- if(stgRead(16634))tbFill(48000,0,256);
+ if(stgRead(16634)){tbFill(48000,0,256);readLabels();}
  placeGrid();recount();saveDesk();
  stgWrite(16634,0);
 }
@@ -333,6 +339,21 @@ function readCard(){
  stgWrite(30428,0);
  if(fsRead(30400,0,30420,40)>=8&&rd32(30424)>0){clusterB=rd32(30424);cardK=Math.floor(rd32(30420)*clusterB/1024);}
 }
+// CARD.SYS has an optional caption table after its fixed header.
+// Use the desktop file scratch only after restoring the saved layout.
+function readLabels(){
+ var p=32768,end,n,l,s,hint=0;
+ tbFill(20736,0,3750);
+ end=p+fsRead(30400,40,p,7000);
+ while(p<end){
+  n=stgRead(p);p=p+1;
+  if(n<1||n>12||p+n>=end)return;
+  l=stgRead(p+n);if(l<1||l>14||p+n+l>=end)return;
+  s=findName(p,n,1,hint);
+  if(s>=0){tbMove(p+n,20736+s*15,l+1);hint=s+1;}
+  p=p+n+l+1;
+ }
+}
 function recount(){
  var i,n,t,f,a;
  n=stgRead(16386);t=0;f=0;
@@ -346,7 +367,7 @@ function recount(){
   if(stgRead(a+13)==6)f=f+1;
  }
  // The Trash picture is empty or full: repaint it when that changes.
- if((stgRead(16387)>0)!=(t>0))tbDamage(734,518,46,52);
+ if((stgRead(16387)>0)!=(t>0))tbDamage(720,518,72,68);
  stgWrite(16387,t);stgWrite(16388,f);stgWrite(16457,0);
 }
 // Icons keep their own places in a window (slot 22/24, from the window's
@@ -379,7 +400,7 @@ function taken(s){
 // places a folder's icons in one pass.
 function freeCell(s){
  var c=WM.cell,a=8192+s*32;
- while(c<1000){w16(a+22,36+c%5*102);w16(a+24,10+Math.floor(c/5)*86);if(!taken(s))break;c=c+1;}
+ while(c<1000){w16(a+22,36+c%5*102);w16(a+24,12+Math.floor(c/5)*68);if(!taken(s))break;c=c+1;}
  WM.cell=c;
 }
 function initNames(){
@@ -494,6 +515,11 @@ function menuMask(){
  var m,w,v,bit;
  m=4294967295-128-256-512-268435456;
  if(stgRead(16387)==0)m=m-33554432-64;
+ if(!stgRead(16446))m=m-2-16-32-2048-4096-16384;
+ if(!stgRead(16621))m=m-8192;
+ if(!stgRead(16424))m=m-1024;
+ if(stgRead(16394)==255)m=m-4-8;
+ if(WM.device)m=m+2;
  tbSessionProperty(ctx,5,m);
  w=stgRead(16394);v=0;
  if(w!=255&&stgRead(16896+w*16))v=stgRead(16896+w*16+3);
@@ -532,9 +558,9 @@ function zoomStep(stop){
 }
 // The shared Window/Control/Damage implementation owns geometry and stacking.
 // File records and the original DESKTOP.FDR layout remain Finder-owned.
-var WM={receiving:0,restored:0,r:[0,0,0,0],bounded:0,thumb:0,size:16,maximum:0,page:3,axis:0,base:0,track:1,cell:0,fold:0};
+var WM={device:0,receiving:0,restored:0,r:[0,0,0,0],bounded:0,thumb:0,size:16,maximum:0,page:3,axis:0,base:0,track:1,cell:0,fold:0};
 function wmRect(w){var a=16896+w*16;WM.r[0]=r16(a+5);WM.r[1]=r16(a+7);WM.r[2]=r16(a+9);WM.r[3]=r16(a+11);return WM.r;}
-function wmDamage(w){var a=wmRect(w);tbDamage(a[0],a[1],a[2],a[3]);WM.bounded=1;}
+function wmDamage(w){var a=wmRect(w);tbDamage(a[0],a[1],a[2]+2,a[3]+2);WM.bounded=1;}
 function wmRanks(){var i=0,w;while(i<8){w=tbWindowAt(i);if(w!=255)stgWrite(16896+w*16+13,i);i=i+1;}}
 function wmRestore(){var i=0,j=0;while(i<8){while(j<8){if(stgRead(16896+j*16)&&stgRead(16896+j*16+13)==i)tbWindowFocus(j);j=j+1;}i=i+1;j=0;}}
 // Scroll bar h (0 right, 1 bottom) of window w, in 16-pixel steps (byte 4
@@ -545,7 +571,7 @@ function wmThumb(w,prepared,h){
  if(!prepared)buildOrder(w);n=stgRead(16456);
  for(i=0;i<n;i++){s=8192+stgRead(20480+i)*32;e=Math.max(e,view>1?(h?380:i*16+20):view==1?(h?smallCols(w)*128+8:Math.floor(i/smallCols(w))*20+24):h?r16(s+22)+84:r16(s+24)+62);}
  WM.maximum=Math.max(0,Math.ceil((e-len+h*2)/16));if(stgRead(o)>WM.maximum)stgWrite(o,WM.maximum);
- WM.page=Math.max(1,Math.floor(len/16)-1);WM.size=Math.max(16,Math.min(len-32,Math.floor((len-32)*len/Math.max(1,e))));
+ WM.page=Math.max(1,Math.floor(len/16)-1);WM.size=16;
  WM.base=(h?r16(a+5):r16(a+7)+48)+16;WM.track=Math.max(1,len-32-WM.size);
  WM.thumb=WM.base+(WM.maximum?Math.floor(WM.track*stgRead(o)/WM.maximum):0);
  return WM.maximum;
@@ -554,15 +580,32 @@ function wmThumb(w,prepared,h){
 function drawBar(w,h,prepared){
  var a=16896+w*16,x=r16(a+5),y=r16(a+7),l=h?r16(a+9)-16:r16(a+11)-64,m=wmThumb(w,prepared,h);
  if(h)y=y+r16(a+11)-16;else{x=x+r16(a+9)-16;y=y+48;}
- box(x,y,h?l:16,h?16:l,m?219:255);if(!m)return;
- box(x,y,16,16,255);ch(h?60:94,x+4,y);
- if(h){box(x+l-16,y,16,16,255);ch(62,x+l-12,y);box(WM.thumb,y,WM.size,16,255);}
- else{box(x,y+l-16,16,16,255);downMark(x,y+l-16);box(x,WM.thumb,16,WM.size,255);}
+ box(x,y,h?l:16,h?16:l,255);
+ if(!m||w!=stgRead(16394))return;
+ if(h)stipple(x+16,y+1,l-32,14,285774088);
+ else stipple(x+1,y+16,14,l-32,285774088);
+ scrollArrow(x,y,h,-1);
+ scrollArrow(h?x+l-16:x,h?y:y+l-16,h,1);
+ box(h?WM.thumb:x,h?y:WM.thumb,16,16,255);
+}
+function scrollArrow(x,y,h,dir){
+ var i,tip;
+ box(x,y,16,16,255);
+ for(i=0;i<5;i++){
+  tip=7+dir*(4-i);
+  if(h)ctx.fillRect(x+tip,y+7-i,1,1+2*i,0);
+  else ctx.fillRect(x+7-i,y+tip,1+2*i,1,0);
+ }
+ if(h)ctx.fillRect(x+(dir<0?8:4),y+6,4,3,0);
+ else ctx.fillRect(x+6,y+(dir<0?8:4),3,4,0);
 }
 function box(x,y,w,h,c){ctx.fillRect(x,y,w,h,0);ctx.fillRect(x+1,y+1,w-2,h-2,c);}
 function focusWin(w){
  if(w<0||w>7||!stgRead(16896+w*16))return;
- if(stgRead(16394)!=w){wmDamage(w);stgWrite(16385,1);}stgWrite(16394,tbWindowFocus(w));wmRanks();menuMask();
+ if(stgRead(16394)!=w){
+  if(stgRead(16394)<8)wmDamage(stgRead(16394));
+  wmDamage(w);stgWrite(16385,1);
+ }stgWrite(16394,tbWindowFocus(w));wmRanks();menuMask();
 }
 function openWin(kind,folder,x,y,w,h,view){
  var i,a,free;
@@ -576,7 +619,7 @@ function openWin(kind,folder,x,y,w,h,view){
  }
  if(free==8)return -1;
  a=16896+free*16;
- stgWrite(a,1);stgWrite(a+1,kind);stgWrite(a+2,folder);stgWrite(a+3,view);stgWrite(a+4,0);stgWrite(16457,0);
+ stgWrite(a,1);stgWrite(a+1,kind);stgWrite(a+2,folder);stgWrite(a+3,view);stgWrite(a+4,0);stgWrite(a+14,0);stgWrite(16457,0);
  w16(a+5,x);w16(a+7,y);w16(a+9,w);w16(a+11,h);
  focusWin(free);countWin();openDamage(kind,folder);
  stgWrite(16445,1);
@@ -592,17 +635,26 @@ function winOpen(kind,folder){
 }
 function haveDisk(){return winOpen(0,0);}
 // As on the Mac, an open disk, folder or Trash shows its icon filled with
-// the desktop gray. Opening or closing its window repaints the icon.
-function openShade(x,y,w,h){var i;for(i=0;i<h;i++)ctx.fillRect(x,y+i,w,1,(y+i)%2?123:91);}
+// the desktop pattern. Opening or closing its window repaints the icon.
+// The raster indexes an 8-by-8 tile in screen coordinates, so partial
+// repaints and the interiors of open icons share the desktop's phase.
+function stipple(x,y,w,h,bits){
+ if(w<=0||h<=0||!tbDrawHit(x,y,w,h))return;
+ tbScreen(17024);tbRect(17024,0,0,w,h);tbPair32(17064,bits,bits);
+ if(bits==1437226410)tbInk(17024,78,82);else tbInk(17024,0,255);stgWrite(17061,2);
+ tbScreen(17088);tbRect(17088,0,0,w,h);tbPlace(17088,x,y,1);tbRaster(17024,17088,0);
+}
+function openShade(x,y,w,h){stipple(x,y,w,h,1437226410);}
 function openDamage(kind,folder){
  if(kind==0&&folder>0)itemDamage(folder-1);
- else if(kind==0)tbDamage(736,40,44,48);
- else if(kind==1)tbDamage(734,518,46,52);
+ else if(kind==0)tbDamage(720,40,72,60);
+ else if(kind==1)tbDamage(720,518,72,68);
 }
 function closeWin(w){
  if(w<0||w>7||!stgRead(16896+w*16))return;
  openDamage(stgRead(16896+w*16+1),stgRead(16896+w*16+2));
  wmDamage(w);stgWrite(16896+w*16,0);stgWrite(16394,tbWindowRemove(w));wmRanks();
+ if(stgRead(16394)<8)wmDamage(stgRead(16394));
  countWin();stgWrite(16445,1);stgWrite(16385,1);
 }
 function closeAll(){var i;for(i=0;i<8;i++)closeWin(i);}
@@ -711,9 +763,14 @@ function hitIcon(w,x,y){
   if(!stgRead(8192+s*32+26))continue; // scrolled out of the window
   ix=iconX(w,s,i,view);iy=iconY(w,s,i,view);
   // A list row is 16 high and runs the width of the window; an icon is 72x52.
-  if(x>=ix-4&&x<ix+(view==0?72:view==1?124:380)&&y>=iy&&y<iy+(view==0?52:view==1?18:16)){stgWrite(16642,s);w16(16472,ix);w16(16474,iy);return 1;}
+  if(view==0?iconHit(s,x-ix,y-iy):x>=ix-4&&x<ix+(view==1?124:380)&&y>=iy&&y<iy+(view==1?18:16)){stgWrite(16642,s);w16(16472,ix);w16(16474,iy);return 1;}
  }
  return 0;
+}
+function iconHit(s,x,y){
+ if(y<0||y>=50)return 0;
+ if(y<34)return x>=0&&x<32;
+ return Math.abs(x-16)<=labelWidth(s)/2+2;
 }
 function hitDesk(x,y){
  var i,n,a,ix,iy;
@@ -725,12 +782,13 @@ function hitDesk(x,y){
   if(stgRead(a+15)&32)continue;
   if((stgRead(a+15)&16)&&stgRead(16390)==0)continue;
   ix=r16(a+22);iy=r16(a+24);
-  if(x>=ix&&x<ix+64&&y>=iy&&y<iy+46){stgWrite(16642,i);w16(16472,ix);w16(16474,iy);return 1;}
+  if(iconHit(i,x-ix,y-iy)){stgWrite(16642,i);w16(16472,ix);w16(16474,iy);return 1;}
  }
  return 0;
 }
 function clearSel(){
  var i,n,fl;
+ if(WM.device){openDamage(WM.device-1,0);WM.device=0;}
  n=stgRead(16386);
  for(i=0;i<n;i++){
   fl=stgRead(8192+i*32+15);
@@ -893,7 +951,7 @@ function dropIcon(slot,x,y){
   over=stgRead(16642);
   if(over!=slot&&stgRead(8192+over*32+13)==6){moveTo(slot,over+1,-1,0);return;}
  }
- if(part==0){moveTo(slot,255,x,y);return;}
+ if(part==0){moveTo(slot,255,Math.max(32,Math.min(736,wx)),Math.max(22,Math.min(550,wy)));return;}
  // Into the window under the pointer, where the icon was let go.
  a=16896+stgRead(16640)*16;
  if(stgRead(a+1)==1){trashSlot(slot);return;}
@@ -974,7 +1032,7 @@ function commitRename(){
   stgWrite(30100+n,0);
   if(fsRename(30000,30100)<0){stgWrite(16409,0);stgWrite(16385,1);return;}
  }
- stgWrite(a,n);
+ stgWrite(20736+s*15,0);stgWrite(a,n);
  tbMove(16411,a+1,n);
  stgWrite(a+1+n,0);
  stgWrite(16409,0);stgWrite(16445,1);stgWrite(16457,0);stgWrite(16385,1);
@@ -1080,7 +1138,7 @@ function doEditor(){
 function setView(v){
  var w;
  w=stgRead(16394);if(w==255)return;
- stgWrite(16896+w*16+3,v);menuMask();stgWrite(16445,1);stgWrite(16457,0);stgWrite(16385,1);
+ stgWrite(16896+w*16+3,v);stgWrite(16896+w*16+4,0);stgWrite(16896+w*16+14,0);menuMask();stgWrite(16445,1);stgWrite(16457,0);stgWrite(16385,1);
 }
 function toggleHidden(){
  if(stgRead(16390))stgWrite(16390,0);else{stgWrite(16390,1);placeGrid();}
@@ -1095,7 +1153,7 @@ function cleanUp(){
  buildOrder(w);n=stgRead(16456);
  for(i=0;i<n;i++){
   a=8192+stgRead(20480+i)*32;
-  w16(a+22,36+i%5*102);w16(a+24,10+Math.floor(i/5)*86);
+  w16(a+22,36+i%5*102);w16(a+24,12+Math.floor(i/5)*68);
   stgWrite(a+15,stgRead(a+15)|68);
  }
  stgWrite(16896+w*16+4,0);stgWrite(16896+w*16+14,0);
@@ -1114,25 +1172,43 @@ function cleanDesk(){
  }
  stgWrite(16445,1);stgWrite(16385,1);
 }
+// Keyboard selection scrolls the icon and its entire label into view.
+function reveal(w,i){
+ var s=stgRead(20480+i),a=16896+w*16,v=stgRead(a+3),r=wmRect(w),x,y,h,l;
+ selectOnly(s);x=iconX(w,s,i,v);y=iconY(w,s,i,v);
+ h=v==0?50:v==1?18:16;l=v==0?Math.max(0,Math.ceil(labelWidth(s)/2)-14):0;
+ if(y<r[1]+52)scrollWin(w,Math.floor((y-r[1]-52)/16),0);
+ else if(y+h>r[1]+r[3]-16)scrollWin(w,Math.ceil((y+h-r[1]-r[3]+16)/16),0);
+ if(x-l<r[0]+2)scrollWin(w,Math.floor((x-l-r[0]-2)/16),1);
+ else if(x+32+l>r[0]+r[2]-16)scrollWin(w,Math.ceil((x+32+l-r[0]-r[2]+16)/16),1);
+ WM.bounded=0;
+}
 function arrowSel(dir){
  var w,n,i,cur,nxt,step,view;
  w=stgRead(16394);if(w==255)return;
  buildOrder(w);n=stgRead(16456);if(n==0)return;
  view=stgRead(16896+w*16+3);step=view>=2?1:view==1?smallCols(w):5;
  cur=firstSel();nxt=0;
- if(cur<0){selectOnly(stgRead(20480));return;}
+ if(cur<0){reveal(w,0);return;}
  for(i=0;i<n;i++)if(stgRead(20480+i)==cur)nxt=i;
  if(dir==0&&nxt>0)nxt=nxt-1;
  if(dir==2)nxt=nxt+1;
  if(dir==1&&nxt>=step)nxt=nxt-step;
  if(dir==3)nxt=nxt+step;
  if(nxt<0)nxt=0;if(nxt>=n)nxt=n-1;
- selectOnly(stgRead(20480+nxt));
+ reveal(w,nxt);
 }
 function prefixMatch(a){
  var n,i;
  n=stgRead(16448);
- for(i=0;i<n;i++)if(stgRead(a+1+i)!=stgRead(16449+i))return 0;
+ for(i=0;i<n;i++)if(stgRead(a+1+i)!=stgRead(16449+i))break;
+ if(i==n)return 1;
+ var slot=Math.floor((a-8192)/32),c;
+ if(stgRead(16390)||stgRead(20736+slot*15)<n)return 0;
+ for(i=0;i<n;i++){
+  c=labelChar(slot,i);if(c>=97&&c<=122)c=c-32;
+  if(c!=stgRead(16449+i))return 0;
+ }
  return 1;
 }
 function typeSel(c){
@@ -1144,7 +1220,7 @@ function typeSel(c){
  buildOrder(w);k=stgRead(16456);
  for(i=0;i<k;i++){
   s=stgRead(20480+i);
-  if(prefixMatch(8192+s*32)){selectOnly(s);return;}
+  if(prefixMatch(8192+s*32)){reveal(w,i);return;}
  }
 }
 function infoKey(c){
@@ -1187,7 +1263,7 @@ function onKey(e){
  if(c<160&&w!=255&&stgRead(16896+w*16+1)==2){infoKey(c);return;}
  if(stgRead(16620)){if(c==13)dialogOK();return;}
  if(c==160)newFolder();
- else if(c==161){if(firstSel()>=0)openSlot(firstSel());}
+ else if(c==161){if(WM.device)openDevice();else if(firstSel()>=0)openSlot(firstSel());}
  else if(c==162){if(w!=255)closeWin(w);}
  else if(c==163)closeAll();
  else if(c==164)doInfo();
@@ -1267,6 +1343,9 @@ function onDown(e){
  if(stgRead(16620)){dialogClick(x,y);return;}
  part=hitWin(x,y);
  if(part){
+  if(WM.device){clearSel();stgWrite(16385,1);}
+  stgWrite(16404,stgRead(16404)>=250?255:stgRead(16404));
+  if(part==2&&stgRead(16394)!=stgRead(16640))part=1;
   focusWin(stgRead(16640));
   if(part==2){closeWin(stgRead(16640));return;}
   if(part==3){stgWrite(16392,3);stgWrite(16393,stgRead(16640));return;}
@@ -1294,15 +1373,27 @@ function onDown(e){
   if(stgRead(16391))toggleSel(slot);else selectOnly(slot);
   itemDamage(slot);stgWrite(16643,1);stgWrite(16392,1);stgWrite(16393,slot);return;
  }
- if(overDisk(x,y)){zoomOpen(openWin(0,0,8,34,548,354,0),739,44);return;}
- if(overTrash(x,y)){zoomOpen(openWin(1,0,196,168,344,240,0),740,530);return;}
- damageSel();clearSel();stgWrite(16385,1);
+ if(overDisk(x,y)||overTrash(x,y)){
+  damageSel();clearSel();WM.device=overDisk(x,y)?1:2;
+  openDamage(WM.device-1,0);stgWrite(16385,1);
+  // 250 and 251 are outside the file table. Use the usual double click interval.
+  slot=249+WM.device;
+  if(stgRead(16404)==slot&&r16(16407)-r16(16405)<18){openDevice();return;}
+  stgWrite(16404,slot);w16(16405,r16(16407));return;
+ }
+ damageSel();clearSel();stgWrite(16404,255);stgWrite(16385,1);
+}
+function openDevice(){
+ var kind=WM.device;
+ clearSel();stgWrite(16404,255);stgWrite(16385,1);
+ if(kind==1)zoomOpen(openWin(0,0,24,45,552,408,0),739,44);
+ else zoomOpen(openWin(1,0,196,168,344,240,0),740,530);
 }
 function moveWin(dx,dy){
- var w=stgRead(16393),a=16896+w*16,r=wmRect(w);tbWindowAdjust(r,dx,dy,0);w16(a+5,r[0]);w16(a+7,r[1]);WM.bounded=1;stgWrite(16445,1);
+ var w=stgRead(16393),a=16896+w*16,r=wmRect(w);wmDamage(w);tbWindowAdjust(r,dx,dy,0);w16(a+5,r[0]);w16(a+7,r[1]);wmDamage(w);stgWrite(16445,1);
 }
 function sizeWin(dx,dy){
- var w=stgRead(16393),a=16896+w*16,r=wmRect(w);tbWindowAdjust(r,dx,dy,1);w16(a+9,r[2]);w16(a+11,r[3]);WM.bounded=1;stgWrite(16445,1);
+ var w=stgRead(16393),a=16896+w*16,r=wmRect(w);wmDamage(w);tbWindowAdjust(r,dx,dy,1);w16(a+9,r[2]);w16(a+11,r[3]);wmDamage(w);stgWrite(16445,1);
 }
 function onMove(e){
  var x,y,ox,oy;
@@ -1381,7 +1472,7 @@ function rleRow(y,dest){
   if(pixOn(i)==0){x=x+1;continue;}
   col=stgRead(50136+i);w=1;
   while(x+w<32&&pixOn(y*32+x+w)&&stgRead(50136+y*32+x+w)==col)w=w+1;
-  if(n<24){stgWrite(p,x);stgWrite(p+1,w);stgWrite(p+2,col);p=p+3;n=n+1;}
+  if(n<32){stgWrite(p,x);stgWrite(p+1,w);stgWrite(p+2,col);p=p+3;n=n+1;}
   x=x+w;
  }
  stgWrite(dest,n);
@@ -1401,46 +1492,35 @@ function cacheIcon(slot){
  if(n<1160||stgRead(50000)!=74||stgRead(50001)!=73||stgRead(50002)!=67||stgRead(50003)!=49){
   stgWrite(48000+slot,1);return;
  }
- base=r16(16458);if(base>40600){tbFill(48000,0,256);base=0;}
+ base=r16(16458);if(base>40500){tbFill(48000,0,256);base=0;}
  w16(49152+slot*2,base);base=52000+base*8;
  for(y=0;y<32;y++)base=rleRow(y,base);
  w16(16458,Math.floor((base-51993)/8));
  stgWrite(48000+slot,2);
 }
 function genericIcon(x,y){
- ctx.fillRect(x+3,y+3,26,26,255);
- ctx.fillRect(x+3,y+3,26,1,0);
- ctx.fillRect(x+3,y+28,26,1,0);
- ctx.fillRect(x+3,y+3,1,26,0);
- ctx.fillRect(x+28,y+3,1,26,0);
- ctx.fillRect(x+4,y+4,24,5,23);
+ box(x+2,y+3,28,26,255);
  ctx.fillRect(x+3,y+9,26,1,0);
- ctx.fillRect(x+7,y+14,18,10,252);
- ctx.fillRect(x+7,y+14,18,1,0);
- ctx.fillRect(x+7,y+23,18,1,0);
- ctx.fillRect(x+7,y+14,1,10,0);
- ctx.fillRect(x+24,y+14,1,10,0);
+ box(x+5,y+5,4,4,255);
+ box(x+9,y+14,14,10,255);
 }
 function folderIcon(x,y){
- ctx.fillRect(x+2,y+8,28,18,252);
- ctx.fillRect(x+2,y+5,12,6,252);
- ctx.fillRect(x+2,y+5,28,1,0);
- ctx.fillRect(x+2,y+5,1,21,0);
- ctx.fillRect(x+29,y+8,1,18,0);
- ctx.fillRect(x+2,y+25,28,1,0);
+ box(x+1,y+5,13,6,245);
+ box(x+1,y+8,30,19,250);
+ ctx.fillRect(x+2,y+8,11,1,245);
+ ctx.fillRect(x+2,y+11,28,1,0);
 }
 // The 32x32 icon at half size: even rows, each run halved.
 function smallIcon(slot,x,y){
  var row,n,i,p,x0,x1;
  if(stgRead(8192+slot*32+13)==6){
-  ctx.fillRect(x+1,y+4,14,9,252);ctx.fillRect(x+1,y+2,6,3,252);
-  ctx.fillRect(x+1,y+2,14,1,0);ctx.fillRect(x+1,y+2,1,11,0);
-  ctx.fillRect(x+14,y+4,1,9,0);ctx.fillRect(x+1,y+12,14,1,0);return;
+  box(x+1,y+2,7,4,255);box(x+1,y+4,14,9,255);
+  ctx.fillRect(x+2,y+4,5,1,255);return;
  }
  cacheIcon(slot);
  if(stgRead(48000+slot)!=2){
   ctx.fillRect(x+2,y+1,12,14,0);ctx.fillRect(x+3,y+2,10,12,255);
-  ctx.fillRect(x+3,y+4,10,1,0);ctx.fillRect(x+5,y+7,6,5,252);return;
+  ctx.fillRect(x+3,y+4,10,1,0);box(x+5,y+7,6,5,255);return;
  }
  p=52000+r16(49152+slot*2)*8;
  for(row=0;row<32;row++){
@@ -1502,38 +1582,36 @@ function drawOneItem(s,x,y,view){
  a=8192+s*32;sel=stgRead(a+15)&1;k=stgRead(a+13);
  if(view>=2){
   if(stgRead(16409)&&stgRead(16423)==s){renameBox(x,y);return;}
-  if(sel){ctx.fillRect(x,y,220,16,0);stgWrite(16471,1);}
+  if(sel){ctx.fillRect(x-2,y,388,16,39);stgWrite(16471,1);}
   nameAt(s,x,y);
+  num(rd32(a+16),x+134,y);
+  kindWord(k,x+210,y);dateAt(s,x+304,y);
   stgWrite(16471,0);
-  num(rd32(a+16),x+200,y);
-  kindWord(k,x+280,y);
   return;
  }
  if(view==1){
-  smallIcon(s,x,y+1);lw=labelWidth(s);
+  smallIcon(s,x,y+1);if(sel)invertIcon(x,y+1,16);lw=labelWidth(s);
   if(stgRead(16409)&&stgRead(16423)==s){renameBox(x+20,y+1);return;}
-  if(sel){ctx.fillRect(x+18,y+1,lw+4,16,0);stgWrite(16471,1);}
+  if(sel){ctx.fillRect(x+18,y+1,lw+4,16,39);stgWrite(16471,1);}
   labelAt(s,x+20,y+1);stgWrite(16471,0);
   return;
  }
  drawIcon(s,x,y);
- if(k==6&&winOpen(0,s+1))openShade(x+3,y+8,26,17);
+ if(k==6&&winOpen(0,s+1))openShade(x+2,y+12,28,14);
+ if(sel)invertIcon(x,y,32);
  lw=labelWidth(s);
  if(stgRead(16409)&&stgRead(16423)==s){renameBox(x+16-Math.floor(lw/2),y+34);return;}
- if(sel){ctx.fillRect(x+16-Math.floor(lw/2)-2,y+34,lw+4,16,0);stgWrite(16471,1);}
+ if(sel){ctx.fillRect(x+16-Math.floor(lw/2)-2,y+34,lw+4,16,39);stgWrite(16471,1);}
  else if(stgRead(a+14)==255)ctx.fillRect(x+16-Math.floor(lw/2)-2,y+34,lw+4,16,255);
  labelAt(s,x+16-Math.floor(lw/2),y+34);
  stgWrite(16471,0);
 }
-function downMark(x,y){
- // Open chevron, the same stroke as the ^ < > glyphs. Not a filled triangle.
- ctx.fillRect(x+4,y+5,1,1,0);
- ctx.fillRect(x+5,y+6,1,1,0);
- ctx.fillRect(x+6,y+7,1,1,0);
- ctx.fillRect(x+7,y+8,1,1,0);
- ctx.fillRect(x+8,y+7,1,1,0);
- ctx.fillRect(x+9,y+6,1,1,0);
- ctx.fillRect(x+10,y+5,1,1,0);
+function invertIcon(x,y,n){
+ // Clip before forming an unsigned source rectangle for partially visible icons.
+ var p=tbDrawBounds(x,y,n,n),w=p[2]-p[0],h=p[3]-p[1];
+ if(w<=0||h<=0)return;
+ tbScreen(17024);tbRect(17024,0,0,w,h);
+ tbScreen(17088);tbRect(17088,0,0,w,h);tbPlace(17088,p[0],p[1],1);tbRaster(17024,17088,5);
 }
 function drawHeader(w){
  var x,y,a,W,k,i,c,m,wi,wd,ld,la;
@@ -1565,44 +1643,34 @@ function headPart(n,s,x,y,kb){
  for(i=0;i<s.length;i++){if(y>0)ch(strByte(s,i),x+w,y);w=w+wid(strByte(s,i));}
  return w;
 }
-function drawTitle(w){
- var a,k,f,x,y;
- a=16896+w*16;k=stgRead(a+1);f=stgRead(a+2);
- x=r16(a+5)+Math.floor(r16(a+9)/2)-36;y=r16(a+7)+4;
- if(k==1)txt("Trash",x,y);
- else if(k==2)txt("Info",x,y);
- else if(k==3)txt("Clipboard",x-20,y);
- else if(f==0)txt("Storage",x,y);
- else nameAt(f-1,x,y);
+function drawTitle(w,x,y,ww,active){
+ var a=16896+w*16,k=stgRead(a+1),f=stgRead(a+2),title,l,left,i;
+ title=k==1?"Trash":k==2?"Get Info":k==3?"Clipboard":"Disk";
+ l=k==0&&f?labelWidth(f-1):tbTextWidth(title);
+ left=x+Math.floor((ww-l)/2);
+ if(active){
+  for(i=6;i<=16;i=i+2)ctx.fillRect(x+5,y+i,ww-10,1,0);
+  ctx.fillRect(x+5,y+4,17,16,255);box(x+7,y+5,13,13,255);
+  ctx.fillRect(left-7,y+3,l+14,18,255);
+ }
+ if(k==0&&f)labelAt(f-1,left,y+4);else tbText(title,left,y+4);
 }
 function drawFrame(w,prepared){
- var a,x,y,ww,wh,i,mid;
- a=16896+w*16;
- x=r16(a+5);y=r16(a+7);ww=r16(a+9);wh=r16(a+11);
- mid=Math.floor(ww/2);
+ var a=16896+w*16,x=r16(a+5),y=r16(a+7),ww=r16(a+9),wh=r16(a+11),active=w==stgRead(16394);
  tbDrawFill(ctx,x,y,ww,wh,0);
  tbDrawFill(ctx,x+1,y+1,ww-2,wh-2,255);
- ctx.fillRect(x+2,y+2,ww-4,22,119);
- ctx.fillRect(x+6,y+5,14,14,0);
- ctx.fillRect(x+7,y+6,12,12,255);
- ctx.fillRect(x+mid-70,y+3,140,19,255);
- for(i=5;i<22;i=i+3){
-  ctx.fillRect(x+24,y+i,mid-94,1,0);
-  ctx.fillRect(x+mid+70,y+i,mid-94,1,0);
- }
+ ctx.fillRect(x+1,y+23,ww-2,1,0);
+ if(tbDrawHit(x,y,ww,24))drawTitle(w,x,y,ww,active);
  if(wh>80&&stgRead(a+1)<2){
-  ctx.fillRect(x+2,y+24,ww-4,1,0);
-  ctx.fillRect(x+2,y+46,ww-18,1,0);
+  ctx.fillRect(x+1,y+45,ww-2,1,0);
+  ctx.fillRect(x+1,y+47,ww-2,1,0);
   drawBar(w,0,prepared);drawBar(w,1,prepared);
-  ctx.fillRect(x+ww-16,y+wh-16,16,16,255);
-  ctx.fillRect(x+ww-16,y+wh-16,16,1,0);
-  ctx.fillRect(x+ww-16,y+wh-16,1,16,0);
-  ctx.fillRect(x+ww-11,y+wh-11,5,5,0);
-  ctx.fillRect(x+ww-8,y+wh-8,5,5,255);
-  ctx.fillRect(x+ww-8,y+wh-8,5,1,0);
-  ctx.fillRect(x+ww-8,y+wh-8,1,5,0);
+  box(x+ww-16,y+wh-16,16,16,255);
+  if(active){
+   box(x+ww-13,y+wh-13,7,7,255);
+   box(x+ww-10,y+wh-10,8,8,255);
+  }
  }
- if(tbDrawHit(x,y,ww,24))drawTitle(w);
 }
 // Icons are clipped to the window's content, so a half-scrolled one shows half.
 function drawItems(w,prepared){
@@ -1646,8 +1714,10 @@ function drawClip(w){
  bufAt(16622,stgRead(16621),x,y+20);
 }
 function drawOne(w){
- var k,r,i;if(!stgRead(16896+w*16))return;r=wmRect(w);if(!tbDrawHit(r[0],r[1],r[2],r[3]))return;k=stgRead(16896+w*16+1);if(k<2)buildOrder(w);
+ var k,r,i;if(!stgRead(16896+w*16))return;r=wmRect(w);if(!tbDrawHit(r[0],r[1],r[2]+2,r[3]+2))return;k=stgRead(16896+w*16+1);if(k<2)buildOrder(w);
  if(tbPortPush(r[0],r[1],r[2],r[3],0,0)<0)return;drawFrame(w,k<2);tbPortPop();
+ tbDrawFill(ctx,r[0]+2,r[1]+r[3],r[2],2,0);
+ tbDrawFill(ctx,r[0]+r[2],r[1]+2,2,r[3]-2,0);
  // Info and Clipboard have no scroll bars; their content reaches the frame.
  r=wmRect(w);i=k<2?14:0;if(tbPortPush(r[0]+2,r[1]+24,r[2]-4-i,r[3]-26-i,0,0)<0)return;
  if(k==2)drawInfo(w);else if(k==3)drawClip(w);else{if(tbDrawHit(r[0],r[1]+24,r[2],24))drawHeader(w);drawItems(w,1);}tbPortPop();
@@ -1670,7 +1740,7 @@ function overDisk(x,y){return x>=708&&x<790&&y>=36&&y<110;}
 function overTrash(x,y){return x>=708&&x<790&&y>=500&&y<580;}
 function drawDesk(){
  var x,y,disk,trash,body,ink,screen;
- x=r16(16396);y=r16(16398);disk=0;trash=0;
+ x=r16(16396);y=r16(16398);disk=WM.device==1;trash=WM.device==2;
  // A drag over the Disk or the Trash lights that picture up. Same
  // rectangles dropIcon uses, so the glow is the place the drop lands.
  if(stgRead(16392)==1){
@@ -1825,9 +1895,7 @@ function paint(){
  if(!WM.bounded)tbDamage(0,22,800,578);tbDamageClip();p=tbDrawBounds(0,22,800,578);
  w=p[2]-p[0];h=p[3]-p[1];
  if(w>0&&h>0){
-  // The desktop gray in one patterned copy: even rows 91, odd rows 123.
-  tbScreen(17024);tbRect(17024,0,0,w,h);tbPair32(17064,16711935,16711935);tbInk(17024,91,123);stgWrite(17061,2);
-  tbScreen(17088);tbRect(17088,0,0,w,h);tbPlace(17088,p[0],p[1],1);tbRaster(17024,17088,0);
+  openShade(p[0],p[1],w,h);
  }
  drawDesk();drawWindows();drawDrag();drawDialog();drawAlert();tbPortPop();tbDamageClear();WM.bounded=0;menuMask();
 }
@@ -1850,8 +1918,8 @@ function start(){
  }
  stgWrite(16404,255); // No previous click on a cold desktop.
  ctx.font="8px";ctx.fillStyle="#000000";
- initNames();readCard();fsList();parseList();markKinds();loadDesk();placeGrid();recount();
- if(haveDisk()==0)openWin(0,0,8,34,548,354,0);
+ initNames();readCard();fsList();parseList();markKinds();loadDesk();readLabels();placeGrid();recount();
+ if(haveDisk()==0)openWin(0,0,24,45,552,408,0);
  pickFront();menuMask();
  WM.restored=1;stgWrite(16384,1);stgWrite(16385,1);
 }
