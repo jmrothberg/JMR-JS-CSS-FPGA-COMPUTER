@@ -19,16 +19,24 @@ Games use **one 800 × 600 canvas** with viewport 0. The system menu owns the fi
 
 In Doom, Doom 3D, Quake and Minecraft, use Up/Down or W/S to walk forward and backward. Left/Right turns and A/D strafes. In Minecraft, move the mouse or press I/K to look up and down.
 
+## FPGA machine handoff
+
+Pull this repository’s `main` on the machine that compiles games. Restart the host GUI after pulling so it loads the updated Python compiler. The host compiler now removes redundant JavaScript temporaries and checks. The preview packer recognizes counted loops that bind numbered sprite sheets. No bitstream flash or disk rebuild is needed for this compiler update. Keep the native 800 × 600 KU5P release together (RTL from `66c0074`, bitstream `56734273…`, disk image `d53aa221…`).
+
+**HoloChess hardware test.** [Download the precompiled ZIP and read the card instructions](https://github.com/jmrothberg/Agent_learning/tree/main/games/p800/source/holochess). With the board powered off, copy the unzipped `CHESS.HTM`, `CHESS.ART` and `CHESS.JSH` together to the root of the matching microSD card. F8 **Host file** recompiles HTML and replaces the supplied JSH. Use the three files directly to test this exact build.
+
+The host build matches the ZIP byte for byte and has 1,456 bytes of program memory free. Hardware play remains unverified. Test piece selection, legal move highlights, a pawn move and the computer reply. Record failures with the board version and the action that triggered them.
+
 ## Add games to the disk image
 
-[Agent_learning](https://github.com/jmrothberg/Agent_learning) creates a Chrome preview at `games/<title>.p800.html` and a separate board package in `games/<title>/`. Copy the uppercase `.HTML`, any `.ARTX` and referenced `.WAV` files into [storage/](storage/). The disk builder compiles the game and generates its icon.
+Published [Agent_learning board packages](https://github.com/jmrothberg/Agent_learning/tree/main/games/p800) live in `games/p800/<title>/`. The `source/` folder holds editable originals and test builds. Copy the uppercase `.HTML`, any `.ARTX` and referenced `.WAV` files into [storage/](storage/). The disk builder compiles the game and generates its icon.
 
-From the KU5P project root, replace `doom` and `DOOM` with your game’s folder and filename.
+From the KU5P project root, replace `match-three` and `MATCHTHR` with your game’s folder and filename.
 
 | Task | One line |
 |---|---|
-| Add one file to game storage | `cp ~/Agent_learning/games/doom/DOOM.HTML storage/` |
-| Add a whole game with its artwork and sound | `rsync -a --include='*.HTML' --include='*.ARTX' --include='*.WAV' --exclude='*' ~/Agent_learning/games/doom/ storage/` (replace `doom` with the game folder) |
+| Add one file to game storage | `cp ~/Agent_learning/games/p800/match-three/MATCHTHR.HTML storage/` |
+| Add a whole game with its artwork and sound | `rsync -a --include='*.HTML' --include='*.ARTX' --include='*.WAV' --exclude='*' ~/Agent_learning/games/p800/match-three/ storage/`  |
 | Rebuild the local disk image from storage | `make disk` writes `build/development.img`, replacing its previous contents. |
 
 Write the rebuilt image to the card to apply these changes.

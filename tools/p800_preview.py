@@ -76,7 +76,55 @@ def check_browser_services(code):
                 )
 
 
-def check_game(path, stage, expected_sheets=None, *, full_model_check=False):
+def loop_sheet_indices(code):
+    """Recognize direct sprite assignments in a counted loop over the atlas."""
+    import esprima
+    from functional_model.game_layout import walk
+
+    try:
+        tree = esprima.parseScript(code)
+    except (esprima.Error, RecursionError):
+        return set()
+    indices = set()
+    for loop, _, _ in walk(tree):
+        if loop.type != "ForStatement" or not (loop.init and loop.test and loop.update):
+            continue
+        init, test, step = loop.init, loop.test, loop.update
+        if init.type == "VariableDeclaration" and len(init.declarations) == 1:
+            var, start = init.declarations[0].id, init.declarations[0].init
+        elif init.type == "AssignmentExpression" and init.operator == "=":
+            var, start = init.left, init.right
+        else:
+            continue
+        if (var.type != "Identifier" or not start or start.type != "Literal" or start.value != 0
+                or test.type != "BinaryExpression" or test.operator != "<" or test.left.name != var.name
+                or test.right.type != "Literal" or type(test.right.value) is not int):
+            continue
+        if not ((step.type == "UpdateExpression" and step.operator == "++" and step.argument.name == var.name)
+                or (step.type == "AssignmentExpression" and step.operator == "+="
+                    and step.left.name == var.name and step.right.type == "Literal" and step.right.value == 1)):
+            continue
+        if any((n.type == "AssignmentExpression" and n.left.name == var.name)
+               or (n.type == "UpdateExpression" and n.argument.name == var.name)
+               or (n.type == "VariableDeclarator" and n.id.name == var.name)
+               for n, _, _ in walk(loop.body)):
+            continue
+        for statement in loop.body.body if loop.body.type == "BlockStatement" else [loop.body]:
+            expr = statement.expression
+            if not (expr and expr.type == "AssignmentExpression" and expr.operator == "="
+                    and expr.left.type == "MemberExpression" and not expr.left.computed
+                    and expr.left.property.name == "src"):
+                continue
+            rhs = expr.right
+            if (rhs.type == "BinaryExpression" and rhs.operator == "+" and rhs.left.value == "jmr:spr:"
+                    and rhs.right.type == "Identifier" and rhs.right.name == var.name):
+                # At most 16 sheets. Keep one excess index for the range diagnostic.
+                indices.update(range(min(test.right.value, 17)))
+    return indices
+
+
+def compile_game(path, stage, expected_sheets=None):
+    """Stage the title and check its image before running the hardware model."""
     original = path.read_bytes()
     html = original.decode("utf-8")
     from tools.game_export import prepare_game
@@ -105,6 +153,8 @@ def check_game(path, stage, expected_sheets=None, *, full_model_check=False):
     # and a sibling ARTX, so a second copy of the list in the source is optional.
     names = expected_sheets or declared or []
     literal_handles = set(re.findall(r"""["']jmr:spr:(\d+)["']""", code))
+    if "jmr:spr:" in code:
+        literal_handles.update(map(str, loop_sheet_indices(code)))
     if "jmr:spr:" in code and not literal_handles:
         raise ValueError('Bind each sprite using a quoted literal such as "jmr:spr:0".')
     if len(names) > 16 or any(not re.fullmatch(r"[\w-]+\.png", n, re.ASCII | re.I) for n in names):
@@ -119,7 +169,7 @@ def check_game(path, stage, expected_sheets=None, *, full_model_check=False):
         _, sprites, _ = read_artx(art)
         available = len(sprites)
         stage.with_suffix(".ARTX").write_bytes(art)
-    for n in literal_handles:
+    for n in sorted(literal_handles, key=int):
         if int(n) >= available:
             raise ValueError(f"Sheet handle {n} has no entry in window.JMR_SPR.")
     if names and art is None:
@@ -150,6 +200,11 @@ def check_game(path, stage, expected_sheets=None, *, full_model_check=False):
     report["program_sha256"] = hashlib.sha256(image.data).hexdigest()
     if report["errors"]:
         raise ValueError("\n".join(report["errors"]))
+    return html, art, chunk, image, report
+
+
+def check_game(path, stage, expected_sheets=None, *, full_model_check=False):
+    html, art, chunk, image, report = compile_game(path, stage, expected_sheets)
     # Each preview gets its own writable storage, including the system files.
     for name in ("SYSTEM.SYS", "FINDER.HTML", "FINDER.ARTX", "TOOLBOX.LNK", "TOOLBOX.ROM"):
         copyfile(ROOT / "storage" / name, stage.parent / name)
