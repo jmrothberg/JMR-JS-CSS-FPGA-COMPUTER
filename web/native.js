@@ -1371,7 +1371,7 @@ async function boot() {
     return;
   }
   const params = new URLSearchParams(location.search);
-  const cardUrl = params.get('card') || '../build/development.img';
+  const cardUrl = params.get('card') || '../build/development.img?v=holochess1';
   status(`Loading ${cardUrl}…`);
   const [card, ...library] = await Promise.all([
     fetch(cardUrl).then(r => { if (!r.ok) throw new Error(`${cardUrl}: ${r.status}`); return r.arrayBuffer(); }),
@@ -1384,7 +1384,15 @@ async function boot() {
   setPalette(PAL8, true, 8);
   requestAnimationFrame(loop);
   M.loading = true;
-  try { await startFinder(); } finally { M.loading = false; }
+  try {
+    const game = (params.get('game') || '').toUpperCase();
+    const name = game + '.HTM';
+    if (/^[A-Z0-9_]{1,8}$/.test(game) && disk.find(name)) {
+      await launch(name, 0, 0);
+    } else {
+      await startFinder();
+    }
+  } finally { M.loading = false; }
   screen.focus();
 }
 boot().catch(e => { console.error(e); status(`Boot failed: ${e.message}`, true); });

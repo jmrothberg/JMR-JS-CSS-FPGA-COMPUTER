@@ -2,6 +2,14 @@
 
 The KU5P runs an **800 × 600 Finder desktop** and JavaScript games from microSD. The board has 64 MiB of HyperRAM, including 32 MiB for the JavaScript heap and 16 MiB for full-resolution game artwork.
 
+## Play in Chrome
+
+[Play HoloChess](https://jmrothberg.github.io/JMR-JS-CSS-FPGA-COMPUTER/web/native.html?game=CHESS) · [Browse all microSD games in Finder](https://jmrothberg.github.io/JMR-JS-CSS-FPGA-COMPUTER/web/native.html)
+
+White moves first. Click a piece, then a highlighted square. Choose **Level** for search depth from 1 to 5, **Game → New Game** to restart, or **File → Quit** to return to Finder. In Finder, type **HOLO** and double-click the selected icon.
+
+Both links load the same 64 MiB microSD image. Chrome runs the JavaScript source with the resident Toolbox. The FPGA loads the matching compiled game. [HoloChess source](storage/CHESS.HTML) · [Artwork](storage/CHESS.ARTX) · [Compiled program](storage/CHESS.JSH).
+
 ## Install the matching pair
 
 [Complete package](build/JS_KU5P.zip) · [Bitstream](build/board/js_ku5p.bit) · [microSD image](build/development.img) · [Checksums](build/SHA256SUMS) · [Capabilities](build/capabilities.json).
@@ -21,11 +29,7 @@ In Doom, Doom 3D, Quake and Minecraft, use Up/Down or W/S to walk forward and ba
 
 ## FPGA machine handoff
 
-Pull this repository’s `main` on the machine that compiles games. Restart the host GUI after pulling so it loads the updated Python compiler. The host compiler now removes redundant JavaScript temporaries and checks. The preview packer recognizes counted loops that bind numbered sprite sheets. No bitstream flash or disk rebuild is needed for this compiler update. Keep the native 800 × 600 KU5P release together (RTL from `66c0074`, bitstream `56734273…`, disk image `d53aa221…`).
-
-**HoloChess hardware test.** [Download the precompiled ZIP and read the card instructions](https://github.com/jmrothberg/Agent_learning/tree/main/games/p800/source/holochess). With the board powered off, copy the unzipped `CHESS.HTM`, `CHESS.ART` and `CHESS.JSH` together to the root of the matching microSD card. F8 **Host file** recompiles HTML and replaces the supplied JSH. Use the three files directly to test this exact build.
-
-The host build matches the ZIP byte for byte and has 1,456 bytes of program memory free. Hardware play remains unverified. Test piece selection, legal move highlights, a pawn move and the computer reply. Record failures with the board version and the action that triggered them.
+Pull this repository’s `main` on the machine that compiles games. Restart the host GUI after pulling so it loads the updated Python compiler. The host compiler now removes redundant JavaScript temporaries and checks. The preview packer recognizes counted loops that bind numbered sprite sheets. HoloChess is included in the card image. The matching KU5P release uses RTL from `66c0074`, bitstream `56734273…` and disk image `ebc2a0a7…`. Physical verification of this HoloChess update remains pending.
 
 ## Add games to the disk image
 
