@@ -1700,8 +1700,6 @@ function advanceSearch(board, ply) {
         var x;
         var y;
         var i;
-        var scanY;
-        var scan;
         ctx.save();
         ctx.shadowColor = "rgba(72,231,255,0.45)";
         ctx.shadowBlur = 24;
@@ -1740,13 +1738,6 @@ function advanceSearch(board, ply) {
         ctx.lineWidth = 2;
         ctx.strokeRect(BOARD_X - 5, BOARD_Y - 5, BOARD_SIZE + 10, BOARD_SIZE + 10);
         ctx.globalAlpha = 1;
-        scanY = BOARD_Y + ((state.animationTime * 0.035) % BOARD_SIZE);
-        scan = ctx.createLinearGradient(0, scanY - 15, 0, scanY + 15);
-        scan.addColorStop(0, "rgba(72,231,255,0)");
-        scan.addColorStop(0.5, "rgba(72,231,255,0.11)");
-        scan.addColorStop(1, "rgba(72,231,255,0)");
-        ctx.fillStyle = scan;
-        ctx.fillRect(BOARD_X, scanY - 15, BOARD_SIZE, 30);
         drawCoordinates();
         drawLastMove();
         drawSelectionAndTargets();

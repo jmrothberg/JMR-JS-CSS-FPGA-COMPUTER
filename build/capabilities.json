@@ -84,7 +84,7 @@
   "physical_acceptance": "pending",
   "sha256": {
     "build/board/js_ku5p.bit": "567342733b0889a8bfa75d6f9d1d03fead3f72f2e30d82bb5eede2c74c9c0f1d",
-    "build/development.img": "ebc2a0a7cfae12433df5e6752c41e17e351d742dedbc35db023f83bc51dc778f"
+    "build/development.img": "1ca5a150a07d9784d0daa47aa23472c9e686ac76ac5f3172dc4a8f4c3f69e342"
   },
   "compiler": [
     "packed dynamic RGB styles when no readback is needed",

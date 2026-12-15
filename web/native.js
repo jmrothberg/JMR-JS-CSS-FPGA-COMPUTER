@@ -1371,7 +1371,7 @@ async function boot() {
     return;
   }
   const params = new URLSearchParams(location.search);
-  const cardUrl = params.get('card') || '../build/development.img?v=holochess1';
+  const cardUrl = params.get('card') || '../build/development.img?v=holochess2';
   status(`Loading ${cardUrl}…`);
   const [card, ...library] = await Promise.all([
     fetch(cardUrl).then(r => { if (!r.ok) throw new Error(`${cardUrl}: ${r.status}`); return r.arrayBuffer(); }),

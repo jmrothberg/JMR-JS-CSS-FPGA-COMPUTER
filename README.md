@@ -29,7 +29,7 @@ In Doom, Doom 3D, Quake and Minecraft, use Up/Down or W/S to walk forward and ba
 
 ## FPGA machine handoff
 
-Pull this repository’s `main` on the machine that compiles games. Restart the host GUI after pulling so it loads the updated Python compiler. The host compiler now removes redundant JavaScript temporaries and checks. The preview packer recognizes counted loops that bind numbered sprite sheets. HoloChess is included in the card image. The matching KU5P release uses RTL from `66c0074`, bitstream `56734273…` and disk image `ebc2a0a7…`. Physical verification of this HoloChess update remains pending.
+Pull this repository’s `main` on the machine that compiles games. Restart the host GUI after pulling so it loads the updated Python compiler. The host compiler now removes redundant JavaScript temporaries and checks. The preview packer recognizes counted loops that bind numbered sprite sheets. HoloChess is included in the card image. The matching KU5P release uses RTL from `66c0074`, bitstream `56734273…` and disk image `1ca5a150…`. Physical verification of this HoloChess update remains pending.
 
 ## Add games to the disk image
 

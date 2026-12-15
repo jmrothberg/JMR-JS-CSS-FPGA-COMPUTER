@@ -24,6 +24,27 @@ def check_browser(url):
         game = page.frames[-1]
         game.wait_for_function("window.state && state.board.pieces.length === 32")
 
+        # Empty center squares must stay clear throughout a board sweep.
+        start = game.evaluate("state.animationTime")
+        for offset in range(0, 13200, 400):
+            game.wait_for_function("t => state.animationTime >= t", arg=start + offset)
+            stripe = page.locator("#screen").evaluate("""canvas => {
+                const ctx = canvas.getContext('2d');
+                const pixels = ctx.getImageData(176, 204, 448, 224).data;
+                let consecutive = 0; // Ignore the thin grid lines.
+                for (let y = 0; y < 224; y += 4) {
+                    let cyan = 0;
+                    for (let x = 28; x < 448; x += 56) {
+                        const i = 4 * (448 * y + x);
+                        if (pixels[i] < 140 && pixels[i+1] > 200 && pixels[i+2] > 220) cyan++;
+                    }
+                    consecutive = cyan === 8 ? consecutive + 1 : 0;
+                    if (consecutive >= 3) return true;
+                }
+                return false;
+            }""")
+            assert not stripe, "Cyan stripe across all eight files"
+
         def click(file, rank):
             box = page.locator("#screen").bounding_box()
             x = 204 + (ord(file) - ord("a")) * 56
