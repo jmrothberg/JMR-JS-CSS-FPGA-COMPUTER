@@ -75,8 +75,8 @@
     "native_objects": 960,
     "native_call_slots": 16
   },
-  "programs": 49,
-  "resident_clients": 46,
+  "programs": 50,
+  "resident_clients": 47,
   "routed_slack_ns": {
     "setup": 0.122,
     "hold": 0.01
@@ -84,7 +84,7 @@
   "physical_acceptance": "pending",
   "sha256": {
     "build/board/js_ku5p.bit": "567342733b0889a8bfa75d6f9d1d03fead3f72f2e30d82bb5eede2c74c9c0f1d",
-    "build/development.img": "1ca5a150a07d9784d0daa47aa23472c9e686ac76ac5f3172dc4a8f4c3f69e342"
+    "build/development.img": "da023513618a4acc5fb6dd763d5a031c143a58eb877c220ae759a5cad2f28df8"
   },
   "compiler": [
     "packed dynamic RGB styles when no readback is needed",

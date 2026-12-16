@@ -752,9 +752,18 @@ def finder_labels(pairs: list[tuple[str, bytes]]) -> bytes:
     from tools.compile_js import game_script_blocks
     from tools.game_export import _ADVANCES
 
+    import json
+    catalog = STORAGE_DIR / "submitted.json"
+    submitted = json.loads(catalog.read_text()) if catalog.is_file() else {}
     records = []
     for name, data in pairs:
         if not name.endswith(".HTM") or len(name) > 12 or not name.isascii():
+            continue
+        # Keep a short explicit Finder caption without editing the author's HTML.
+        title = submitted.get(name, {}).get("caption", "")
+        if (title and title.isascii() and title.isprintable() and len(title) <= 14
+                and sum(ord(_ADVANCES[ord(c)-32])-64 for c in title) <= 94):
+            records.append((name, title))
             continue
         for script in game_script_blocks(data.decode("utf-8", "replace")):
             match = re.search(

@@ -4,11 +4,13 @@ The KU5P runs an **800 × 600 Finder desktop** and JavaScript games from microSD
 
 ## Play in Chrome
 
-[Play HoloChess](https://jmrothberg.github.io/JMR-JS-CSS-FPGA-COMPUTER/web/native.html?game=CHESS) · [Browse all microSD games in Finder](https://jmrothberg.github.io/JMR-JS-CSS-FPGA-COMPUTER/web/native.html)
+[Play Bomberman](https://jmrothberg.github.io/JMR-JS-CSS-FPGA-COMPUTER/web/native.html?game=BOMBERMA) · [Play HoloChess](https://jmrothberg.github.io/JMR-JS-CSS-FPGA-COMPUTER/web/native.html?game=CHESS) · [Browse all microSD games in Finder](https://jmrothberg.github.io/JMR-JS-CSS-FPGA-COMPUTER/web/native.html)
 
-White moves first. Click a piece, then a highlighted square. Choose **Level** for search depth from 1 to 5, **Game → New Game** to restart, or **File → Quit** to return to Finder. In Finder, type **HOLO** and double-click the selected icon.
+**Bomberman** uses Enter to start, arrow keys to move, Space to drop a bomb and R to restart. [Download the three card files](https://jmrothberg.github.io/Agent_learning/800png/bomberman/storage.zip). Hardware play remains unverified.
 
-Both links load the same 64 MiB microSD image. Chrome runs the JavaScript source with the resident Toolbox. The FPGA loads the matching compiled game. [HoloChess source](storage/CHESS.HTML) · [Artwork](storage/CHESS.ARTX) · [Compiled program](storage/CHESS.JSH).
+**HoloChess** starts with White. Click a piece, then a highlighted square. Choose **Level** for search depth from 1 to 5, **Game → New Game** to restart, or **File → Quit** to return to Finder. In Finder, type **HOLO** and double-click the selected icon.
+
+The games and Finder load the same 64 MiB microSD image. Chrome runs the JavaScript source with the resident Toolbox. The FPGA loads the matching compiled game. [HoloChess source](storage/CHESS.HTML) · [Artwork](storage/CHESS.ARTX) · [Compiled program](storage/CHESS.JSH).
 
 ## Install the matching pair
 
@@ -29,7 +31,11 @@ In Doom, Doom 3D, Quake and Minecraft, use Up/Down or W/S to walk forward and ba
 
 ## FPGA machine handoff
 
-Pull this repository’s `main` on the machine that compiles games. Restart the host GUI after pulling so it loads the updated Python compiler. The host compiler now removes redundant JavaScript temporaries and checks. The preview packer recognizes counted loops that bind numbered sprite sheets. HoloChess is included in the card image. The matching KU5P release uses RTL from `66c0074`, bitstream `56734273…` and disk image `1ca5a150…`. Physical verification of this HoloChess update remains pending.
+Pull this repository’s `main` on the machine that compiles games. Restart the host GUI after pulling so it loads the updated Python compiler. The host compiler now removes redundant JavaScript temporaries and checks. The preview packer recognizes counted loops that bind numbered sprite sheets. HoloChess is included in the card image. The matching KU5P release uses RTL from `66c0074`, bitstream `56734273…` and disk image `da023513…`. Physical verification of this HoloChess update remains pending.
+
+## Submit from Agent_learning
+
+Choose **Submit** next to a finished 800png game in a local batch room. The host compiler checks the selected package, adds its files and Finder caption to the card, and audits the programs before publication. [Submitted games](storage/submitted.json) use the same card filenames in Finder and in direct web links. Pull this repository’s main branch and restart the simulator for the latest disk.
 
 ## Add games to the disk image
 
