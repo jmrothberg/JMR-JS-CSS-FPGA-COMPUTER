@@ -1371,10 +1371,10 @@ async function boot() {
     return;
   }
   const params = new URLSearchParams(location.search);
-  const cardUrl = params.get('card') || '../build/development.img?v=holochess2';
+  const cardUrl = params.get('card') || '../build/development.img';
   status(`Loading ${cardUrl}…`);
   const [card, ...library] = await Promise.all([
-    fetch(cardUrl).then(r => { if (!r.ok) throw new Error(`${cardUrl}: ${r.status}`); return r.arrayBuffer(); }),
+    fetch(cardUrl, {cache: 'no-cache'}).then(r => { if (!r.ok) throw new Error(`${cardUrl}: ${r.status}`); return r.arrayBuffer(); }),
     ...LIBRARY.map(n => fetch(`../resources/toolbox/${n}`).then(r => { if (!r.ok) throw new Error(`${n}: ${r.status}`); return r.text(); })),
   ]);
   disk.files = readCard(card);
