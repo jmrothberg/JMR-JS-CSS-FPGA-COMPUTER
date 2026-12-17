@@ -1,5 +1,9 @@
 # JMR JavaScript Computer · KU5P Rev C
 
+**Custom A200T D2-A1 / C3** · [Download the 800p update and guide](800p/build/A200T_800p.zip). On December 17, 2026, recovery v1 verified the 31.25 MHz application in slot A, generation 2 (CRC32 `14027144`). Slot B retains the previous 20 MHz image. Cold boot, Finder and input checks are pending.
+
+Keep the existing microSD. For an update, extract the ZIP and follow its README. With power off, set JP1 to **2–3** for the C3 microUSB console. Start the updater, then power on when it says **Waiting for recovery**. Keep power connected until verification and reconfiguration are reported. Power off before restoring **1–2** for keyboard and mouse, then power on. The KU5P flashing instructions below apply only to the KU5P.
+
 The KU5P runs an **800 × 600 Finder desktop** and JavaScript games from microSD. The board has 64 MiB of HyperRAM, including 32 MiB for the JavaScript heap and 16 MiB for full-resolution game artwork.
 
 ## Play in Chrome
