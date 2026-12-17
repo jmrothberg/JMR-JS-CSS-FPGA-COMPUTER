@@ -1,5 +1,11 @@
 # Project agent instructions
 
+## Main only for both boards
+
+- Use the existing checkout at `~/JMR-JS-CSS-FPGA-COMPUTER` on this workstation. Work on `main` for both KU5P (root) and A200T (`800p/`). Keep their latest source, RTL, storage, matching images, packages and documentation together.
+- Do not create feature branches, worktrees, separate clones or pull requests. When asked to update GitHub, reconcile local changes with `origin/main`, preserve unrelated work, commit directly on `main` and push to `origin/main`. Verify the local and GitHub commit IDs match and report anything left unpublished.
+- A published disk image and a physical USB card are separate. Verify the card contents before claiming it is current. Never infer a card write from a Git push or FPGA update.
+
 Follow these project-wide user preferences in every chat:
 
 - [.cursor/rules/single-active-release.mdc](.cursor/rules/single-active-release.mdc)
@@ -7,7 +13,6 @@ Follow these project-wide user preferences in every chat:
 
 Preserve other applicable project and user instructions.
 
-- When I ask to update GitHub, publish directly to the default branch. Work in the existing project directory and skip feature branches and pull requests.
 - Only the local Agent_learning coding model authors or edits games. Import approved HTML and artwork unchanged. Fix shared harness, compiler, runtime or FPGA issues at their source. Return game-specific failures to the local model.
 - Skip performance measurements and benchmarks unless explicitly requested.
 
