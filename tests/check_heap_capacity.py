@@ -51,7 +51,10 @@ if __name__ == "__main__":
         var tail=a.pop(), size=a.length;
     """, dict(end=1023,n=5,tail=1023,size=1023))
     expect_limit("var a=[];a[1023]=17;a[1024]=99;", "array index", 0xF3)
-    expect_limit("var a={};var hold=[a];" + "".join(f"hold[0].p{i}={i};" for i in range(65)), "object", 3)
+    # Objects now seamlessly spill >64 properties into HyperRAM (up to 1024 extra props).
+    compare("var a={};var hold=[a];" + "".join(f"hold[0].p{i}={i};" for i in range(80)) +
+            "var first=hold[0].p0, spill=hold[0].p64, last=hold[0].p79;",
+            dict(first=0, spill=64, last=79))
     # Keep the final property as the only root for a nested object through GC.
     fields = "".join(f"root.p{i}={i};" for i in range(63))
     compare("var root={};" + fields +

@@ -17,6 +17,7 @@ package jmr_value_pkg;
     localparam logic [3:0] V64_KIND_FUNCTION = 4'd7;
     localparam logic [3:0] V64_KIND_ELEMENT = 4'd8;
     localparam logic [3:0] V64_KIND_ENV = 4'd9;
+    localparam logic [3:0] V64_KIND_TYPED = 4'd11; // 10 reserved for VALUE_KIND_RECORD in Python model
 
     function automatic logic v64_is_number(input logic [63:0] v);
         v64_is_number = (v[63:48] != V64_TAG_PREFIX);

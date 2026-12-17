@@ -41,9 +41,13 @@ var SOP=0;var SOPLEN=10462;var SOPCRC=2536932921;
 var SOP_H=["_jmr_sop_indexOf","_jmr_sop_includes","_jmr_sop_lastIndexOf","_jmr_sop_slice","_jmr_sop_substr","_jmr_sop_substring","_jmr_sop_trim","_jmr_sop_replace","_jmr_sop_join","_jmr_sop_charAt","_jmr_sop_charCodeAt","_jmr_sop_startsWith","_jmr_sop_endsWith","_jmr_sop_toUpperCase","_jmr_sop_toLowerCase","_jmr_sop_split","_jmr_sop_localeCompare","_jmr_sop_parseInt","_jmr_sop_parseFloat","_jmr_sop_Number","_jmr_sop_trunc","_jmr_sop_sign","_jmr_sop_imul","_jmr_sop_clz32","_jmr_sop_isInteger","_jmr_sop_isFinite","_jmr_sop_isNaN","_jmr_sop_isSafeInteger"];
 var SOP_A=[2,2,2,2,2,2,0,2,1,1,1,2,2,0,0,2,1];
 function rtLen(b){var n=b&1?(b&2?20308:18459):(b&2?10927:0);if(b&4)n=n+13018;if(b&8)n=n+SOPLEN;return n;}
-function rtBits(n){for(var b=0;b<16;b++)if((b&6)!==4&&rtLen(b)===n)return b;return -1;}
+// Must match the checked library lengths in COMPILER.HTML.
+function gameLen(b){return (b&32?9840:0)+(b&64?14174:0)+(b&128?5876:0);}
+function rtBits(n){for(var g=0;g<256;g+=32)for(var b=0;b<16;b++)if((b&6)!==4&&rtLen(b)+gameLen(g)===n)return b|g;return -1;}
+var gameBits=0,gameStart=0;
+// Game helpers use the standard library, but never rewrite their own indexing.
+function sopVisible(i){var off=tOff(i);return off<1048576||off>=gameStart;}
 function sopFind(i,a,z){if(tKind(i)!==K_ID)return -1;var n=tLen(i),o=tOff(i),k,j,t;for(k=a;k<z;k++){t=SOP_H[k];if(t.length-9!==n)continue;j=0;while(j<n&&_sb(o+j)===strByte(t,j+9))j++;if(j===n)return k;}return -1;}
-function sopDot(i){if(!isOp(i+1,33)||!isOp(i+3,26))return -1;if(jsonTokenEq(i,"Math"))return sopFind(i+2,20,24);if(jsonTokenEq(i,"Number"))return sopFind(i+2,24,28);return -1;}
 var spanN = 0;
 var vLen = 0;
 var cSpan = -1;
@@ -329,6 +333,11 @@ function layout() {
   IMG_OFF = TOK_OFF;                      // the image later overwrites tokens
   OPS_OFF = TOK_OFF + tokN * TOK_STRIDE;
   if(OPS_OFF<IMG_OFF+131072)OPS_OFF=IMG_OFF+131072;
+  // Keep the scratch partition identical to COMPILER.HTML on both passes.
+  if(LINK_MODE&&(rtBits(JSON_LEN)&224)){
+    var space=JSON_OFF-768-OPS_OFF-(CREC_MAX+1)*12-29952-49152;
+    OPS_MAX=Math.min(OPS_MAX,Math.max(20480,Math.floor(space/4)));
+  }
   CREC_OFF = OPS_OFF + OPS_MAX * 4;
   NIDX_OFF = CREC_OFF + (CREC_MAX + 1) * 12;
   // Both stages share staging RAM with tokens and optional runtime source.
@@ -549,7 +558,7 @@ function internSw() {
   SW_NI = i;
   return i;
 }
-function natInit(){var data="\u001aQ5\u0018\u0004Pk< \u0004*B2(\u0004[p\"\b\u0003WR$\u0010\u0003\u0004>\u0013\u0018\u0003\u0005>\u0013 \u0003\r\n*(\u0003H6(0\u0003\u000b\u0006\u0018P\u0003\u0012&\u001d`\u00031G!h\u0003kD\"p\u0003~h\u001bx\u0003\u0003X\u001aX\u0003Y%\u001c\u0010\u0004\b./\b\u00043\u001a\u001e\u0000\u0004y|!8\u0003q6\u0014@\u0003\u000b\u0000$H\u0003\u0018\u0018<\u0018\u0002\f\u0002\u001c`\u00027\u000eP0\u0001,\u0011 X\u0000\\\u0011\u001ch\u0002 >,\u0018\u0000EO8@\u0001\u001ek h\u0000\fm `\u0000et\u0014x\u0002+\u0000Q(\u0001w\u0013q \u0002\u0007\u0014!\u0010\u0000\u000b\u0019] \u0001}-!(\u00006A!\u0018\u00022D5x\u0001NG\u0011H\u0001\u0006V\u001d \u0000BYQ8\u0002&h%x\u0000vh%\u0000\u0003-uY0\u00029\u0004\u0016\u0010\u0002G\u0006.h\u0001Z\u001a\u0016@\u0000F\u001b*P\u0000J\u001eN \u0002Y\"\"p\u0002L0j(\u0002#6.H\u0002-<*8\u0001=I2\u0000\u00004RZ\b\u0001Id.p\u0000Ml\u0016\b\u0000\u0011m\u001a@\u0002;r\u0016P\u00015\u0002\u001f0\u0000\r\u0003\u0017\b\u0002M\u0005[\u0010\u00018\u0011WX\u0001\u000f\u0012\u0017P\u0002U\u001b_\u0000\u0002\u001f-+`\u0001kI_\u0000\u0001MLC\u0018\u0001-\\/\u0000\u0000T\\3p\u0001!_\u001fH\u0000\u0011c\u001bX\u0002@eg\u0018\u0001&|'8\u0000T7\u000e0\u0004\u001e\u0019\u00190\u0004Q+&\b\u0002,G1\b\u0002";nNat=78;for(var i=0;i<nNat;i++){var v=0;var mul=1;for(var j=0;j<5;j++){v+=strByte(data,i*5+j)*mul;mul*=128;}_w32(NAT_OFF+i*4,v);}}
+function natInit(){var data="-\\/\u0000\u0000Ml\u0016\b\u0000\u0007\u0014!\u0010\u0000 >,\u0018\u0000\u0006V\u001d \u0000}-!(\u00005\u0002\u001f0\u0000&|'8\u0000Z\u001a\u0016@\u0000!_\u001fH\u0000F\u001b*P\u0000,\u0011 X\u0000\fm `\u0000\u001ek h\u0000Id.p\u0000&h%x\u0000kI_\u0000\u00014RZ\b\u0001M\u0005[\u0010\u0001@eg\u0018\u0001\u000b\u0019] \u0001+\u0000Q(\u00017\u000eP0\u0001-<*8\u0001EO8@\u0001NG\u0011H\u0001;r\u0016P\u00018\u0011WX\u0001\u001f-+`\u0001G\u0006.h\u0001T\\3p\u00012D5x\u0001U\u001b_\u0000\u0002\r\u0003\u0017\b\u00029\u0004\u0016\u0010\u00026A!\u0018\u0002w\u0013q \u0002L0j(\u0002-uY0\u0002BYQ8\u0002\u0011m\u001a@\u0002#6.H\u0002\u000f\u0012\u0017P\u0002\u0011c\u001bX\u0002\f\u0002\u001c`\u0002\\\u0011\u001ch\u0002Y\"\"p\u0002et\u0014x\u0002vh%\u0000\u0003[p\"\b\u0003WR$\u0010\u0003\u0004>\u0013\u0018\u0003\u0005>\u0013 \u0003\r\n*(\u0003H6(0\u0003y|!8\u0003q6\u0014@\u0003\u000b\u0000$H\u0003\u000b\u0006\u0018P\u0003\u0003X\u001aX\u0003\u0012&\u001d`\u00031G!h\u0003kD\"p\u0003~h\u001bx\u00033\u001a\u001e\u0000\u0004\b./\b\u0004*B2(\u0004T7\u000e0\u0004Pk< \u0004\u001aQ5\u0018\u0004Y%\u001c\u0010\u0004\u0012\u001a!8\u0004A# @\u0004[\u001f!H\u0004]\u0017%P\u0004\f!$X\u0004&\u001d%`\u0004L\f*h\u0004\u0012\u0005!p\u0004W4 x\u0004~f \u0000\u0005^R*\b\u0005fN*\u0010\u0005C)%\u0018\u0005A3' \u0005\nR)(\u0005ohA0\u0005^^?8\u0005,93@\u0005\"GPH\u0005{9(P\u0005\u0010[&X\u0005z$-`\u0005\u0005)+h\u0005\u0000M-p\u0005\u000bQ+x\u0005~b2\u0000\u0006\u007f(0\b\u0006\u001e\u0019\u00190\u0004\u0018\u0018<\u0018\u0002=I2\u0000\u0000MLC\u0018\u0001J\u001eN \u0002Q+&\b\u0002,G1\b\u0002";nNat=105;for(var i=0;i<nNat;i++){var v=0;var mul=1;for(var j=0;j<5;j++){v+=strByte(data,i*5+j)*mul;mul*=128;}_w32(NAT_OFF+i*4,v);}}
 function natLookup(h, l) {
   var i = 0;
   var o = 0;
@@ -775,19 +784,146 @@ function argList() {
   eatOp(27);
   return n;
 }
+function nativeCall(ni){
+  if(ni!==internText("Math.hypot")){emit(O_CALLN,ni,argList());return;}
+  eatOp(26);
+  var n=0;
+  while(!isOp(ti,27)&&tKind(ti)!==K_EOF){
+    expr();n++;
+    if(n>1)emit(O_CALLN,ni,2);
+    if(!isOp(ti,32))break;
+    ti++;
+  }
+  eatOp(27);
+  if(!n)emit(O_LOADC,crecVal(0),0);
+  if(n===1)emit(O_CALLN,internText("Math.abs"),1);
+}
 function bareCall(ni) {
   var argc = 0;
+  if(gameAliases.length&&tOff(ti-1)<1048576){
+    for(var a=0;a<gameAliases.length;a+=2)if(gameAliases[a]===ni){
+      nativeCall(gameAliases[a+1]);return;
+    }
+  }
   if (!(inFn && locAny(ni)) && (fnFind(ni) >= 0 || natIdOf(ni) >= 0)) {
     argc = argList();
     emit(O_CALLN, ni, argc);
     return;
   }
-  var k = SOP && tOff(ti - 1) < 1048576 && !(inFn && locAny(ni)) ? sopFind(ti - 1, 17, 20) : -1;
+  var k = SOP && sopVisible(ti-1) && !(inFn && locAny(ni)) ? sopFind(ti - 1, 17, 20) : -1;
   if (k >= 0) { argc = argList(); if (k === 19 && argc === 0) { emit(O_LOADC, crecVal(0), 0); } else { emit(O_CALLN, internText(SOP_H[k]), argc); } return; }
   var gs=nGs;var op=loadVar(ni);
   argc = argList();
   if(specialName(ni)===3 && gs<nGs && _r32(GS_OFF+gs*8)%16777216===op)_w32(GS_OFF+gs*8,op+(argc?33:32)*16777216);
   emit(O_CALLVAL, argc, 0);   // argc is arg0 (RTL reads opw[23:8])
+}
+function bufferConstructor(i) {
+  var width=0,sign=0;
+  if(jsonTokenEq(i,"Uint8Array"))width=1;
+  if(jsonTokenEq(i,"Uint16Array")||jsonTokenEq(i,"Int16Array"))width=2;
+  if(jsonTokenEq(i,"Uint32Array")||jsonTokenEq(i,"Int32Array")||jsonTokenEq(i,"Float32Array"))width=4;
+  if(!width)return 0;
+  sign=_sb(tOff(i))===73?1:0;
+  ti=i+1;
+  var count=argList();
+  if(count>1){perr=i+1;return 1;}
+  if(!count)emit(O_LOADC,crecVal(0),0);
+  emit(O_LOADC,crecVal(width),0);
+  emit(O_LOADC,jsonTokenEq(i,"Float32Array")?crecLiteral(CK_NULL,0):crecLiteral(CK_BOOL,sign),0);
+  emit(O_CALLN,internText("_ku_buffer"),3);
+  lvKind=0;return 1;
+}
+var gameAliases=[],gameBindings=[];
+var gameCaches=[],needKeyText=0,gameContexts=[];
+function sameId(i,j){
+  if(tKind(i)!==K_ID||tKind(j)!==K_ID||tLen(i)!==tLen(j))return 0;
+  var a=tOff(i),b=tOff(j);
+  for(var n=0;n<tLen(i);n++)if(_sb(a+n)!==_sb(b+n))return 0;
+  return 1;
+}
+// Only specialize a private empty record used as table[k] with one local
+// integer key. Escapes, shadowing and later key assignments disable it.
+function scanCache(pos,start){
+  var key=-1,decl=-1,j;
+  for(j=start;j<tokN;j++){
+    if(j===pos||!sameId(j,pos))continue;
+    if(j<pos||!isOp(j+1,34)||tKind(j+2)!==K_ID||!isOp(j+3,35)||isOp(j+4,26))return;
+    if(key<0)key=j+2;
+    else if(!sameId(j+2,key))return;
+  }
+  if(key<0)return;
+  for(j=start;j<tokN;j++){
+    if(!sameId(j,key))continue;
+    if(j>1&&isOp(j-1,34)&&sameId(j-2,pos)&&isOp(j+1,35))continue;
+    if(decl>=0||j>key||!isKw(j-1,0)||!isOp(j+1,24)||tKind(j+2)!==K_ID||
+       !isOp(j+3,36)||tKind(j+4)!==K_NUM||!isOp(j+5,28))return;
+    decl=j;
+  }
+  if(decl>=0)gameCaches.push(internSrc(tOff(pos),tLen(pos)));
+}
+function cacheName(ni){
+  for(var i=0;i<gameCaches.length;i++)if(gameCaches[i]===ni)return 1;
+  return 0;
+}
+function drawingContext(i){
+  if(i<0||tKind(i)!==K_ID||(i>0&&isOp(i-1,33)))return 0;
+  for(var n=0;n<gameContexts.length;n++)if(sameId(i,gameContexts[n]))return 1;
+  return 0;
+}
+function cacheIndex(){
+  var key=internSrc(tOff(ti+1),tLen(ti+1));
+  loadVar(key);emit(O_LOADC,crecVal(0),0);emit(O_LT,0,0);emit(O_NOT,0,0);
+  var neg=emit(O_JF,0,0);
+  loadVar(key);emit(O_LOADC,crecVal(1024),0);emit(O_LT,0,0);
+  var high=emit(O_JF,0,0);
+  emit(O_GETP,internText("@dense"),0);loadVar(key);
+  var done=emit(O_JUMP,0,0);
+  patchA0(neg,nOps);patchA0(high,nOps);
+  var text=internText("_jmr_json_stringCoerceNative");
+  if(fnFind(text)<0)needKeyText=2;
+  loadVar(key);emit(O_CALLN,text,1);patchA0(done,nOps);
+  ti+=3;
+}
+// Bind only simple top-level aliases used exclusively in later direct calls.
+// Resolving them before function bodies keeps the normal direct-call opcode.
+function scanGameAliases(){
+  var depth=0,j,ni,fn,k,used,start=0;
+  while(start<tokN&&tOff(start)>=1048576)start++;
+  for(var i=start;i+3<tokN;i++){
+    if(tOff(i)>=1048576)continue;
+    // Restrict drawing helpers to a named context, not unrelated methods.
+    if((gameBits&96)&&jsonTokenEq(i,"getContext")&&isOp(i+1,26)){
+      for(j=i-1;j>start&&!isOp(j,28)&&!isOp(j,30)&&!isOp(j,31);j--){
+        if(isOp(j,24)){if(tKind(j-1)===K_ID)gameContexts.push(j-1);break;}
+      }
+    }
+    if(isOp(i,30))depth++;
+    if(isOp(i,31))depth--;
+    if(depth)continue;
+    if(isKw(i,0)&&tKind(i+1)===K_ID&&isOp(i+2,24)&&isOp(i+3,30)&&isOp(i+4,31)&&isOp(i+5,28))scanCache(i+1,start);
+    if(i<start+3||!jsonTokenEq(i,"Math")||!isOp(i+1,33)||!isOp(i-1,24)||tKind(i-2)!==K_ID)continue;
+    if(!(isKw(i-3,0)||isKw(i-3,1)||isKw(i-3,2)||isOp(i-3,32)))continue;
+    if(!isOp(i+3,28)&&!isOp(i+3,32))continue;
+    ni=internSrc(tOff(i-2),tLen(i-2));used=0;
+    for(j=start;j<tokN;j++){
+      if(j===i-2||!sameId(j,i-2)||isOp(j-1,33))continue;
+      if(j<i||!isOp(j+1,26)){used=0;break;}
+      used=1;
+    }
+    if(!used)continue;
+    fn=-1;
+    if(fn<0&&natLookup(dotHash(tOff(i),4,tOff(i+2),tLen(i+2)),5+tLen(i+2))>=0)fn=internDot(tOff(i),4,tOff(i+2),tLen(i+2));
+    if(fn>=0){gameAliases.push(ni);gameAliases.push(fn);gameBindings.push(i);}
+  }
+}
+function gameMethod(i){
+  if((gameBits&32)&&jsonTokenEq(i,"fill")&&!drawingContext(i-2))return internText("_ku_bufferFill");
+  if((gameBits&64)&&drawingContext(i-2)){
+    if(jsonTokenEq(i,"createLinearGradient"))return internText("_ku_gradient");
+    if(jsonTokenEq(i,"createRadialGradient"))return internText("_ku_radial");
+    if(jsonTokenEq(i,"fillRect"))return internText("_ku_fillRect");
+  }
+  return -1;
 }
 function primary() {
   var k = tKind(ti);
@@ -810,6 +946,7 @@ function primary() {
     if (tSub(ti) === 11) {                       // new Foo(...)
       ti = ti + 1;
       if (tKind(ti) === K_ID) {
+        if((gameBits&32)&&tOff(ti)<1048576&&bufferConstructor(ti))return;
         ni = internSrc(tOff(ti), tLen(ti));
         ti = ti + 1;
         if (natIdOf(ni) >= 0) { emit(O_CALLN, ni, argList()); }
@@ -856,14 +993,28 @@ function primary() {
         return;
       }
     }
-    if(SOP && tOff(ti) < 1048576 && sopDot(ti) >= 0){ni=internText(SOP_H[sopDot(ti)]);ti=ti+3;emit(O_CALLN,ni,argList());lvKind=0;return;}
+    if(isOp(ti+1,33)&&tOff(ti)<1048576){
+      for(var binding=0;binding<gameBindings.length;binding++)if(ti===gameBindings[binding]){
+        ti+=3;emit(O_LOADC,crecVal(0),0);return;
+      }
+      // Parameters and local variables take precedence over game built-ins.
+      if(inFn&&isOp(ti+3,26)&&(jsonTokenEq(ti,"Math")||jsonTokenEq(ti,"Number")||jsonTokenEq(ti,"performance"))&&
+         locAny(internSrc(tOff(ti),tLen(ti)))){
+        loadVar(internSrc(tOff(ti),tLen(ti)));
+        ni=prepMethod(internSrc(tOff(ti+2),tLen(ti+2)),1);
+        ti+=3;emit(O_CALLM,ni,argList());lvKind=0;return;
+      }
+      if(jsonTokenEq(ti,"performance")&&jsonTokenEq(ti+2,"now")&&isOp(ti+3,26)){
+        ti+=3;emit(O_CALLN,internText("Date.now"),argList());lvKind=0;return;
+      }
+    }
     if(JSON_LEN && jsonCall(ti)){ni=jsonHelper(jsonCall(ti));ti=ti+3;emit(O_CALLN,ni,argList());return;}
     if (isOp(ti + 1, 33) && (tKind(ti + 2) === K_ID) && isOp(ti + 3, 26)) {
       if (!jsonTokenEq(ti,"localStorage") && natLookup(dotHash(tOff(ti), tLen(ti), tOff(ti + 2), tLen(ti + 2)),
                     tLen(ti) + tLen(ti + 2) + 1) >= 0) {
         ni = internDot(tOff(ti), tLen(ti), tOff(ti + 2), tLen(ti + 2));
         ti = ti + 3;
-        emit(O_CALLN, ni, argList());
+        nativeCall(ni);
         return;
       }
       if (tLen(ti) === 6 && _sb(tOff(ti)) === 119 && _sb(tOff(ti) + 1) === 105
@@ -939,8 +1090,15 @@ function postfix(hold) {
         jf = emit(O_JF, 0, 0);
       }
       ni = internSrc(tOff(ti + 1), tLen(ti + 1));
+      if((gameBits&64)&&!opt&&isOp(ti+2,24)&&tOff(ti)<1048576&&drawingContext(ti-1)&&
+         (jsonTokenEq(ti+1,"globalAlpha")||jsonTokenEq(ti+1,"globalCompositeOperation"))){
+        k=internText(jsonTokenEq(ti+1,"globalAlpha")?"_ku_alpha":"_ku_composite");
+        emit(O_DUP,0,0);ti+=3;expr();emit(O_CALLN,k,2);emit(O_SETP,ni,0);lvKind=0;return;
+      }
       if (isOp(ti + 2, 26)) {                    // o.m(args)
-        k = SOP && tOff(ti + 1) < 1048576 && !_gr(NIDX_OFF + ni * 8 + 6) ? sopFind(ti + 1, 0, 17) : -1;
+        k = (gameBits&96)&&tOff(ti)<1048576 ? gameMethod(ti+1) : -1;
+        if(k>=0){ti+=2;n=argList();emit(O_CALLN,k,n+1);if(opt)patchA0(jf,nOps);lvKind=0;continue;}
+        k = SOP && sopVisible(ti+1) && !_gr(NIDX_OFF + ni * 8 + 6) ? sopFind(ti + 1, 0, 17) : -1;
         ti = ti + 2;
         if (k >= 0) { n = argList(); if (n <= SOP_A[k]) { emit(O_CALLN, internText(SOP_H[k]), n + 1); } else { emit(O_CALLM, ni, n); } }
         else { emit(O_CALLM, prepMethod(ni), argList()); }
@@ -956,11 +1114,16 @@ function postfix(hold) {
       continue;
     }
     if (isOp(ti, 34)) {                          // a[i]
-      ti = ti + 1;
-      expr();
-      eatOp(35);
-      if (isAssignAhead() || (hold && !isOp(ti,33) && !isOp(ti,34) && !isOp(ti,26))) { lvKind = 3; return; }
-      emit(O_AGET, 0, 0);
+      k=(gameBits&32)&&tOff(ti)<1048576?4:3;
+      if(gameCaches.length&&lvKind===1&&cacheName(lvName)&&tOff(ti)<1048576){
+        cacheIndex();k=3;
+      }else{
+        ti = ti + 1;
+        expr();
+        eatOp(35);
+      }
+      if (isAssignAhead() || (hold && !isOp(ti,33) && !isOp(ti,34) && !isOp(ti,26))) { lvKind = k; return; }
+      indexRead(k);
       lvKind = 0;
       continue;
     }
@@ -981,16 +1144,19 @@ function isAssignAhead() {
   if (isOp(ti, 12) || isOp(ti, 13) || isOp(ti, 14) || isOp(ti, 15) || isOp(ti, 16)) { return 1; }
   return 0;
 }
+// Kind 4 uses the same indexed dispatch as host-built packed programs.
+function indexRead(k){if(k===4)emit(O_CALLN,internText("_ku_fetch"),2);else emit(O_AGET,0,0);}
+function indexWrite(k){if(k===4)emit(O_CALLN,internText("_ku_put"),3);else emit(O_ASET,0,0);}
 function emitUpdate(kind,name,dec,pre,hold){
  if(kind===1){if(!pre&&!hold)emit(O_DUP,0,0);emit(O_LOADC,crecVal(1),0);emit(dec?O_SUB:O_ADD,0,0);if(pre&&!hold)emit(O_DUP,0,0);storeVar(name);if(hold)voided=1;return;}
- if(kind!==2 && kind!==3){if(!perr)perr=ti+1;return;}
+ if(kind!==2 && kind!==3 && kind!==4){if(!perr)perr=ti+1;return;}
  if(hold)pre=1;
  var obj=internText("@update_obj");var old=internText("@update_old");var idx=0;
  if(kind===2){emit(O_DUP,0,0);emit(O_GETP,name,0);}
- else{idx=internText("@update_idx");emit(O_STOREV,idx,1);emit(O_DUP,0,0);emit(O_STOREV,obj,1);emit(O_LOADV,idx,1);emit(O_LOADV,obj,1);emit(O_LOADV,idx,1);emit(O_AGET,0,0);}
- emit(O_STOREV,old,1);if(kind===3)emit(O_STOREV,idx,1);emit(O_STOREV,obj,1);
- if(!pre)emit(O_LOADV,old,1);emit(O_LOADV,obj,1);if(kind===3)emit(O_LOADV,idx,1);emit(O_LOADV,old,1);
- emit(O_LOADC,crecVal(1),0);emit(dec?O_SUB:O_ADD,0,0);emit(kind===2?O_SETP:O_ASET,kind===2?name:0,0);if(!pre)emit(O_POP,0,0);
+ else{idx=internText("@update_idx");emit(O_STOREV,idx,1);emit(O_DUP,0,0);emit(O_STOREV,obj,1);emit(O_LOADV,idx,1);emit(O_LOADV,obj,1);emit(O_LOADV,idx,1);indexRead(kind);}
+ emit(O_STOREV,old,1);if(kind>=3)emit(O_STOREV,idx,1);emit(O_STOREV,obj,1);
+ if(!pre)emit(O_LOADV,old,1);emit(O_LOADV,obj,1);if(kind>=3)emit(O_LOADV,idx,1);emit(O_LOADV,old,1);
+ emit(O_LOADC,crecVal(1),0);emit(dec?O_SUB:O_ADD,0,0);if(kind===2)emit(O_SETP,name,0);else indexWrite(kind);if(!pre)emit(O_POP,0,0);
 }
 function unary(){
  if(isOp(ti,40)){ti++;unary();emit(O_LOADC,crecVal(-1),0);emit(160,0,0);lvKind=0;return;}
@@ -1002,7 +1168,7 @@ function unary(){
  postfix(0);
  if(isOp(ti,8)||isOp(ti,9)){var d2=isOp(ti,9);ti++;k=tKind(ti);emitUpdate(lvKind,lvName,d2,0,top&&(k===K_EOF||k===K_ID||k===K_KEY||k===K_NUM||k===K_STR||isOp(ti,28)||isOp(ti,27)||isOp(ti,31)||isOp(ti,32)));lvKind=0;}
  if(lvKind===2 && !isAssignAhead()){emit(O_GETP,lvName,0);lvKind=0;}
- else if(lvKind===3 && !isAssignAhead()){emit(O_AGET,0,0);lvKind=0;}
+ else if(lvKind>=3 && !isAssignAhead()){indexRead(lvKind);lvKind=0;}
 }
 function opPrec(s) {
   if (s === 19 || s === 20 || s === 21) { return 11; }
@@ -1093,7 +1259,7 @@ function expr() {
     expr();
     if (k === 1) { storeVar(nm); if (ok) { voided = 1; } else { loadVar(nm); } }
     else if (k === 2) { emit(O_SETP, nm, 0); }
-    else { emit(O_ASET, 0, 0); }
+    else { indexWrite(k); }
     lvKind = 0;
     return;
   }
@@ -1109,11 +1275,11 @@ function expr() {
       lvKind = 0;
       return;
     }
-    if(k===3){
+    if(k===3||k===4){
       var ix=internText("@update_idx");var ob=internText("@update_obj");
       emit(O_STOREV,ix,1);emit(O_DUP,0,0);emit(O_STOREV,ob,1);
-      emit(O_LOADV,ix,1);emit(O_LOADV,ob,1);emit(O_LOADV,ix,1);emit(O_AGET,0,0);
-      expr();emitBinOp(s);emit(O_ASET,0,0);lvKind=0;return;
+      emit(O_LOADV,ix,1);emit(O_LOADV,ob,1);emit(O_LOADV,ix,1);indexRead(k);
+      expr();emitBinOp(s);indexWrite(k);lvKind=0;return;
     }
     if (k !== 1) { if (perr === 0) { perr = ti; } return; }
     expr();
@@ -1275,6 +1441,9 @@ function varDecl() {
     ti = ti + 1;
     declAdd(ni);
     if (isOp(ti, 24)) { ti = ti + 1; expr(); } else { emit(O_LOADC, crecNone(), 0); }
+    if(gameCaches.length&&!inFn&&cacheName(ni)){
+      emit(O_DUP,0,0);emit(O_MKARR,0,0);emit(O_SETP,internText("@dense"),0);emit(O_POP,0,0);
+    }
     if (inFn) {
       locAdd(ni);
       if (locFind(ni) < 0) { storeVar(ni); } else { emit(O_LETV, ni, 1 + ((locFind(ni) & 31) + 1) * 2); }
@@ -1436,7 +1605,7 @@ function prescanFns(){
  scanFns(0);
  for(var i=0;i+2<tokN;i++)if(isGetId(i)&&tKind(i+1)===K_ID&&isOp(i+2,26))_gw(NIDX_OFF+internSrc(tOff(i+1),tLen(i+1))*8+6,1);
 }
-function prepMethod(ni){if(!_gr(NIDX_OFF+ni*8+6))return ni;emit(O_DUP,0,0);emit(O_GETP,ni,1);CALLREF=1;return ni+32768;}
+function prepMethod(ni,local){if(!local&&!_gr(NIDX_OFF+ni*8+6))return ni;emit(O_DUP,0,0);emit(O_GETP,ni,1);CALLREF=1;return ni+32768;}
 function hoistFns(){scanFns(2);scanFns(3);}
 function locAny(ni){for(var i=0;i<locBase+nLoc;i++)if(_r16(LOC_OFF+i*2)===ni)return 1;return 0;}
 function skipPat(t) {
@@ -1872,6 +2041,7 @@ function compileAllClasses() {
 function parse() {
   internThis();
   internArg();
+  scanGameAliases();
   prescanFns();
   if(over)return 11;
   compileAllClasses();
@@ -1889,7 +2059,7 @@ function parse() {
   return 0;
 }
 function runtimeResolve(){
- NEED_RUNTIME=0;
+ NEED_RUNTIME=needKeyText;
  for(var i=0;i<nGs;i++){var o=GS_OFF+i*8;if(_r16(o+6)===65535)continue;var ni=_r16(o+4),kind=specialName(ni),raw=_r32(o),idx=raw%16777216;
  if(kind<3||opCode(idx)!==O_LOADV||gsShadow(o)||fnFind(ni)>=0)continue;
  var assigned=0;for(var k=0;k<nOps;k++)if(opCode(k)===O_LETV&&opA0(k)===ni&&opA1(k)===0)assigned=1;
@@ -1938,6 +2108,8 @@ function stageFile(mode){var path=mode===0?"COMPIL2.JSH":"COMPILER.JSH";var ptr=
 function stageManifest(){var path="COMPILE.LNK";var ptr=LINK_OFF+8176;for(var i=0;i<path.length;i++)_gw(ptr+i,strByte(path,i));_gw(ptr+path.length,0);if(fsRead(ptr,0,stageScratch,29)!==28)return 0;if(_r32(stageScratch)!==1129136970 || _r32(stageScratch+4)!==2982221407 || linkCrc(stageScratch,24)!==_r32(stageScratch+24))return 0;stage1Bytes=_r32(stageScratch+8);stage1Crc=_r32(stageScratch+12);stage2Bytes=_r32(stageScratch+16);stage2Crc=_r32(stageScratch+20);return stage1Bytes>0&&stage1Bytes<262144&&stage2Bytes>0&&stage2Bytes<262144;}
 cmpShow("translating",0);st=16;var hand=_r32(84);_w32(84,0);JSON_LEN=_r16(88);if(JSON_LEN)JSON_OFF=LINK_OFF-JSON_LEN;hasArt=_gr(90);LINK_MODE=_gr(91);spanN=_r16(HDR_SPAN_N);tokN=_r32(HDR_TOK_N);if(LINK_MODE)OPS_MAX=29696;
 if(hand===2982221407 && rtBits(JSON_LEN)>=0 && hasArt<=1 && (LINK_MODE===0 || LINK_MODE===2) && spanN<=4096 && tokN<=TOK_MAX && TOK_OFF+tokN*TOK_STRIDE<=JSON_OFF && linkCrc(TOK_OFF,tokN*TOK_STRIDE)===_r32(92)){st=0;SOP=rtBits(JSON_LEN)&8;
+  gameBits=rtBits(JSON_LEN)&224;
+  gameStart=1048576+JSON_LEN-gameLen(gameBits);
   layout();
   BRK_OFF = FSTY_OFF + NAME_MAX * 4;
   POOL_OFF = BRK_OFF + 1024;

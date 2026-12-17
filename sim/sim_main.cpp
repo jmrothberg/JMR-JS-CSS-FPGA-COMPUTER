@@ -658,7 +658,8 @@ static const char* vm_sname(unsigned s) {
         // NUMBER. Missing entries print `sname=?` and cost debugging time.
         "S_V64_SLICE","S_V64_SORT","S_FB_SYNC","S_V64_DISPATCH",
         // V1.5 standalone compile: one state for the whole memory ABI.
-        "S_CSRAM","S_V64_MOUSE_PROP","S_UI_PROP","S_FS","S_V64_KEYS","S_V64_BYTESTRING","S_V64_CALLREF"
+        "S_CSRAM","S_V64_MOUSE_PROP","S_UI_PROP","S_FS","S_V64_KEYS","S_V64_BYTESTRING","S_V64_CALLREF",
+        "S_V64_MATH","S_V64_HHEAP"
     };
     if (s < (unsigned)(sizeof(N) / sizeof(N[0]))) return N[s];
     return "?";

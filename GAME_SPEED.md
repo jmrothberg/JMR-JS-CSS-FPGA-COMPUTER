@@ -2,6 +2,33 @@
 
 The disk contains 25 JavaScript games, four game demos and a graphics demo. All use one 800 × 600 canvas. Finder owns the top 22 rows. The three BASIC games run inside the terminal.
 
+## Shared rendering and compiler checks
+
+The KU5P bitstream with SHA-256 prefix `0365efa5` executes the new math commands. The full CPU simulation exercised nested trigonometry, the hill projection formula and scaled distances. The initial game traces showed time in memory allocation, property lookup and media drawing. The sampled sections showed no stalled math instruction or HyperRAM overflow transaction. A trace covers only the inputs and frames exercised.
+
+A single RGBA style can select the extended Canvas renderer for a whole script. The host compiler decodes up to 16 literal RGBA colors ahead of time and preserves the CSS strings for style reads. Dynamic colors use the runtime parser. That path now reuses vertices and solid paint records. Strokes and trapezoids go directly to horizontal spans. General polygons keep only active edges in the row loop and recycle intersections. The host compiler also uses direct calls for extra scopes in functions with more than 16 locals, retaining closure frames where lexical `this` or nested functions require them.
+
+Run these checks from the project root with the Verilator server built and the project environment active.
+
+```sh
+python tests/check_math_dispatch.py
+python tests/check_spill_calls.py
+node tests/check_canvas_spans.cjs
+python tests/check_canvas_paths.py
+python tests/check_device_compiler.py --source-stages
+python tests/check_game_launches.py -j 8
+```
+
+## Board follow-up
+
+The board owner confirmed that Asteroid 9 works. Its source and program image are unchanged in this update.
+
+- **Asteroids** had two nested saves of the drawing origin. The native canvas has one saved origin, so the HUD displaced the whole next frame by another 22 rows. The game now applies the menu offset once and clears the entire playfield on each frame. Wrapped rocks draw on both axes, including diagonal copies at corners. Start with Enter, hold Up, rotate and fire. Watch for fragments and verify that the score stays in place.
+- **Ridge Racer** uses cached perspective bands. Each indexed road strip includes its curbs, pavement, tire tracks and lane paint. The game redraws the countdown panel only when its digit changes. Start with Enter, hold Up through the countdown and steer to each shoulder. Complete three laps, collecting cyan boost pads along the way.
+- **OutRun** uses five steering views of one red car and four separate traffic sprites. Hold Up to start and steer left and right. The plate, lamps and wheels should stay consistent as the car turns. Space engages boost. Watch for collisions while passing traffic and for the time extension at each checkpoint.
+
+Both racers accept arrow keys and WASD. Each visible road strip is clipped together with its source texture to stay within the native raster width. To regenerate the indexed art after changing either racer's colors or geometry, run `node tools/race_art.cjs` before building the disk. The checks below cover rendering and input. Responsiveness still needs confirmation on the physical board.
+
 ## Where the work changed
 
 | Game | Rendering and play |
@@ -11,7 +38,7 @@ The disk contains 25 JavaScript games, four game demos and a graphics demo. All 
 | [Doom](storage/DOOM.HTML) and [Doom 3D](storage/DOOM3DFI.HTML) | Both games depth-sort enemies and items together and clip each visible part at wall edges. Each demon and Warden has idle, attack and recoil poses. The classic game retains its original corridor surfaces. Doom 3D uses steel and furnace panels, a perspective floor and ceiling, and an open route to every enemy. |
 | [Quake](storage/QUAKE.HTML) | The guard and Warden have separate idle, attack and recoil poses. Projected height uses the same depth as the walls. Adjacent visible strips share a blit, while pillars split a sprite into separate visible pieces. The floor and ceiling use one precomputed perspective backdrop. |
 | [Tank](storage/TANK.HTML) | A scrolling mountain skyline follows the camera. Steering wraps continuously while direction lookups use integer indices, including when reversing. The first turn clears the obstacle near the starting position. |
-| [Ridge Racer](storage/RIDGERAC.HTML) and [OutRun](storage/OUTRUN63.HTML) | Ridge Racer has a new indexed car and cached road sections. OutRun uses precomputed road projection and cropped background art. Braking off-road stops at zero. |
+| [Ridge Racer](storage/RIDGERAC.HTML) and [OutRun](storage/OUTRUN63.HTML) | Both use indexed road strips, panoramas, transparent scenery and steering poses. Ridge Racer counts laps at the finish line. OutRun checks traffic crossings between frames. |
 | [Supermar](storage/SUPERMAR.HTML) and [Prince B](storage/PRINCEB.HTML) | Supermar reuses camera trigonometry. Prince B uses its room and character sheets for play, with a separate start screen. |
 | [Pac-Man](storage/CBPACFAST.HTML) | Early turns wait for an open junction. Reversals stay in the same lane. Only paired tunnel mouths wrap. Indexed frames draw the player and ghosts. The compiler protects native names after a sound variable collided with `fillStyle`, hiding the menu and actors on hardware. |
 | [Donkey Kong](storage/CBDNKF.HTML) | Up and Down take priority when grabbing a ladder during a jump. Hold Space for a longer jump, then release it before jumping again. Grabbing a ladder drops an active hammer. The score and lives sit below the playfield, clear of the menu. |

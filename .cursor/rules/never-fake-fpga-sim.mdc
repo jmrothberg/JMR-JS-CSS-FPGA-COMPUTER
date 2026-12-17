@@ -1,5 +1,5 @@
 ---
-description: FPGA-SIM is the T200 .bin RTL — never a host twin, never a Verilator-only memory.
+description: FPGA-SIM uses the KU5P RTL — never a host twin, never a Verilator-only memory.
 alwaysApply: true
 ---
 
@@ -24,7 +24,7 @@ on the host). Do not start Vivado to check. Inspect the parent and
 **exec64** — the only decoder since 2026-08-21. `sim_server_synth` PASS is
 not a bitstream.
 
-Glass is **640×480** (GUI mirror matches HDMI, not a 16-line strip).
+The display is **800 × 600** with Finder in rows 0–21.
 Keyboard is **full JS** (case + punctuation); do not reintroduce an a–z fold.
 
 **Vivado RAM is UG901, not agent homework.** Citations: *Vivado Design Suite
@@ -41,20 +41,14 @@ hierarchy matching the template), [AR 58025](https://adaptivesupport.amd.com/s/a
 (Synth **8-3967** async-read template miss). Fit: [FPGA_FIT.md](../../docs/FPGA_FIT.md).
 Live leftovers: [SESSION_HANDOFF.md](../../docs/SESSION_HANDOFF.md).
 
-Live caps (PYTHON + RTL, 2026-08-21 fit): `MAX_OBJ=960`, arrays
-`1536×32 + 12×128`, `ENV_DEPTH=384`, `CODE_WORDS=20480`, `MAX_SPR=16`.
-Do not restore `8192`/`4096`. JS heap is not the 4 MB **ASET** (asset)
-bank. `cls_*` 16×16 stays. `storage_engine` `linebuf` 8-4767 is a small
-**FAT** copy buffer — leave it. Copy working **Port A** (legal Block RAM
-shape): `jmr_video_vram.sv` / `jmr_mini_fb.sv`. Numbers:
-[FPGA_FIT.md](../../docs/FPGA_FIT.md).
+Current storage limits are in [the release manifest](../../build/capabilities.json) and [heap guide](../../P800_HEAP_BUILD.md). The application has 49,152 words plus a separate 8,192-word resident Toolbox. The 16 MiB artwork bank supports 16 sheets and is separate from the JavaScript heap. Keep the small FAT copy buffer separate. Use the established synchronous Port A pattern for large memories.
 
 ## Rules that are actually AMD (do not ship a diff that breaks one)
 
 1. **Big memories: tiny write process, not the VM FSM.** Copy
    `jmr_mini_fb.sv` / `jmr_video_vram.sv` Port A. Any large unpacked array
-   (today: `spr_mem`, `name_mem` 32K,
-   `json_mem` 8K, `stack` 2048×32, `name_hash_tbl` 1024×16, `varr_len`,
+   (today: `spr_mem`, `name_mem`,
+   `json_mem` 8K, `stack` 2048×32, `name_hash_tbl`, `varr_len`,
    `vobj_alloc`, `vvars` — and any new buffer in that class; `imgd_pix`
    moved to external SRAM 2026-08-21) is:
    `always_ff if (we) mem[waddr] <= wdata; rdata <= mem[raddr];` with

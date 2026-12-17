@@ -1,0 +1,1679 @@
+<!-- jmr-clean-ui: session-v3-explicit -->
+<!-- jmr-toolbox: resident-v2 -->
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Mr. Do! — JMR</title></head>
+<body style="margin:0;background:#000">
+<!-- Library title: LOAD "MRDO.HTML" then RUN. Arcade look from cabinet screenshots. -->
+<!-- Native 480x520 playfield between the score and lives. -->
+<!-- 12x13 character cells (32px tunnels) expanded to 24x26 of 16px. Scene 1 = .D, scene 3 = 3. -->
+<canvas id="gameCanvas" width="800" height="600"></canvas>
+
+<script>
+var canvas = document.querySelector("canvas");
+var mrCanvas = canvas.getContext("2d");
+tbSessionProgram("CBMRDOF.HTM");
+
+// Shared application menu and About metadata; no private chrome.
+tbSessionProperty(mrCanvas,0,8);
+tbSessionProperty(mrCanvas,1,0);
+tbSessionProperty(mrCanvas,2,"Mr. Do!|Dig tunnels, collect the cherries and|throw the ball at the monsters.|Arrows dig, Space throws.");
+
+mrCanvas.imageSmoothingEnabled = false;
+
+var W = 800;
+var H = 600;
+var COLS = 24;
+var OX = 128;
+var PLAY_W = 384;
+var ROWS = 26;
+var CELL = 16;
+
+/* Chrome SFX: playSfx(packed). Packed = freq,vol,frames,slide,ch repeating.
+   ch 0-2 square, 3 noise. Missing r is silent. Chrome: _chromePlay. Card: sound() nid 42. */
+function playSfx(r) {
+  var i;
+  if (!r) return;
+  if (typeof _chromePlay === "function") {
+    _chromePlay(r);
+    return;
+  }
+  i = 0;
+  while (i + 4 < r.length) {
+    sound(r[i + 4], r[i], r[i + 1], r[i + 2], r[i + 3]);
+    i = i + 5;
+  }
+}
+var sfxDig = [180, 6, 3, 0, 0];
+var sfxCrush = [90, 12, 10, 0, 3, 70, 8, 8, -4, 1];
+var sfxDie = [300, 12, 24, -10, 0];
+var sfxKill = [400, 10, 8, 0, 1, 520, 10, 8, 0, 0];
+var sfxCherry = [660, 7, 3, 0, 0, 880, 7, 3, 0, 0];
+var sfxLand = [200, 9, 6, -60, 3];
+var sfxWarn = [1100, 5, 2, 0, 0];
+var sfxTurn = [900, 6, 3, -300, 0, 500, 4, 2, 0, 0];
+var sfxCollect = [880, 9, 4, 0, 0, 1100, 9, 4, 0, 0, 1320, 8, 3, 0, 0];
+var sfxDiamond = [660, 10, 6, 0, 0, 880, 10, 6, 0, 0, 1100, 10, 6, 0, 0, 1320, 12, 8, 0, 0];
+var sfxCrushKill = [200, 14, 12, -80, 3, 600, 10, 6, 200, 0, 800, 8, 4, 0, 0];
+var sfxHazard = [1400, 6, 3, 0, 0, 1400, 6, 3, 0, 0, 1600, 4, 2, 0, 0];
+var HUD = 40;
+var FOOT = 21;
+
+var LAY = [["##########........################........#######CC###A###..CC##CCA.#####CC#######..CC##CC..#####CC#######..CC##CC..#####CC#######..CC##CC..##############..######..##############..######..#####CC#######..CCA#","##..#####CC#######..CC####..#####CC#######..CC####A.#####CC#######..CC####..##########A###..##NN##..##############..##NN##..#####CC#######..####CC..#####CC#######..####CC..#####CC#######..####CC..A####CC#####","##..####CC..##############..######..##############..######..####......####..########..##......####..########..##..##..####..######..####..##..####..######..####......####P...................####.............."],["####................########................####..................######..................#######CC#A###CC######CCA...###CC#####CC######CC....############..######################..#############CC#####A#..####","........#CC#######..####........#CC###..............#####CC###..............########A.####NN######A#########..####NN#############CC#..##########CC#######CC#..##########CC#######CC#..............#######CC#....","..........######################A###..######################..##########CC..####........########CC..####..........................######..................##########......P.........########................####"],["######............############............#######CC#..############..#####CC#..############..####....####A###########........################......####..##..######A###....####..##..##########..#CC#######..####","CC####..#CC#######..####CC####..#CC#######NN####AC####..#CC#######NN####CC####..#CC#######..####CC##....#CC#######..####CC##....#CC###....A.......A.#####CC###..............########A#######..########..########","####..########..########................########..................########..########......########..########........######..####CC##........######..####CC##....####......P.........########................####"],["####..######..##############..######..###########CC#..##CC##..##CC#######CC#..##CC##..##CC#######CC#A.##CC##..##CCA######CC#..##CC##..##CC##########..######..##############..######..###########CC#....A.......","......###CC#..................###CC#..######..##CC#######CC#..######..##CC##########A.####NN..####A#########..####NN..##########..................######..................#######CC#######..####CC#######CC#####","##..####CC################..####A#################..####################CC..####################CC..####################CC..####################CC..######################P.######################..############"],["####................########................#####CC#..##CC######CC#######CC#..##CC######CC#######CC#A.##CC######CCA######CC#..##CC######CC##########..............##########..............#######CC#####A#######","CC##..###CC#############CC##..###CC#######..####CC#######CC#######..####CC##########A#####NN####..A.....##########NN####........#CC###..............#####CC###..............####....................####........","............####################A#....####################....##########CC..####################CC..############..................######..................##########......P.........########................####"],["####................########................#####CC#..##CC######CC#######CC#..##CC######CC#######CC#A.##CC######CCA######CC#..##CC######CC##########..............##########..............#######CC#..##A#######","CC....###CC#..##########CC....###CC#..######..##CC......#CC#..######..##CC......####A.####NN......A.########..####NN........#####CC#..######..##CC#######CC#..######..##CC#######CC#..######..##CC#######CC#..##","####..##CC##########............A.....######..................######..##CC########....######..##CC########....##..................######..................##########......P.........########................####"],["####................########................####....................####....................#####CC#A###CC######..A######CC#####CC######..################..####..################..####..#######CC#####A#..####","..#######CC#######..####..#######CC#######..####..#######CC#######..####..##########A#####NN####..A###############NN####..#######CC#######..####..#######CC#######..####..#######CC#######..####..#######CC#####","##..####..################..####A.################..####..##############CC..####..##############CC..####..##############CC..####..##############CC..####..################P.####..################..####..######"],["####................########................#####CC#..##CC######CC..#####CC#..##CC######CC..#####CC#A.##CC######CCA.#####CC#..##CC######CC..########................########................#####CC#..##A#######","CC..#####CC#..##########CC..#####CC#..##########CC..#####CC#..##########CC..########A.....NN......A.########......NN........#####CC#..##########CC..#####CC#..##########CC..#####CC#..##########CC..#####CC#..##","########CC..########..##########A#..########..############..########..##CC########..########..##CC########..########................########................########......P.........########................####"],["####................########................#####CC#..##CC######CC..#####CC#..##CC######CC..#####CC#A.##CC######CCA.#####CC#..##CC######CC..########..############..########..############..#####CC#....A.......","....#####CC#................#####CC#######..####..#######CC#######..####..##########A#####NN####..A###############NN####..#######CC###..............#####CC###..............####....................####........","............####################A#..######################..############CC..####################CC..############..................######..................##########......P.........########................####"],["####................########................#####CC#..##CC######CC..#####CC#..##CC######CC..#####CC#A.##CC######CCA.#####CC#..##CC######CC..########..############..########..############..#####CC#..##A#######","CC..#####CC#..##########CC..#####CC#..##########CC..#####CC#..##########CC..########A.####NN..####A.########..####NN..####..#####CC#..####..####CC..#####CC#..####..####CC..#####CC#..##########CC..#####CC#..##","########CC..########..##########A#..########..############..########..##CC########..########..##CC########..########................########................########......P.........########................####"]];
+
+// Scene-1 dirt is arcade neon green; later scenes cycle hue. Line = brick hatch.
+var DIRT_B = ["#00FF00", "#3080FF", "#C040E0", "#FF3030", "#20E0D0", "#E0C020", "#E07020", "#E04090", "#40C0E0", "#80E040"];
+var DIRT_L = ["#00CC00", "#2060CC", "#A020C0", "#CC2020", "#10B0A0", "#C0A010", "#C05010", "#C02070", "#20A0C0", "#60C020"];
+var TREAT = ["CAKE", "CRACKERS", "SUNDAE", "BURGER", "PIE", "PRETZEL", "POPCORN", "HOTDOG", "ICE", "DONUT"];
+var DX = [0, 1, 0, -1];
+var DY = [-1, 0, 1, 0];
+
+var ATTRACT = 0;
+var PLAY = 1;
+var DEAD = 2;
+var CLEAR = 3;
+var INTER = 4;
+var OVER = 5;
+
+var mode = ATTRACT;
+var score = 0;
+var hi = 0;
+var lives = 3;
+var scene = 1;
+var tick = 0;
+var wait = 0;
+var clearHow = 0;
+var lastHow = [];
+var howN = 0;
+
+var dirt = [];
+var di = 0;
+while (di < ROWS) {
+  var drow = [];
+  var dj = 0;
+  while (dj < COLS) {
+    drow.push(1);
+    dj = dj + 1;
+  }
+  dirt.push(drow);
+  di = di + 1;
+}
+
+var pcx = 11;
+var pcy = 22;
+var pdx = 0;
+var pdy = 0;
+var pprog = 0;
+var pface = 1;
+var pspd = 4;
+var blink = 0;
+
+var ballHeld = 1;
+var ballLive = 0;
+var bcx = 0;
+var bcy = 0;
+var bdx = 0;
+var bdy = 0;
+var bprog = 0;
+var throwUses = 0;
+var reformWait = 0;
+
+var apples = [];
+var ai = 0;
+while (ai < 6) {
+  apples.push({ cx: 0, cy: 0, fall: 0, dist: 0, dead: 0, fy: 0 });
+  ai = ai + 1;
+}
+
+var creeps = [];
+var ci = 0;
+while (ci < 12) {
+  creeps.push({ live: 0, cx: 0, cy: 0, dx: 0, dy: 0, kind: 0, wait: 0, drill: 0, letter: 0, prog: 0, spd: 2 });
+  ci = ci + 1;
+}
+
+var spawnMax = 6;
+var spawned = 0;
+var spawnWait = 0;
+var cherriesLeft = 0;
+var cherryStreak = 0;
+var prizeReady = 0;
+var prizeTaken = 0;
+var frozen = 0;
+var _fieldCache = null;
+var _dirtyC = [];
+var _dirtyR = [];
+var _dirtyN = 0;
+function dirtDirty() {
+  _fieldCache = null;
+  _dirtyN = 0;
+}
+var collectFlash = 0;
+var hazardWarn = [];
+var hwN = 0;
+var hwI = 0;
+while (hwI < 8) { hazardWarn.push({ cx: 0, cy: 0, t: 0 }); hwI = hwI + 1; }
+function addHazardWarn(cx, cy) { var w = hazardWarn[hwN]; w.cx = cx; w.cy = cy; w.t = 30; hwN = (hwN + 1) % 8; }
+function stepHazWarn() { var i = 0; while (i < 8) { if (hazardWarn[i].t > 0) hazardWarn[i].t--; i++; } }
+/* FAST: digging used to null the whole playfield cache (24×26 dirt tiles
+   of fillRect hatch). Queue the cell + 4 neighbors so bevels stay correct. */
+function queuePatch(col, row) {
+  if (!_fieldCache) return;
+  if (_dirtyN >= 80) {
+    dirtDirty();
+    return;
+  }
+  _dirtyC[_dirtyN] = col;
+  _dirtyR[_dirtyN] = row;
+  _dirtyN = _dirtyN + 1;
+}
+function dirtPatch(col, row) {
+  queuePatch(col, row);
+  queuePatch(col - 1, row);
+  queuePatch(col + 1, row);
+  queuePatch(col, row - 1);
+  queuePatch(col, row + 1);
+}
+var diamond = 0;
+var diaX = 0;
+var diaY = 0;
+var extraLit = [0, 0, 0, 0, 0];
+var extraWalk = 0;
+var extraWalkT = 0;
+var nestX = 11;
+var nestY = 10;
+var spawnX = 11;
+var spawnY = 22;
+var appleSet = 0;
+var colFx = [];
+var warnCd = 0;
+var cfi = 0;
+while (cfi < 8) { colFx.push({ x: 0, y: 0, t: 0 }); cfi = cfi + 1; }
+var cfN = 0;
+function addColFx(x, y) { var f = colFx[cfN]; f.x = x; f.y = y; f.t = 16; cfN = (cfN + 1) % 8; }
+var popups = [];
+var popN = 0;
+var pi = 0;
+while (pi < 8) { popups.push({ x: 0, y: 0, t: 0, v: 0 }); pi = pi + 1; }
+function addPopup(x, y, v) { var p = popups[popN]; p.x = x; p.y = y; p.t = 30; p.v = v; popN = (popN + 1) % 8; }
+
+var leftHeld = 0;
+var rightHeld = 0;
+var upHeld = 0;
+var downHeld = 0;
+var fireHeld = 0;
+var fireWas = 0;
+var startHeld = 0;
+var startWas = 0;
+
+var hs = localStorage.getItem("MRDO_HI");
+// Storage returns text. Decode decimal digits explicitly on the native VM.
+function readBest(text) {
+  if (!text) return 0;
+  var value = 0;
+  for (var i = 0; i < 16; i++) {
+    var digit = strByte(text, i);
+    if (digit < 0) return value;
+    if (digit < 48 || digit > 57) return 0;
+    value = value * 10 + (digit - 48);
+  }
+  return 0;
+}
+hi = readBest(hs);
+var savedHi = hi;
+
+// Collecting two cherries in one step must not issue two filesystem writes.
+function saveBest() {
+  if (hi > savedHi) {
+    localStorage.setItem("MRDO_HI", "" + hi);
+    savedHi = hi;
+  }
+}
+
+function dirtBright() {
+  if (frozen) return "#FF3030";
+  var s = scene - 1;
+  if (s < 0) s = 0;
+  return DIRT_B[s % 10];
+}
+
+function dirtLine() {
+  if (frozen) return "#CC2020";
+  var s = scene - 1;
+  if (s < 0) s = 0;
+  return DIRT_L[s % 10];
+}
+
+function prizePts(sc) {
+  if (sc <= 1) return 1000;
+  if (sc === 2) return 1500;
+  if (sc === 3) return 2000;
+  if (sc === 4) return 2500;
+  if (sc <= 6) return 3000;
+  if (sc <= 8) return 3500;
+  if (sc <= 10) return 4000;
+  if (sc <= 12) return 4500;
+  if (sc <= 15) return 5000;
+  if (sc <= 18) return 6000;
+  if (sc <= 21) return 7000;
+  return 8000;
+}
+
+function crushPts(n) {
+  if (n <= 1) return 1000;
+  if (n === 2) return 2000;
+  if (n === 3) return 4000;
+  if (n === 4) return 6000;
+  return 8000;
+}
+
+function layI() {
+  return (scene - 1) % 10;
+}
+
+function cellCh(col, row) {
+  var i = row * COLS + col;
+  if (i < 0 || i >= 624) return "#";
+  var s = LAY[layI()][Math.floor(i / 208)];
+  return s[i % 208];
+}
+
+function inb(col, row) {
+  return col >= 0 && row >= 0 && col < COLS && row < ROWS;
+}
+
+// Actors and apples are drawn 32 x 32 from their 16-px cell, so each stands
+// on (col,row) and the cells right of and below it.
+function inb2(col, row) {
+  return col >= 0 && row >= 0 && col + 1 < COLS && row + 1 < ROWS;
+}
+
+function cell(col, row) {
+  if (!inb(col, row)) return 1;
+  return dirt[row][col];
+}
+
+function setCell(col, row, v) {
+  if (inb(col, row)) {
+    if (dirt[row][col] !== v) {
+      dirt[row][col] = v;
+      if (_fieldCache) dirtPatch(col, row);
+    }
+  }
+}
+
+function isOpen(col, row) {
+  var t = cell(col, row);
+  return t === 0 || t === 3;
+}
+
+function isSolid(col, row) {
+  var t = cell(col, row);
+  return t === 1 || t === 2;
+}
+
+function px(col, frac) {
+  return OX + col * CELL + frac;
+}
+
+function py(row, frac) {
+  return HUD + row * CELL + frac;
+}
+
+function addScore(n) {
+  var before = Math.floor(score / 5000);
+  score = score + n;
+  if (score > hi) hi = score;
+  if (mode === PLAY && Math.floor(score / 5000) > before) spawnAlpha(extraWalk);
+}
+
+function countLit() {
+  var n = 0;
+  var i = 0;
+  while (i < 5) {
+    if (extraLit[i]) n = n + 1;
+    i = i + 1;
+  }
+  return n;
+}
+
+function setApple(i, x, y) {
+  apples[i].cx = x;
+  apples[i].cy = y;
+  apples[i].fall = 0;
+  apples[i].dist = 0;
+  apples[i].dead = 0;
+  apples[i].fy = 0;
+}
+
+function snapDirt(x, y) {
+  if (isSolid(x, y) && cell(x, y) !== 3) return [x, y];
+  var r = 1;
+  while (r < 4) {
+    var d = 0;
+    while (d < 4) {
+      var nx = x + DX[d] * r;
+      var ny = y + DY[d] * r;
+      if (isSolid(nx, ny) && cell(nx, ny) !== 3) {
+        var out = [nx, ny];
+        return out;
+      }
+      d = d + 1;
+    }
+    r = r + 1;
+  }
+  return [x, y];
+}
+
+function placeApples() {
+  // Apple cells marked A in LAY (screenshot positions for scene 1 and 3).
+  var n = 0;
+  var r = 0;
+  while (r < ROWS) {
+    var col = 0;
+    while (col < COLS) {
+      if (cellCh(col, r) === "A" && n < 6) {
+        setApple(n, col, r);
+        n = n + 1;
+      }
+      col = col + 1;
+    }
+    r = r + 1;
+  }
+  while (n < 6) {
+    apples[n].dead = 1;
+    n = n + 1;
+  }
+}
+
+function appleAt(col, row, skip) {
+  var i = 0;
+  while (i < 6) {
+    var a = apples[i];
+    /* 32px apple (blit sc=2) covers 2×2 dirt cells. Origin-only let
+       dinos walk through the other three. skip = this apple's index
+       so a falling/pushed apple does not collide with itself. */
+    if (i !== skip && !a.dead && col >= a.cx && col < a.cx + 2 && row >= a.cy && row < a.cy + 2) return i;
+    i = i + 1;
+  }
+  return -1;
+}
+
+function creepAt(col, row) {
+  var i = 0;
+  while (i < 12) {
+    var e = creeps[i];
+    if (e.live && e.cx === col && e.cy === row) return i;
+    i = i + 1;
+  }
+  return -1;
+}
+
+function buildScene() {
+  dirtDirty();
+  var r = 0;
+  cherriesLeft = 0;
+  nestX = 11;
+  nestY = 10;
+  pcx = 11;
+  pcy = 22;
+  while (r < ROWS) {
+    var col = 0;
+    while (col < COLS) {
+      var ch = cellCh(col, r);
+      var v = 1;
+      if (ch === ".") v = 0;
+      else if (ch === "C") {
+        v = 2;
+        cherriesLeft = cherriesLeft + 1;
+      } else if (ch === "N") {
+        v = 3;
+        nestX = col;
+        nestY = r;
+      } else if (ch === "P") {
+        v = 0;
+        pcx = col;
+        pcy = r;
+      } else if (ch === "\\") v = 0;
+      else v = 1;
+      setCell(col, r, v);
+      col = col + 1;
+    }
+    r = r + 1;
+  }
+  spawnX = pcx;
+  spawnY = pcy;
+  pdx = 0;
+  pdy = 0;
+  pprog = 0;
+  pface = 1;
+  ballHeld = 1;
+  ballLive = 0;
+  reformWait = 0;
+  spawned = 0;
+  spawnWait = 40;
+  spawnMax = 6;
+  if (scene >= 3) spawnMax = 7;
+  if (scene >= 6) spawnMax = 8;
+  prizeReady = 0;
+  prizeTaken = 0;
+  frozen = 0;
+  dirtDirty();
+  diamond = 0;
+  cherryStreak = 0;
+  blink = 0;
+  ci = 0;
+  while (ci < 12) {
+    creeps[ci].live = 0;
+    ci = ci + 1;
+  }
+  placeApples();
+}
+
+function startGame() {
+  score = 0;
+  lives = 3;
+  scene = 1;
+  appleSet = 0;
+  throwUses = 0;
+  extraLit = [0, 0, 0, 0, 0];
+  extraWalk = 0;
+  extraWalkT = 0;
+  howN = 0;
+  buildScene();
+  mode = PLAY;
+}
+
+function nextScene() {
+  saveBest();
+  scene = scene + 1;
+  appleSet = appleSet + 1;
+  buildScene();
+  mode = PLAY;
+}
+
+function redAlive() {
+  var n = 0;
+  var i = 0;
+  while (i < 12) {
+    var e = creeps[i];
+    if (e.live && (e.kind === 0 || e.kind === 1)) n = n + 1;
+    i = i + 1;
+  }
+  return n;
+}
+
+function munchAlive() {
+  var n = 0;
+  var i = 0;
+  while (i < 12) {
+    if (creeps[i].live && creeps[i].kind === 3) n = n + 1;
+    i = i + 1;
+  }
+  return n;
+}
+
+function alphaAlive() {
+  var i = 0;
+  while (i < 12) {
+    if (creeps[i].live && creeps[i].kind === 2) return 1;
+    i = i + 1;
+  }
+  return 0;
+}
+
+function freeCreep() {
+  var i = 0;
+  while (i < 12) {
+    if (!creeps[i].live) return i;
+    i = i + 1;
+  }
+  return -1;
+}
+
+function spawnCreep(kind, col, row, letter) {
+  var i = freeCreep();
+  if (i < 0) return;
+  var e = creeps[i];
+  e.live = 1;
+  e.cx = col;
+  e.cy = row;
+  e.dx = 0;
+  e.dy = 1;
+  e.kind = kind;
+  e.wait = 0;
+  e.drill = 0;
+  e.letter = letter;
+  e.prog = 0;
+  e.spd = 2;
+  if (kind === 1) e.spd = 1;
+  if (kind === 3) e.spd = 3;
+  if (scene > 8) e.spd = e.spd + 1;
+}
+
+function spawnAlpha(letter) {
+  if (mode !== PLAY) return;
+  spawnCreep(2, 11, 0, letter);
+}
+
+function triggerPrize() {
+  prizeTaken = 1;
+  prizeReady = 0;
+  addScore(prizePts(scene));
+  throwUses = 0;
+  reformWait = 0;
+  ballHeld = 1;
+  frozen = 1;
+  dirtDirty();
+  var ax = nestX;
+  var ay = nestY;
+  var i = 0;
+  while (i < 12) {
+    if (creeps[i].live && creeps[i].kind === 2) {
+      ax = creeps[i].cx;
+      ay = creeps[i].cy;
+    }
+    i = i + 1;
+  }
+  if (!alphaAlive()) spawnCreep(2, ax, ay, extraWalk);
+  spawnCreep(3, ax, ay, 0);
+  spawnCreep(3, ax + 1, ay, 0);
+  spawnCreep(3, ax, ay + 1, 0);
+}
+
+function endFreezeIfDone() {
+  if (!frozen) return;
+  if (munchAlive() === 0 || !alphaAlive()) {
+    if (!alphaAlive()) {
+      var i = 0;
+      while (i < 12) {
+        var e = creeps[i];
+        if (e.live && e.kind === 3) {
+          var slot = appleAt(e.cx, e.cy, -1);
+          if (slot < 0) {
+            var a = 0;
+            while (a < 6) {
+              if (apples[a].dead) {
+                setApple(a, e.cx, e.cy);
+                break;
+              }
+              a = a + 1;
+            }
+          }
+          e.live = 0;
+        }
+        i = i + 1;
+      }
+    }
+    frozen = 0;
+    dirtDirty();
+  }
+}
+
+function doClear(how) {
+  clearHow = how;
+  lastHow[howN] = how;
+  howN = howN + 1;
+  if (howN > 10) howN = 10;
+  wait = 90;
+  mode = CLEAR;
+}
+
+function checkClear() {
+  if (mode !== PLAY) return;
+  if (diamond === 2) {
+    doClear(3);
+    return;
+  }
+  if (cherriesLeft <= 0) {
+    doClear(0);
+    return;
+  }
+  if (spawned >= spawnMax && redAlive() === 0) {
+    doClear(1);
+    return;
+  }
+  if (countLit() >= 5) {
+    lives = lives + 1;
+    extraLit = [0, 0, 0, 0, 0];
+    doClear(2);
+  }
+}
+
+function killPlayer() {
+  if (mode !== PLAY) return;
+  if (blink > 0) return;
+  lives = lives - 1;
+  frozen = 0;
+  dirtDirty();
+  ballLive = 0;
+  ballHeld = 1;
+  wait = 80;
+  mode = DEAD;
+  playSfx(sfxDie);
+}
+
+function killCreep(i, byBall) {
+  var e = creeps[i];
+  if (!e.live) return;
+  var kind = e.kind;
+  var letter = e.letter;
+  var cx = e.cx;
+  var cy = e.cy;
+  e.live = 0;
+  playSfx(sfxKill);
+  if (byBall) {
+    addScore(500);
+    addPopup(OX + cx * CELL, HUD + cy * CELL, 500);
+    ballLive = 0;
+    ballHeld = 0;
+    if (throwUses <= 1) reformWait = 0;
+    else reformWait = 40 + throwUses * 25;
+    if (kind === 2) {
+      extraLit[letter] = 1;
+      var a = 0;
+      while (a < 6) {
+        if (apples[a].dead) {
+          setApple(a, cx, cy);
+          break;
+        }
+        a = a + 1;
+      }
+    }
+    if (kind === 3) {
+      var b = 0;
+      while (b < 6) {
+        if (apples[b].dead) {
+          setApple(b, cx, cy);
+          break;
+        }
+        b = b + 1;
+      }
+    }
+  }
+  endFreezeIfDone();
+  checkClear();
+}
+
+function wantDir() {
+  var j = 0;
+  try { j = joy() | 0; } catch (e) { j = 0; }
+  if (upHeld || (j & 1)) return 0;
+  if (rightHeld || (j & 8)) return 1;
+  if (downHeld || (j & 2)) return 2;
+  if (leftHeld || (j & 4)) return 3;
+  return -1;
+}
+
+function canEnter(col, row, asDrill) {
+  if (!inb2(col, row)) return 0;
+  if (appleAt(col, row, -1) >= 0) return 0;
+  var t = cell(col, row);
+  if (t === 0 || t === 3) return 1;
+  if (t === 1 || t === 2) return 1;
+  return asDrill ? 1 : 0;
+}
+
+// Dig one cell of the player's 2 x 2 footprint; a cherry there scores.
+function digCell(col, row) {
+  var t = cell(col, row);
+  if (t === 2) {
+    addScore(50);
+    cherryStreak = cherryStreak + 1;
+    cherriesLeft = cherriesLeft - 1;
+    playSfx(sfxCollect);
+    addColFx(OX + col * CELL, HUD + row * CELL);
+    addPopup(OX + col * CELL, HUD + row * CELL, 50);
+    collectFlash = 8;
+    if (cherryStreak >= 8) {
+      addScore(500);
+      addPopup(OX + col * CELL, HUD + row * CELL - 16, 500);
+      cherryStreak = 0;
+    }
+  }
+  if (t === 1 || t === 2) setCell(col, row, 0);
+}
+
+function appleOverlap(col, row, skip) {
+  var i = 0;
+  while (i < 6) {
+    var a = apples[i];
+    if (!a.dead && i !== skip && Math.abs(a.cx-col) < 2 && Math.abs(a.cy-row) < 2) return i;
+    i++;
+  }
+  return -1;
+}
+
+function stepPlayer() {
+  if (pprog > 0) {
+    pprog = pprog + pspd;
+    if (pprog >= CELL) {
+      pcx = pcx + pdx;
+      pcy = pcy + pdy;
+      pprog = 0;
+      var beforeDig = cherriesLeft;
+      digCell(pcx, pcy);
+      digCell(pcx + 1, pcy);
+      digCell(pcx, pcy + 1);
+      digCell(pcx + 1, pcy + 1);
+      // A vertical pair on the right edge counts just like one on the left.
+      if (beforeDig === cherriesLeft) cherryStreak = 0;
+      if (cell(pcx,pcy) === 3 && prizeReady && !prizeTaken) triggerPrize();
+      if (diamond === 1 && pcx === diaX && pcy === diaY) {
+        diamond = 2;
+        addScore(8000);
+        playSfx(sfxDiamond);
+        addPopup(OX + diaX * CELL, HUD + diaY * CELL, 8000);
+        collectFlash = 16;
+      }
+      checkClear();
+    }
+    return;
+  }
+  var d = wantDir();
+  if (d < 0) return;
+  if (d !== pface) playSfx(sfxTurn);
+  pface = d;
+  var nx = pcx + DX[d];
+  var ny = pcy + DY[d];
+  var ap = appleOverlap(nx, ny, -1);
+  if (ap >= 0 && (d === 1 || d === 3)) {
+    var a = apples[ap];
+    var hx = a.cx + DX[d];
+    var hy = a.cy;
+    if (!a.fall && inb2(hx, hy) && appleOverlap(hx, hy, ap) < 0 && creepAt(hx, hy) < 0) {
+      a.cx = hx;
+      a.cy = hy;
+    }
+    return;
+  }
+  if (ap >= 0) return;
+  if (!canEnter(nx, ny, 1)) return;
+  pdx = DX[d];
+  pdy = DY[d];
+  pprog = 1;
+  var dest = cell(nx, ny);
+  if (dest === 1 || dest === 2) pspd = 2;
+  else pspd = 4;
+}
+
+function fireBall() {
+  if (!ballHeld || ballLive || reformWait > 0) return;
+  ballHeld = 0;
+  ballLive = 1;
+  throwUses = throwUses + 1;
+  bdx = DX[pface];
+  bdy = DY[pface];
+  bcx = pcx;
+  bcy = pcy;
+  bprog = CELL / 2;
+}
+
+function pickBallDir() {
+  var cur = -1;
+  var d = 0;
+  while (d < 4) {
+    if (DX[d] === bdx && DY[d] === bdy) cur = d;
+    d = d + 1;
+  }
+  var nOpen = 0;
+  var o0 = 0;
+  var o1 = 0;
+  var o2 = 0;
+  var o3 = 0;
+  d = 0;
+  while (d < 4) {
+    if (isOpen(bcx + DX[d], bcy + DY[d])) {
+      nOpen = nOpen + 1;
+      if (d === 0) o0 = 1;
+      if (d === 1) o1 = 1;
+      if (d === 2) o2 = 1;
+      if (d === 3) o3 = 1;
+    }
+    d = d + 1;
+  }
+  var ahead = 0;
+  if (cur === 0) ahead = o0;
+  if (cur === 1) ahead = o1;
+  if (cur === 2) ahead = o2;
+  if (cur === 3) ahead = o3;
+  if (nOpen <= 2 && ahead) return;
+  var rev = (cur + 2) % 4;
+  var opts = 0;
+  if (o0 && 0 !== rev) opts = opts + 1;
+  if (o1 && 1 !== rev) opts = opts + 1;
+  if (o2 && 2 !== rev) opts = opts + 1;
+  if (o3 && 3 !== rev) opts = opts + 1;
+  if (opts === 0) {
+    bdx = -bdx;
+    bdy = -bdy;
+    return;
+  }
+  var pick = Math.floor(Math.random() * opts);
+  d = 0;
+  while (d < 4) {
+    var ok = 0;
+    if (d === 0) ok = o0;
+    if (d === 1) ok = o1;
+    if (d === 2) ok = o2;
+    if (d === 3) ok = o3;
+    if (ok && d !== rev) {
+      if (pick === 0) {
+        bdx = DX[d];
+        bdy = DY[d];
+        return;
+      }
+      pick = pick - 1;
+    }
+    d = d + 1;
+  }
+}
+
+function stepBall() {
+  if (reformWait > 0 && !ballLive) {
+    reformWait = reformWait - 1;
+    if (reformWait <= 0) ballHeld = 1;
+  }
+  if (!ballLive) return;
+  if (bcx === pcx && bcy === pcy && bprog < 8) {
+    ballLive = 0;
+    ballHeld = 1;
+    return;
+  }
+  var hit = creepAt(bcx, bcy);
+  if (hit >= 0) {
+    killCreep(hit, 1);
+    return;
+  }
+  bprog = bprog + 6;
+  if (bprog >= CELL) {
+    bcx = bcx + bdx;
+    bcy = bcy + bdy;
+    bprog = 0;
+    if (!inb(bcx, bcy) || !isOpen(bcx, bcy)) {
+      bcx = bcx - bdx;
+      bcy = bcy - bdy;
+      bdx = -bdx;
+      bdy = -bdy;
+    } else {
+      pickBallDir();
+    }
+    hit = creepAt(bcx, bcy);
+    if (hit >= 0) killCreep(hit, 1);
+  }
+}
+
+// An apple occupies two rows. The first row below its footprint is cy+2.
+function canFall(a, i) {
+  return inb2(a.cx, a.cy+1) && isOpen(a.cx,a.cy+2) && isOpen(a.cx+1,a.cy+2) &&
+         appleOverlap(a.cx,a.cy+1,i) < 0;
+}
+function stepApples() {
+  var i = 0;
+  while (i < 6) {
+    var a = apples[i];
+    if (a.dead) {
+      i = i + 1;
+      continue;
+    }
+    if (a.fall) {
+      a.fy = a.fy + 6;
+      if (a.fy >= CELL) {
+        a.cy = a.cy + 1;
+        a.fy = 0;
+        a.dist = a.dist + 1;
+        var crushed = 0;
+        if (pcx >= a.cx && pcx < a.cx + 2 && pcy >= a.cy && pcy < a.cy + 2) {
+          killPlayer();
+        }
+        var k = 0;
+        while (k < 12) {
+          var e = creeps[k];
+          if (e.live && e.cx >= a.cx && e.cx < a.cx + 2 && e.cy >= a.cy && e.cy < a.cy + 2) {
+            if (e.kind === 2 || e.kind === 3) {
+              e.live = 0;
+            } else {
+              e.live = 0;
+              crushed = crushed + 1;
+            }
+          }
+          k = k + 1;
+        }
+        if (crushed > 0) {
+          addScore(crushPts(crushed));
+          playSfx(sfxCrushKill);
+          addPopup(OX + a.cx * CELL, HUD + a.cy * CELL, crushPts(crushed));
+          collectFlash = 12;
+        } else {
+          playSfx(sfxLand);
+          addColFx(OX + a.cx * CELL, HUD + a.cy * CELL);
+        }
+        if (!canFall(a,i)) {
+          a.fall = 0;
+          if (a.dist >= 2) {
+            a.dead = 1;
+            if (Math.random() < 0.08) {
+              diamond = 1;
+              diaX = a.cx;
+              diaY = a.cy;
+            }
+          }
+        }
+        endFreezeIfDone();
+        checkClear();
+      }
+    } else {
+      if (canFall(a,i)) {
+        a.fall = 1;
+        a.fy = 1;
+        a.dist = 0;
+        playSfx(sfxHazard);
+        addHazardWarn(a.cx, a.cy);
+      }
+    }
+    i = i + 1;
+  }
+}
+
+function creepToward(e, flee) {
+  var tx = pcx;
+  var ty = pcy;
+  var best = -1;
+  var bestD = 9999;
+  if (flee) bestD = -1;
+  var d = 0;
+  while (d < 4) {
+    var nx = e.cx + DX[d];
+    var ny = e.cy + DY[d];
+    var open = inb2(nx, ny) && isOpen(nx, ny);
+    if (!open && e.drill && inb2(nx, ny) && isSolid(nx, ny)) open = 1;
+    if (open && (e.kind === 2 || e.kind === 3 || appleAt(nx, ny, -1) < 0)) {
+      var md = Math.abs(nx - tx) + Math.abs(ny - ty);
+      if (flee) {
+        if (md > bestD) {
+          bestD = md;
+          best = d;
+        }
+      } else if (md < bestD) {
+        bestD = md;
+        best = d;
+      }
+    }
+    d = d + 1;
+  }
+  if (best < 0) {
+    d = 0;
+    while (d < 4) {
+      var ox = e.cx + DX[d];
+      var oy = e.cy + DY[d];
+      if (inb2(ox, oy) && isOpen(ox, oy) && (e.kind === 2 || e.kind === 3 || appleAt(ox, oy, -1) < 0)) {
+        best = d;
+        break;
+      }
+      d = d + 1;
+    }
+  }
+  if (best >= 0) {
+    e.dx = DX[best];
+    e.dy = DY[best];
+  }
+}
+
+function stepCreeps() {
+  if (spawned < spawnMax) {
+    spawnWait = spawnWait - 1;
+    if (spawnWait <= 0) {
+      spawnCreep(0, nestX, nestY, 0);
+      spawned = spawned + 1;
+      spawnWait = 50;
+      if (spawned >= spawnMax) prizeReady = 1;
+    }
+  }
+  warnCd = warnCd - 1;
+  extraWalkT = extraWalkT + 1;
+  var dwell = extraLit[extraWalk] ? 60 : 300;
+  if (extraWalkT >= dwell) {
+    extraWalkT = 0;
+    extraWalk = extraWalk + 1;
+    if (extraWalk > 4) extraWalk = 0;
+  }
+  var i = 0;
+  while (i < 12) {
+    var e = creeps[i];
+    if (!e.live) {
+      i = i + 1;
+      continue;
+    }
+    if (e.kind === 2 || e.kind === 3) {
+      var ap = appleAt(e.cx, e.cy, -1);
+      if (ap >= 0) apples[ap].dead = 1;
+    }
+    if (frozen && (e.kind === 0 || e.kind === 1)) {
+      i = i + 1;
+      continue;
+    }
+    if (e.kind === 0 && e.wait <= 0 && Math.random() < 0.004 + scene * 0.0004) {
+      e.wait = 40;
+    }
+    if (e.wait > 0) {
+      e.wait = e.wait - 1;
+      if (e.wait === 0) {
+        e.kind = 1;
+        e.drill = 1;
+        e.spd = 1;
+      }
+      i = i + 1;
+      continue;
+    }
+    if (e.prog === 0) {
+      var flee = e.kind === 2 && ballHeld;
+      creepToward(e, flee);
+      if (e.kind === 2 && tick > 1200 && Math.random() < 0.002) {
+        e.live = 0;
+        i = i + 1;
+        continue;
+      }
+    }
+    if (e.dx === 0 && e.dy === 0) {
+      i = i + 1;
+      continue;
+    }
+    if (e.prog === 0 && !inb2(e.cx + e.dx, e.cy + e.dy)) {
+      e.dx = 0;
+      e.dy = 0;
+      i = i + 1;
+      continue;
+    }
+    e.prog = e.prog + e.spd;
+    if (e.prog >= CELL) {
+      e.cx = e.cx + e.dx;
+      e.cy = e.cy + e.dy;
+      e.prog = 0;
+      var t = cell(e.cx, e.cy);
+      if (t === 1 || t === 2) {
+        if (t === 2) cherriesLeft = cherriesLeft - 1;
+        setCell(e.cx, e.cy, 0);
+        checkClear();
+      }
+    }
+    if (e.cx === pcx && e.cy === pcy && blink === 0) killPlayer();
+    i = i + 1;
+  }
+}
+
+
+/* Rule 1: one ASET atlas (16×16 cells). drawImage, not per-pixel fillRect.
+   Blit unconditionally — Image.width is undefined on the V1 chip. */
+var sprAtlas = new Image();
+sprAtlas.src = "jmr:spr:0";
+var FI_DO_R0 = 0, FI_DO_R1 = 1, FI_DO_L0 = 2, FI_DO_L1 = 3, FI_DO_D0 = 4, FI_DO_D1 = 5, FI_DO_U0 = 6, FI_DO_U1 = 7;
+var FI_DINO0 = 8, FI_DINO1 = 9, FI_MUNCH0 = 10, FI_MUNCH1 = 11, FI_ALPHA0 = 12, FI_ALPHA1 = 13, FI_APPLE = 14, FI_CHERRY = 15;
+var FI_DINO_L0 = 16, FI_DINO_L1 = 17, FI_MUNCH_L0 = 18, FI_MUNCH_L1 = 19, FI_ALPHA_L0 = 20, FI_ALPHA_L1 = 21, FI_BALL = 22;
+
+function walkFr() {
+  return Math.floor(tick / 8) % 2;
+}
+
+function blitSpr(x, y, fi, sc) {
+  // Unconditional ASET blit. Do not read sprAtlas.width — undefined on the
+  // chip, and the compiler now refuses that DOM property on Image vars.
+  // Atlas is 2 rows of 16×16: fi 0-15 row 0, fi 16+ row 1.
+  var sx = fi * 16;
+  var sy = 0;
+  if (fi >= 16) {
+    sx = (fi - 16) * 16;
+    sy = 16;
+  }
+  mrCanvas.drawImage(sprAtlas, sx, sy, 16, 16, x, y, 16 * sc, 16 * sc);
+}
+
+function isTun(col, row) {
+  var t = cell(col, row);
+  return t === 0 || t === 3;
+}
+
+function pixDo(x, y, face) {
+  var fr = 0;
+  if (pprog > 0) fr = walkFr();
+  var fi = FI_DO_R0;
+  if (face === 1) fi = fr ? FI_DO_R1 : FI_DO_R0;
+  else if (face === 3) fi = fr ? FI_DO_L1 : FI_DO_L0;
+  else if (face === 0) fi = fr ? FI_DO_U1 : FI_DO_U0;
+  else fi = fr ? FI_DO_D1 : FI_DO_D0;
+  blitSpr(x, y, fi, 2);
+}
+
+function pixDino(x, y, drill, flash, left) {
+  if (drill && flash) {
+    mrCanvas.fillStyle = "#FFF8C0";
+    mrCanvas.fillRect(x + 2, y + 2, 28, 28);
+  }
+  var fi = FI_DINO0;
+  if (left) fi = walkFr() ? FI_DINO_L1 : FI_DINO_L0;
+  else fi = walkFr() ? FI_DINO1 : FI_DINO0;
+  blitSpr(x, y, fi, 2);
+}
+
+function pixMunch(x, y, left) {
+  var fi = FI_MUNCH0;
+  if (left) fi = walkFr() ? FI_MUNCH_L1 : FI_MUNCH_L0;
+  else fi = walkFr() ? FI_MUNCH1 : FI_MUNCH0;
+  blitSpr(x, y, fi, 2);
+}
+
+function pixAlpha(x, y, left) {
+  var fi = FI_ALPHA0;
+  if (left) fi = walkFr() ? FI_ALPHA_L1 : FI_ALPHA_L0;
+  else fi = walkFr() ? FI_ALPHA1 : FI_ALPHA0;
+  blitSpr(x, y, fi, 2);
+}
+
+function pixApple(x, y) {
+  blitSpr(x, y, FI_APPLE, 2);
+}
+
+function pixCherry(x, y) {
+  blitSpr(x, y, FI_CHERRY, 1);
+}
+
+function pixTreat(x, y) {
+  var t = (scene - 1) % 10;
+  if (t === 0) {
+    mrCanvas.fillStyle = "#F0E0D0";
+    mrCanvas.fillRect(x + 4, y + 12, 24, 16);
+    mrCanvas.fillStyle = "#E04080";
+    mrCanvas.fillRect(x + 4, y + 8, 24, 8);
+  } else {
+    mrCanvas.fillStyle = "#C07030";
+    mrCanvas.fillRect(x + 4, y + 12, 24, 16);
+    mrCanvas.fillStyle = "#40A040";
+    mrCanvas.fillRect(x + 8, y + 6, 16, 8);
+  }
+}
+
+function pixBall(x, y) {
+  blitSpr(x, y, FI_BALL, 1);
+}
+
+function pixDia(x, y) {
+  mrCanvas.fillStyle = "#80E0FF";
+  mrCanvas.fillRect(x + 12, y + 6, 8, 20);
+  mrCanvas.fillRect(x + 6, y + 12, 20, 8);
+}
+
+function boxPath(x, y, w, h) {
+  mrCanvas.beginPath();
+  mrCanvas.moveTo(x, y);
+  mrCanvas.lineTo(x + w, y);
+  mrCanvas.lineTo(x + w, y + h);
+  mrCanvas.lineTo(x, y + h);
+  mrCanvas.closePath();
+  mrCanvas.stroke();
+}
+
+var dirtRowH=[];
+for(var dirtRow=0;dirtRow<ROWS;dirtRow++){
+  dirtRowH.push(CELL);
+}
+function drawDirtTile(x, y, col, row) {
+  var si = (scene - 1) % 10;
+  if (frozen) {
+    mrCanvas.fillStyle = "#FF3030";
+    mrCanvas.fillRect(x, y, CELL, dirtRowH[row]);
+  } else if (si === 2) {
+    // Scene 3 arcade: magenta field + cyan diamond lattice
+    mrCanvas.fillStyle = "#C000A0";
+    mrCanvas.fillRect(x, y, CELL, dirtRowH[row]);
+    mrCanvas.fillStyle = "#00E8E8";
+    var p = 0;
+    while (p < CELL) {
+      mrCanvas.fillRect(x + p, y + (p % CELL), 2, 2);
+      mrCanvas.fillRect(x + CELL - 1 - p, y + (p % CELL), 2, 2);
+      p = p + 4;
+    }
+  } else {
+    mrCanvas.fillStyle = dirtBright();
+    mrCanvas.fillRect(x, y, CELL, dirtRowH[row]);
+    mrCanvas.fillStyle = dirtLine();
+    var by = 0;
+    while (by < CELL) {
+      mrCanvas.fillRect(x, y + by, CELL, 1);
+      by = by + 4;
+    }
+  }
+  // Smooth tunnel edge: 2px bevel + 4px inner-corner chamfer (character-wide paths).
+  var edge = dirtLine();
+  if (frozen) edge = "#AA2020";
+  mrCanvas.fillStyle = edge;
+  if (isTun(col - 1, row)) mrCanvas.fillRect(x, y, 2, CELL);
+  if (isTun(col + 1, row)) mrCanvas.fillRect(x + CELL - 2, y, 2, CELL);
+  if (isTun(col, row - 1)) mrCanvas.fillRect(x, y, CELL, 2);
+  if (isTun(col, row + 1)) mrCanvas.fillRect(x, y + CELL - 2, CELL, 2);
+  mrCanvas.fillStyle = "#000000";
+  if (isTun(col - 1, row) && isTun(col, row - 1)) mrCanvas.fillRect(x, y, 4, 4);
+  if (isTun(col + 1, row) && isTun(col, row - 1)) mrCanvas.fillRect(x + CELL - 4, y, 4, 4);
+  if (isTun(col - 1, row) && isTun(col, row + 1)) mrCanvas.fillRect(x, y + CELL - 4, 4, 4);
+  if (isTun(col + 1, row) && isTun(col, row + 1)) mrCanvas.fillRect(x + CELL - 4, y + CELL - 4, 4, 4);
+}
+
+function paintOneDirtCell(col, row) {
+  if (!inb(col, row)) return;
+  var t = dirt[row][col];
+  var x = OX + col * CELL;
+  var y = HUD + row * CELL;
+  if (t === 1) {
+    drawDirtTile(x, y, col, row);
+  } else if (t === 2) {
+    drawDirtTile(x, y, col, row);
+    pixCherry(x, y);
+  } else {
+    mrCanvas.fillStyle = "#000000";
+    mrCanvas.fillRect(x, y, CELL, dirtRowH[row]);
+  }
+}
+
+function paintDirtLayer() {
+  mrCanvas.fillStyle = "#000000";
+  mrCanvas.fillRect(OX, HUD, PLAY_W, ROWS * CELL);
+  var r = 0;
+  while (r < ROWS) {
+    var col = 0;
+    while (col < COLS) {
+      paintOneDirtCell(col, r);
+      col = col + 1;
+    }
+    r = r + 1;
+  }
+}
+// BEGIN shared game_cache_client.js
+// Native screen coordinates including the menu offset. Only the selected
+// playfield is stored. Keep the two descriptors above the last saved byte.
+var gameCacheBounds=[0,0,0,0];
+function gameCacheInit(screen,saved,x,y,right,bottom){
+ var width=right-x,height=bottom-y;
+ gameCacheBounds=[0,0,0,0];
+ if(y<22||x<0||right>800||bottom>600||width<=0||height<=0||width*height>Math.min(screen,saved))return -1;
+ gameCacheBounds=[x,y,right,bottom];
+ tbScreen(screen);tbSurface(saved,0,width,height,width,8);
+ return 1;
+}
+function gameCacheCopy(screen,saved,restore,x,y,w,h){
+ var bounds=gameCacheBounds;
+ var left=Math.max(bounds[0],Math.floor(x)),top=Math.max(bounds[1],Math.floor(y));
+ var right=Math.min(bounds[2],Math.ceil(x+w)),bottom=Math.min(bounds[3],Math.ceil(y+h));
+ if(!bounds[2])return -1;
+ w=right-left;h=bottom-top;
+ if(w<=0||h<=0)return 0;
+ tbRect(screen,left,top,w,h);tbRect(saved,left-bounds[0],top-bounds[1],w,h);
+ if(restore){tbPlace(screen,left,top,1);return tbCopyBits(saved,screen);}
+ tbPlace(saved,left-bounds[0],top-bounds[1],1);return tbCopyBits(screen,saved);
+}
+// END shared game_cache_client.js
+
+// Preserve the 16-unit movement grid. Each cell is exactly 20 screen pixels.
+var screenMap=308000, dirtMap=308064, damage=[], damageN=0;
+var fieldLeft=160,fieldTop=52,fieldWidth=480,fieldHeight=520;
+function fieldCopy(back,x,y,w,h){
+  return gameCacheCopy(screenMap,dirtMap,back,x*1.25,y*1.25+2,w*1.25,h*1.25);
+}
+function keepArea(x,y,w,h){
+  damage[damageN]=x;damage[damageN+1]=y;
+  damage[damageN+2]=w;damage[damageN+3]=h;
+  damageN=damageN+4;
+}
+function paintField() {
+  var i;
+  if (!_fieldCache) {
+    paintDirtLayer();
+    gameCacheInit(screenMap,dirtMap,fieldLeft,fieldTop,fieldLeft+fieldWidth,fieldTop+fieldHeight);
+    _fieldCache=fieldCopy(0,OX,HUD,PLAY_W,ROWS*CELL)>0;
+  } else {
+    for(i=0;i<damageN;i=i+4) {
+      fieldCopy(1,damage[i]-1,damage[i+1]-1,damage[i+2]+2,damage[i+3]+2);
+    }
+    for(i=0;i<_dirtyN;i++){
+      var col=_dirtyC[i],row=_dirtyR[i];
+      if(inb(col,row)){
+        paintOneDirtCell(col,row);
+        fieldCopy(0,OX+col*CELL,HUD+row*CELL,CELL,CELL);
+      }
+    }
+  }
+  damageN=0;
+  _dirtyN=0;
+  if (prizeReady && !prizeTaken) keepArea(OX + nestX*CELL, HUD + nestY*CELL,32,32);
+  if (diamond === 1) keepArea(OX+diaX*CELL,HUD+diaY*CELL,32,32);
+  if (prizeReady && !prizeTaken) pixTreat(OX + nestX * CELL, HUD + nestY * CELL);
+  if (diamond === 1) pixDia(OX + diaX * CELL, HUD + diaY * CELL);
+  var i = 0;
+  while (i < 6) {
+    var a = apples[i];
+    if (!a.dead) { keepArea(OX+a.cx*CELL,HUD+a.cy*CELL+a.fy-14,32,52); pixApple(OX + a.cx * CELL, HUD + a.cy * CELL + a.fy); }
+    i = i + 1;
+  }
+  i = 0;
+  while (i < 12) {
+    var e = creeps[i];
+    if (e.live) {
+      var ex = OX + e.cx * CELL + e.dx * e.prog;
+      var ey = HUD + e.cy * CELL + e.dy * e.prog;
+      keepArea(ex,ey,32,32);
+      if (e.kind === 3) pixMunch(ex, ey, e.dx < 0);
+      else if (e.kind === 2) pixAlpha(ex, ey, e.dx < 0);
+      else pixDino(ex, ey, e.kind === 1, e.wait > 0 && (tick % 8 < 4), e.dx < 0);
+    }
+    i = i + 1;
+  }
+  if (mode === PLAY || mode === CLEAR) {
+    if (blink === 0 || tick % 4 < 2) {
+      var x = OX + pcx * CELL + pdx * pprog;
+      var y = HUD + pcy * CELL + pdy * pprog;
+      keepArea(x,y,32,32);
+      pixDo(x, y, pface);
+      if (ballHeld) pixBall(x, y);
+    }
+  }
+  if (ballLive) keepArea(OX+bcx*CELL+bdx*bprog,HUD+bcy*CELL+bdy*bprog,16,16);
+  if (ballLive) pixBall(OX + bcx * CELL + bdx * bprog, HUD + bcy * CELL + bdy * bprog);
+  var _wi = 0;
+  while (_wi < 6) {
+    var _wa = apples[_wi];
+    if (!_wa.dead && !_wa.fall && canFall(_wa,_wi)) {
+      if (tick % 10 < 5) {
+        var _wx = OX + _wa.cx * CELL + 8;
+        var _wy = HUD + _wa.cy * CELL - 14;
+        mrCanvas.fillStyle = "#FF4400";
+        mrCanvas.fillRect(_wx, _wy, 16, 12);
+        mrCanvas.fillStyle = "#FFFF00";
+        mrCanvas.fillRect(_wx + 7, _wy + 2, 2, 5);
+        mrCanvas.fillRect(_wx + 7, _wy + 9, 2, 2);
+      }
+      var _gx = OX + _wa.cx * CELL;
+      var _gy = HUD + _wa.cy * CELL + 32;
+      mrCanvas.fillStyle = tick % 8 < 4 ? "#FF2200" : "#FF8800";
+      mrCanvas.fillRect(_gx + 4, _gy, 24, 2);
+      mrCanvas.fillRect(_gx + 4, _gy + 3, 24, 2);
+    }
+    _wi = _wi + 1;
+  }
+  var _hi = 0;
+  while (_hi < 8) {
+    var _hw = hazardWarn[_hi];
+    if (_hw.t > 0) {
+
+      var _hp = 1 - _hw.t / 30;
+      var _hx = OX + _hw.cx * CELL + 16;
+      var _hy = HUD + _hw.cy * CELL + 16;
+      keepArea(_hx-30,_hy-52,60,84);
+      var _hr = 4 + Math.floor(_hp * 20);
+      mrCanvas.strokeStyle = _hw.t > 10 ? "#FF4400" : "#BB2200";
+      mrCanvas.lineWidth = 2;
+      mrCanvas.beginPath();
+      mrCanvas.arc(_hx, _hy, _hr, 0, 6.28);
+      mrCanvas.stroke();
+      if (_hp > 0.3) {
+        mrCanvas.strokeStyle = "#FFCC00";
+        mrCanvas.beginPath();
+        mrCanvas.arc(_hx, _hy, _hr + 4, 0, 6.28);
+        mrCanvas.stroke();
+      }
+      if (tick % 6 < 3) {
+        mrCanvas.fillStyle = "#FF2200";
+        mrCanvas.font = "bold 14px monospace";
+        mrCanvas.fillText("!", _hx - 3, _hy - _hr - 4);
+      }
+    }
+    _hi++;
+  }
+  var _pi = 0;
+  while (_pi < 8) {
+    var _pp = popups[_pi];
+    if (_pp.t > 0) {
+      _pp.t--;
+      var _pa = _pp.t / 30;
+      var _py = Math.max(HUD+14,_pp.y - (30 - _pp.t) * 0.8);
+      keepArea(_pp.x-2,_py-22,100,42);
+      mrCanvas.globalAlpha = _pa;
+      mrCanvas.fillStyle = "#FFFFFF";
+      mrCanvas.font = "bold 12px monospace";
+      mrCanvas.fillText(_pp.v, _pp.x, _py);
+      mrCanvas.globalAlpha = 1;
+    }
+    _pi++;
+  }
+  var _ci = 0;
+  while (_ci < 8) {
+    var _cf = colFx[_ci];
+    if (_cf.t > 0) {
+      _cf.t = _cf.t - 1;
+      var _p = 1 - _cf.t / 16;
+      keepArea(_cf.x-14,_cf.y-14,44,44);
+      var _s = Math.floor(_p * 20);
+      var _r = 10 - Math.floor(_p * 8);
+      if (_r > 0) {
+        mrCanvas.strokeStyle = _cf.t > 6 ? "#FFFF66" : "#FF9900";
+        mrCanvas.lineWidth = 2;
+        mrCanvas.beginPath();
+        mrCanvas.arc(_cf.x + 8, _cf.y + 8, _r, 0, 6.28);
+        mrCanvas.stroke();
+        mrCanvas.fillStyle = _cf.t > 6 ? "#FFFFCC" : "#FFCC00";
+        mrCanvas.fillRect(_cf.x + 8 - _s, _cf.y + 8 - 1, _s * 2, 2);
+        mrCanvas.fillRect(_cf.x + 8 - 1, _cf.y + 8 - _s, 2, _s * 2);
+      }
+    }
+    _ci = _ci + 1;
+  }
+  if (collectFlash > 0) collectFlash--;
+}
+
+function paintHud() {
+  mrCanvas.fillStyle = "#000000";
+  mrCanvas.fillRect(0, 22, W, 30);
+  mrCanvas.fillRect(0, 572, W, 28);
+  mrCanvas.font = "bold 14px monospace";
+  mrCanvas.textBaseline = "top";
+  mrCanvas.fillStyle = "#FFFF00";
+  mrCanvas.fillText("1ST", 166, 29);
+  mrCanvas.fillStyle = collectFlash ? "#FFFF00" : "#FFFFFF";
+  mrCanvas.fillText(score, 230, 29);
+  var letters = "EXTRA";
+  var i = 0;
+  var extraX = 498;
+  mrCanvas.strokeStyle = "#FFFF00";
+  mrCanvas.lineWidth = 1;
+  boxPath(extraX - 4, 27, 140, 18);
+  while (i < 5) {
+    var x = extraX + i * 26;
+    if (extraWalk === i) {
+      mrCanvas.fillStyle = "#2038E0";
+      mrCanvas.fillRect(x, 28, 22, 16);
+      mrCanvas.strokeStyle = "#FFFF00";
+      boxPath(x - 1, 27, 24, 18);
+    }
+    mrCanvas.fillStyle = extraLit[i] ? "#FFFF00" : "#C0C0C0";
+    mrCanvas.fillText(letters[i], x + 7, 29);
+    i = i + 1;
+  }
+  var footY = 574;
+  i = 0;
+  while (i < lives && i < 4) {
+    blitSpr(168 + i * 22, footY + 4, FI_DO_R0, 1);
+    i = i + 1;
+  }
+  mrCanvas.fillStyle = "#FFFF00";
+  mrCanvas.fillText("SCENE", 300, footY + 4);
+  mrCanvas.fillText(scene, 396, footY + 4);
+  mrCanvas.fillStyle = "#FF0000";
+  mrCanvas.fillText("TOP", 478, footY + 4);
+  mrCanvas.fillText(hi, 542, footY + 4);
+  mrCanvas.textBaseline = "alphabetic";
+}
+
+function howName(h) {
+  if (h === 0) return "CHERRIES";
+  if (h === 1) return "DINOS";
+  if (h === 2) return "EXTRA";
+  return "DIAMOND";
+}
+
+function paintOverlay() {
+  if (mode === ATTRACT || mode === OVER || mode === INTER) {
+    mrCanvas.fillStyle = "#000000";
+    mrCanvas.fillRect(193,60,414,270);
+    mrCanvas.textAlign = "center";
+  } else return;
+  if (mode === ATTRACT) {
+    mrCanvas.fillStyle = "#ffffff";
+    mrCanvas.fillText("MR. DO!", 400, 160);
+    mrCanvas.fillText("ENTER TO START", 400, 220);
+    mrCanvas.fillText("ARROWS / WASD MOVE", 400, 280);
+    mrCanvas.fillText("SPACE FIRE   ENTER START", 400, 304);
+  }
+  if (mode === OVER) {
+    mrCanvas.fillStyle = "#ffffff";
+    mrCanvas.fillText("GAME OVER", 400, 220);
+    mrCanvas.fillText("ENTER TO START", 400, 250);
+  }
+  if (mode === INTER) {
+    mrCanvas.fillStyle = "#ffffff";
+    mrCanvas.fillText("STATUS", 400, 80);
+    var i = 0;
+    while (i < howN) {
+      mrCanvas.fillText("SCENE " + (i + 1) + " " + howName(lastHow[i]), 400, 120 + i * 20);
+      i = i + 1;
+    }
+  }
+  mrCanvas.textAlign = "left";
+}
+function paintSidePanels() {
+  mrCanvas.fillStyle = "#000000";
+  mrCanvas.fillRect(0, 52, 160, 520);
+  mrCanvas.fillRect(640, 52, 160, 520);
+  mrCanvas.fillStyle = "#303030";
+  mrCanvas.fillRect(158, 52, 2, 520);
+  mrCanvas.fillRect(640, 52, 2, 520);
+  mrCanvas.font = "10px monospace";
+  mrCanvas.fillStyle = "#FFFF00";
+  mrCanvas.fillText("CONTROLS", 24, HUD + 40);
+  mrCanvas.fillStyle = "#C0C0C0";
+  mrCanvas.fillText("ARROWS/WASD", 24, HUD + 70);
+  mrCanvas.fillText("MOVE/TURN", 24, HUD + 86);
+  mrCanvas.fillText("SPACE", 24, HUD + 120);
+  mrCanvas.fillText("THROW BALL", 24, HUD + 136);
+  mrCanvas.fillText("ENTER", 24, HUD + 170);
+  mrCanvas.fillText("START GAME", 24, HUD + 186);
+  mrCanvas.fillStyle = "#00FF00";
+  mrCanvas.fillText("SCORING", 24, HUD + 240);
+  mrCanvas.fillStyle = "#C0C0C0";
+  mrCanvas.fillText("CHERRY  50", 24, HUD + 270);
+  mrCanvas.fillText("DINO    500", 24, HUD + 286);
+  mrCanvas.fillText("CRUSH 1K-8K", 24, HUD + 302);
+  mrCanvas.fillText("PRIZE  1K+", 24, HUD + 318);
+  mrCanvas.fillText("DIAMOND 8K", 24, HUD + 334);
+  var rx = 664;
+  mrCanvas.fillStyle = "#FFFF00";
+  mrCanvas.fillText("BONUS", rx, HUD + 40);
+  mrCanvas.fillStyle = "#C0C0C0";
+  mrCanvas.fillText("8 CHERRIES", rx, HUD + 70);
+  mrCanvas.fillText("IN A ROW", rx, HUD + 86);
+  mrCanvas.fillText("= 500 PTS", rx, HUD + 102);
+  mrCanvas.fillStyle = "#FF4444";
+  mrCanvas.fillText("HAZARDS", rx, HUD + 150);
+  mrCanvas.fillStyle = "#C0C0C0";
+  mrCanvas.fillText("APPLES FALL", rx, HUD + 180);
+  mrCanvas.fillText("WATCH FOR", rx, HUD + 196);
+  mrCanvas.fillText("RED RINGS", rx, HUD + 212);
+}
+
+function tickGame() {
+  tick = tick + 1;
+  var j = 0;
+  try { j = joy() | 0; } catch (e) { j = 0; }
+  var startOn = startHeld || (j & 32) || (j & 16);
+  var fireOn = fireHeld || (j & 16) || (j & 32);
+  if (startOn && !startWas && (mode === ATTRACT || mode === OVER)) startGame();
+  if (mode === PLAY) {
+    if (blink > 0) blink = blink - 1;
+    stepPlayer();
+    if (fireOn && !fireWas) fireBall();
+    stepBall();
+    stepApples();
+    stepCreeps();
+    stepHazWarn();
+    checkClear();
+  } else if (mode === DEAD) {
+    wait = wait - 1;
+    if (wait <= 0) {
+      if (lives <= 0) { mode = OVER; saveBest(); }
+      else {
+        pcx = spawnX;
+        pcy = spawnY;
+        pprog = 0;
+        ballHeld = 1;
+        ballLive = 0;
+        blink = 60;
+        frozen = 0;
+        dirtDirty();
+        mode = PLAY;
+      }
+    }
+  } else if (mode === CLEAR) {
+    wait = wait - 1;
+    if (wait <= 0) {
+      var smod = scene % 10;
+      if (smod === 3 || smod === 6 || smod === 9 || smod === 0) {
+        mode = INTER;
+        wait = smod === 0 ? 180 : 120;
+      } else nextScene();
+    }
+  } else if (mode === INTER) {
+    wait = wait - 1;
+    if (wait <= 0) nextScene();
+  }
+  fireWas = fireOn ? 1 : 0;
+  startWas = startOn ? 1 : 0;
+}
+
+function paint() {
+  if (mode === ATTRACT || mode === INTER || mode === OVER) dirtDirty();
+  // Canvas waits for the last display copy. Restore the field only after that wait.
+  paintHud();
+  tbSessionTransform(1.25,0,0,1.25,0,2);
+  paintField();
+  tbSessionTransform(1,0,0,1,0,0);
+  paintOverlay();
+  paintSidePanels();
+}
+
+function loop() {
+  tickGame();
+  paint();
+  tbSessionFrame(loop);
+}
+
+function keyOn(e, down) {
+  var k = e.key;
+  // NEW: PS/2 KEYEVT may deliver keyCode as a number-like value; |0 so
+  // 37 still matches. which is the same code on older event objects.
+  var cde = (e.keyCode | 0) || (e.which | 0);
+  if (k === "ArrowLeft" || k === "Left" || k === "a" || k === "A" || cde == 37 || cde == 65) leftHeld = down;
+  if (k === "ArrowRight" || k === "Right" || k === "d" || k === "D" || cde == 39 || cde == 68) rightHeld = down;
+  if (k === "ArrowUp" || k === "Up" || k === "w" || k === "W" || cde == 38 || cde == 87) upHeld = down;
+  if (k === "ArrowDown" || k === "Down" || k === "s" || k === "S" || cde == 40 || cde == 83) downHeld = down;
+  if (k === " " || cde == 32) fireHeld = down;
+  if (k === "Enter" || cde == 13) startHeld = down;
+}
+
+tbSessionListen("keydown", function (e) {
+  keyOn(e, 1);
+});
+tbSessionListen("keyup", function (e) {
+  keyOn(e, 0);
+});
+
+buildScene();
+tbSessionFrame(loop);
+</script>
+
+</body>
+</html>

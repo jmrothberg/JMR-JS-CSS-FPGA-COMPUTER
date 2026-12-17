@@ -127,6 +127,8 @@ CORE_SRCS := \
 	$(RTL)/engines/jmr_fb_scanout.sv \
 	$(RTL)/engines/jmr_rectdemo_engine.sv \
 	$(RTL)/engines/jmr_value.sv \
+	$(RTL)/engines/jmr_math64.sv \
+	$(RTL)/engines/jmr_hheap.sv \
 	$(RTL)/engines/jmr_finder_fs.sv \
 	$(RTL)/engines/jmr_toolbox.sv \
 	$(RTL)/engines/jmr_media_span.sv $(RTL)/engines/jmr_pcm_clips.sv \

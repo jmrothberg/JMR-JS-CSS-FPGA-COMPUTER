@@ -972,6 +972,7 @@ module jmr_js_vm #(
     logic [15:0] dbg_id_keydown /*verilator public_flat_rd*/;
     logic [15:0] dbg_id_keyup /*verilator public_flat_rd*/;
     logic [15:0] id_fillrect, id_length, id_push, id_pop, id_splice, id_foreach;
+    logic [15:0] id_bytelen, id_bpe, id_byteoff, id_subarray, id_set;
     logic [15:0] id_map, id_unshift; // Array.map / Array.unshift
     logic [15:0] id_getctx, id_click, id_ael, id_key, id_keycode;
     logic [15:0] id_charcode;
@@ -1491,6 +1492,8 @@ module jmr_js_vm #(
         , S_V64_KEYS
         , S_V64_BYTESTRING
         , S_V64_CALLREF
+        , S_V64_MATH
+        , S_V64_HHEAP
     } st_t;
     // V1 fit: one-hot the 68-state parent register — 349 state==X decodes
     // become single-FF tests; FF headroom is 8x.
@@ -2885,6 +2888,75 @@ module jmr_js_vm #(
     logic [21:0] e64_csr_addr_q;
     logic [15:0] e64_csr_wdata_q;
     logic        e64_csr_oob_q;
+    logic [3:0]  e64_math_op_q;
+    logic [4:0]  e64_hh_cmd_q;
+    logic [31:0] e64_hh_id_q, e64_hh_a0_q, e64_hh_a1_q;
+    logic [2:0]  e64_hh_mode_q;
+    // Hardware math64 + HyperRAM heap unit signals
+    logic        math64_start, math64_busy, math64_done;
+    logic [63:0] math64_res;
+    logic        hh_reset_q, hh_start, hh_busy, hh_bus_pend, hh_sram_ack;
+    logic [15:0] hh_sram_rdata;
+    logic        hh_sram_req, hh_sram_we;
+    logic [24:0] hh_sram_addr;
+    logic [15:0] hh_sram_wdata;
+    logic        hh_resp_done, hh_resp_found;
+    logic [63:0] hh_resp_val, hh_resp_aux;
+    logic        hh_done_q, hh_found_q;
+    logic [63:0] hh_val_q, hh_aux_q;
+    // Parent-initiated HyperRAM spillover/overflow request registers
+    logic        hh_ov_active;
+    logic [4:0]  hh_ov_cmd;
+    logic [31:0] hh_ov_id, hh_ov_a0, hh_ov_a1;
+    logic [63:0] hh_ov_val;
+    logic [2:0]  hh_ov_mode;
+    logic [12:0] hh_ov_oid;
+    logic        hh_ov_step2;
+    logic        hh_has_ref_q; // 1 once any OBJECT/ARRAY/FN/ENV handle is stored in HyperRAM
+    // Per-on-chip-object >64-property HyperRAM spillover map (1 BRAM18: {valid, hoid[11:0]})
+    (* ram_style = "block" *) logic [12:0] vobj_hspill [0:OBJ_PHYS-1];
+    logic        vhsp_we;
+    logic [9:0]  vhsp_wa;
+    logic [12:0] vhsp_wd, vobj_hspill_rdata;
+    always_ff @(posedge clk) begin
+        if (vhsp_we) vobj_hspill[vhsp_wa] <= vhsp_wd;
+        else if (vobj_alloc_we && vobj_alloc_wdata == 2'd0)
+            vobj_hspill[vobj_alloc_waddr] <= 13'd0;
+        vobj_hspill_rdata <= vobj_hspill[hp_oid[9:0]];
+    end
+
+    jmr_math64 u_math64 (
+        .clk    (clk),
+        .rst_n  (rst_n),
+        .start  (math64_start),
+        .op     (e64_math_op_q),
+        .a      (e64_sq_rad_q),
+        .b      (e64_hp_wval_q),
+        .done   (math64_done),
+        .result (math64_res)
+    );
+
+    jmr_hheap u_hheap (
+        .clk        (clk),
+        .rst_n      (rst_n),
+        .heap_reset (hh_reset_q),
+        .req_start  (hh_start),
+        .req_cmd    (hh_ov_active ? hh_ov_cmd  : e64_hh_cmd_q),
+        .req_id     (hh_ov_active ? hh_ov_id   : e64_hh_id_q),
+        .req_arg0   (hh_ov_active ? hh_ov_a0   : e64_hh_a0_q),
+        .req_arg1   (hh_ov_active ? hh_ov_a1   : e64_hh_a1_q),
+        .req_val    (hh_ov_active ? hh_ov_val  : e64_hp_wval_q),
+        .resp_done  (hh_resp_done),
+        .resp_found (hh_resp_found),
+        .resp_val   (hh_resp_val),
+        .resp_aux   (hh_resp_aux),
+        .sram_req   (hh_sram_req),
+        .sram_we    (hh_sram_we),
+        .sram_addr  (hh_sram_addr),
+        .sram_wdata (hh_sram_wdata),
+        .sram_rdata (hh_sram_rdata),
+        .sram_ack   (hh_sram_ack)
+    );
     logic [11:0] e64_minmax_base_q;
     logic e64_minmax_is_min_q;
     logic [7:0] e64_minmax_k_q;
@@ -3313,6 +3385,11 @@ module jmr_js_vm #(
         .id_indexof(id_indexof),
         .id_join(id_join),
         .id_length(id_length),
+        .id_bytelen(id_bytelen),
+        .id_bpe(id_bpe),
+        .id_byteoff(id_byteoff),
+        .id_subarray(id_subarray),
+        .id_set(id_set),
         .id_lineto(id_lineto),
         .id_quadcurve(id_quadcurve),
         .id_map(id_map),
@@ -3567,6 +3644,12 @@ module jmr_js_vm #(
         .csr_mode_q(e64_csr_mode_q),
         .csr_addr_q(e64_csr_addr_q),
         .csr_wdata_q(e64_csr_wdata_q),
+        .math_op_q(e64_math_op_q),
+        .hh_cmd_q(e64_hh_cmd_q),
+        .hh_id_q(e64_hh_id_q),
+        .hh_a0_q(e64_hh_a0_q),
+        .hh_a1_q(e64_hh_a1_q),
+        .hh_mode_q(e64_hh_mode_q),
         .src_setlen_q(src_setlen_o),
         .src_setlen_stb_q(src_setlen_stb_o),
         .csr_oob_q(e64_csr_oob_q),
@@ -3806,6 +3889,7 @@ module jmr_js_vm #(
             // class #51 verbatim: it would read the PARENT ip/vsp and
             // re-dispatch the native forever.
             (state == S_CSRAM) || (state == S_FS) ||
+            (state == S_V64_MATH) || (state == S_V64_HHEAP) ||
             // Exec-entered result-array scan. Without
             // this, hp_ret (and friends) read the PARENT ffs mid-scan —
             // stale S_V64_FOREACH from the previous filter/map walk — so a
@@ -4957,6 +5041,11 @@ module jmr_js_vm #(
             ui_prop_phase<=0;ui_prop_name<=0;ui_prop_ptr<=0;ui_prop_len<=0;ui_prop_i<=0;ui_prop_menu<=0;ui_prop_title<=0;
             prev_joy <= 6'd0; joy_down_edge <= 6'd0; joy_up_edge <= 6'd0;
             sram_req <= 1'b0; sram_addr <= '0; blit_wait <= 1'b0;
+            math64_start <= 1'b0; math64_busy <= 1'b0;
+            hh_reset_q <= 1'b0; hh_start <= 1'b0; hh_busy <= 1'b0;
+            hh_bus_pend <= 1'b0; hh_sram_ack <= 1'b0; hh_sram_rdata <= 16'd0;
+            hh_done_q <= 1'b0; hh_found_q <= 1'b0; hh_val_q <= 64'd0; hh_aux_q <= 64'd0;
+            hh_ov_active <= 1'b0; hh_ov_step2 <= 1'b0; vhsp_we <= 1'b0; hh_has_ref_q <= 1'b0;
             bs_arena_mode<=0;bs_pending<=0;bs_arena_base<=0;bs_checked<=0;
             sram_we <= 1'b0; sram_wdata <= '0;
             sin_ph <= 4'd0; sin_turn <= 16'd0;
@@ -4998,6 +5087,12 @@ module jmr_js_vm #(
             varr_len_we <= 1'b0;
             vobj_alloc_we <= 1'b0;
             vvars_we <= 1'b0;
+            math64_start <= 1'b0;
+            hh_start <= 1'b0;
+            hh_reset_q <= 1'b0;
+            if (hh_reset_q) hh_has_ref_q <= 1'b0;
+            hh_sram_ack <= 1'b0;
+            vhsp_we <= 1'b0;
             // TOS window follows last cycle's write + this cycle's vsp
             // (already NBA-updated from the previous op). S_V64_BIND holds
             // the window; skip one cycle after it so vsp_d can catch up.
@@ -5764,6 +5859,11 @@ module jmr_js_vm #(
                     keys_a_oid <= 16'hFFFF; keys_d_oid <= 16'hFFFF; keys_sp_oid <= 16'hFFFF;
                     id_keys_name <= 16'hFFFF; id_pressed <= 16'hFFFF; id_kspace <= 16'hFFFF;
                     id_fillrect <= 16'hFFFF; id_length <= 16'hFFFF; id_push <= 16'hFFFF;
+                    id_bytelen <= 16'hFFFF; id_bpe <= 16'hFFFF; id_byteoff <= 16'hFFFF;
+                    id_subarray <= 16'hFFFF; id_set <= 16'hFFFF;
+                    hh_reset_q <= 1'b1; hh_busy <= 1'b0; hh_bus_pend <= 1'b0; hh_done_q <= 1'b0;
+                    hh_ov_active <= 1'b0; hh_ov_step2 <= 1'b0;
+                    math64_busy <= 1'b0;
                     id_pop <= 16'hFFFF;
                     id_splice <= 16'hFFFF; id_foreach <= 16'hFFFF; id_getctx <= 16'hFFFF;
                     id_map <= 16'hFFFF; id_unshift <= 16'hFFFF;
@@ -6075,6 +6175,11 @@ module jmr_js_vm #(
                                 // u16 name hash (JSB v2) — intern, then next hash or varmap
                                 if ({tb, trail_acc[7:0]} == 16'd18951) id_fillrect <= name_idx;
                                 if ({tb, trail_acc[7:0]} == 16'd15078) id_length <= name_idx;
+                                if ({tb, trail_acc[7:0]} == 16'd41486) id_bytelen <= name_idx;
+                                if ({tb, trail_acc[7:0]} == 16'd18342) id_bpe <= name_idx;
+                                if ({tb, trail_acc[7:0]} == 16'd52155) id_byteoff <= name_idx;
+                                if ({tb, trail_acc[7:0]} == 16'd39961) id_subarray <= name_idx;
+                                if ({tb, trail_acc[7:0]} == 16'd48226) id_set <= name_idx;
                                 if ({tb, trail_acc[7:0]} == 16'd44826) id_push <= name_idx;
                                 if ({tb, trail_acc[7:0]} == 16'd45649) id_pop <= name_idx;
                                 if ({tb, trail_acc[7:0]} == 16'd18044) id_splice <= name_idx;
@@ -9158,13 +9263,26 @@ module jmr_js_vm #(
                         end else if (valloc_i + 14'd1 < MAX_ARR) begin
                             hs_valloc_i(valloc_i + 14'd1);
                             valloc_rd_arm <= 1'b0;
-                        end else if (!valloc_retried) begin
+                        end else if (!valloc_retried && !hh_has_ref_q) begin
                             hs_vgc_clear_i(14'd0);
                             hs_vgc_qr(14'd0);
                             hs_vgc_qw(14'd0);
                             hs_vgc_halt_after(1'b0);
                             gc_ran_this_frame <= 1'b1; // C4
                             hs_st(S_V64_GC_CLEAR);
+                        end else if (count == 16'd0 || vnat_dom == 3'd7) begin
+                            // On-chip 1,664 array slots full after GC -> overflow to HyperRAM!
+                            hh_ov_active <= 1'b1;
+                            hh_ov_step2  <= 1'b0;
+                            hh_ov_cmd    <= 5'd8; // H_ARR_ALLOC
+                            hh_ov_id     <= 32'd0;
+                            hh_ov_a0     <= {16'd0, count};
+                            hh_ov_a1     <= 32'd0;
+                            hh_ov_val    <= V64_UNDEFINED;
+                            hh_ov_mode   <= 3'd5;
+                            hs_vnat_base((vnat_dom == 3'd7) ? vnat_base : vsp);
+                            hs_vnat_dom(3'd0);
+                            hs_st(S_V64_HHEAP);
                         end else begin
                             machine_fault <= 1'b1; fault_code <= 8'd3; fault_site <= 16'd10988;
                             running <= 1'b0; hs_st(S_DONE);
@@ -9847,13 +9965,27 @@ module jmr_js_vm #(
                         end else if (valloc_i + 14'd1 < MAX_OBJ) begin
                             hs_valloc_i(valloc_i + 14'd1);
                             valloc_rd_arm <= 1'b0;
-                        end else if (!valloc_retried) begin
+                        end else if (!valloc_retried && !hh_has_ref_q) begin
                             hs_vgc_clear_i(14'd0);
                             hs_vgc_qr(14'd0);
                             hs_vgc_qw(14'd0);
                             hs_vgc_halt_after(1'b0);
                             gc_ran_this_frame <= 1'b1; // C4
                             hs_st(S_V64_GC_CLEAR);
+                        end else if (code_rdata[7:0] == OP_MAKE_OBJ &&
+                                     !valloc_proto && !valloc_metrics &&
+                                     !valloc_regex && vnat_dom == 3'd0) begin
+                            // On-chip 960 object slots full after GC -> overflow to HyperRAM!
+                            hh_ov_active <= 1'b1;
+                            hh_ov_step2  <= 1'b0;
+                            hh_ov_cmd    <= 5'd16; // H_OBJ_ALLOC
+                            hh_ov_id     <= 32'd0;
+                            hh_ov_a0     <= 32'd0;
+                            hh_ov_a1     <= 32'd0;
+                            hh_ov_val    <= V64_UNDEFINED;
+                            hh_ov_mode   <= 3'd4;
+                            hs_vnat_base(vsp);
+                            hs_st(S_V64_HHEAP);
                         end else begin
                             machine_fault <= 1'b1; fault_code <= 8'd3; fault_site <= 16'd11667;
                             running <= 1'b0; hs_st(S_DONE);
@@ -10175,9 +10307,9 @@ module jmr_js_vm #(
                     if (!vgc_rd_arm)
                         vgc_rd_arm <= 1'b1;
                     else begin
-                    free_obj = (vobj_alloc_rdata == 2'd1 &&
+                    free_obj = (!hh_has_ref_q && vobj_alloc_rdata == 2'd1 &&
                                 !vobj_mark_rdata);
-                    free_fn = (vfn_valid_rdata && !vfn_mark_rdata);
+                    free_fn = (!hh_has_ref_q && vfn_valid_rdata && !vfn_mark_rdata);
                     new_fgen = (vfn_gen_rdata == 12'hfff)
                         ? 12'd1 : vfn_gen_rdata + 12'd1;
                     new_ogen = (vobj_gen_rdata == 12'hfff)
@@ -10206,7 +10338,7 @@ module jmr_js_vm #(
                     if (!vgc_rd_arm)
                         vgc_rd_arm <= 1'b1;
                     else begin
-                    if (varr_valid_rdata && !varr_mark_rdata) begin
+                    if (!hh_has_ref_q && varr_valid_rdata && !varr_mark_rdata) begin
                         begin vav_we <= 1'b1; vav_wa <= vgc_arr_i[10:0]; vav_wd <= 1'b0; end
                         varr_len_wr(vgc_arr_i, 8'd0);
                         e64_poke(6'd49, {4'd0, vgc_arr_i}, 64'd0);
@@ -11099,7 +11231,24 @@ module jmr_js_vm #(
                                     e64_poke(6'd2,{3'd0,hp_oid},{58'd0,vobj_len_rdata+6'd1});
                                     hs_st(S_HEAP_WR);
                                 end else begin
-                                    machine_fault<=1;fault_code<=3;fault_site<=16'd15141;running<=0;hs_st(S_DONE);
+                                    // >64 properties on on-chip object -> seamless HyperRAM spillover!
+                                    hh_ov_active <= 1'b1;
+                                    hh_ov_oid    <= hp_oid;
+                                    hh_ov_a0     <= {16'd0, hp_key};
+                                    hh_ov_a1     <= 32'd0;
+                                    hh_ov_val    <= hp_wval;
+                                    hh_ov_mode   <= 3'd6;
+                                    hs_vnat_base(vsp - (hp_cmd == HP_SETIDX ? 12'd3 : 12'd2));
+                                    if (vobj_hspill_rdata[12]) begin
+                                        hh_ov_step2 <= 1'b0;
+                                        hh_ov_cmd   <= 5'd18; // H_OBJ_SET
+                                        hh_ov_id    <= {20'd0, vobj_hspill_rdata[11:0]};
+                                    end else begin
+                                        hh_ov_step2 <= 1'b1;  // step 1: alloc, step 2: set
+                                        hh_ov_cmd   <= 5'd16; // H_OBJ_ALLOC
+                                        hh_ov_id    <= 32'd0;
+                                    end
+                                    hs_st(S_V64_HHEAP);
                                 end
                             end else if (gip != 16'hFFFF && e64_vcsp_q >= CSTK) begin
                                 machine_fault<=1;fault_code<=2;fault_site<=16'd15142;running<=0;hs_st(S_DONE);
@@ -11133,6 +11282,18 @@ module jmr_js_vm #(
                                 ));
                                 hs_valloc_retried(1'b0);
                                 hs_st(S_V64_ALLOC);
+                            end else if (vobj_hspill_rdata[12]) begin
+                                // Check >64-property HyperRAM spillover table before proto / undefined!
+                                hh_ov_active <= 1'b1;
+                                hh_ov_step2  <= 1'b0;
+                                hh_ov_cmd    <= 5'd17; // H_OBJ_GET
+                                hh_ov_id     <= {20'd0, vobj_hspill_rdata[11:0]};
+                                hh_ov_a0     <= {16'd0, hp_key};
+                                hh_ov_a1     <= 32'd0;
+                                hh_ov_val    <= V64_UNDEFINED;
+                                hh_ov_mode   <= 3'd7;
+                                hs_vnat_base(vsp - (hp_cmd == HP_GETIDX ? 12'd2 : 12'd1));
+                                hs_st(S_V64_HHEAP);
                             end else if (hp_proto[63:48] == V64_TAG_PREFIX &&
                                 hp_proto[47:44] == V64_KIND_OBJECT &&
                                 hp_proto[31:0] < MAX_OBJ) begin
@@ -11633,8 +11794,37 @@ module jmr_js_vm #(
                             hs_st(S_HEAP_WR);
                         end else if (hp_cmd == HP_SETPROP ||
                                      hp_cmd == HP_SETIDX) begin
-                            machine_fault <= 1'b1; fault_code <= 8'd3; fault_site <= 16'd13277;
-                            running <= 1'b0; hs_st(S_DONE);
+                            // >64 properties on on-chip object -> seamless HyperRAM spillover!
+                            hh_ov_active <= 1'b1;
+                            hh_ov_oid    <= hp_oid;
+                            hh_ov_a0     <= {16'd0, hp_key};
+                            hh_ov_a1     <= 32'd0;
+                            hh_ov_val    <= hp_wval;
+                            hh_ov_mode   <= 3'd6;
+                            hs_vnat_base(vsp - (hp_cmd == HP_SETIDX ? 12'd3 : 12'd2));
+                            if (vobj_hspill_rdata[12]) begin
+                                hh_ov_step2 <= 1'b0;
+                                hh_ov_cmd   <= 5'd18; // H_OBJ_SET
+                                hh_ov_id    <= {20'd0, vobj_hspill_rdata[11:0]};
+                            end else begin
+                                hh_ov_step2 <= 1'b1;
+                                hh_ov_cmd   <= 5'd16; // H_OBJ_ALLOC
+                                hh_ov_id    <= 32'd0;
+                            end
+                            hs_st(S_V64_HHEAP);
+                        end else if ((hp_cmd == HP_GETIDX || hp_cmd == HP_GETPROP) &&
+                                     vobj_hspill_rdata[12]) begin
+                            // Check HyperRAM >64-property spillover table before returning undefined!
+                            hh_ov_active <= 1'b1;
+                            hh_ov_step2  <= 1'b0;
+                            hh_ov_cmd    <= 5'd17; // H_OBJ_GET
+                            hh_ov_id     <= {20'd0, vobj_hspill_rdata[11:0]};
+                            hh_ov_a0     <= {16'd0, hp_key};
+                            hh_ov_a1     <= 32'd0;
+                            hh_ov_val    <= V64_UNDEFINED;
+                            hh_ov_mode   <= 3'd7;
+                            hs_vnat_base(vsp - (hp_cmd == HP_GETIDX ? 12'd2 : 12'd1));
+                            hs_st(S_V64_HHEAP);
                         end else if (hp_cmd == HP_GETIDX) begin
                             begin
                                 vst_wr(vsp - 12'd2, V64_UNDEFINED);
@@ -12326,6 +12516,118 @@ module jmr_js_vm #(
                         csr_pend <= 1'b0;
                         csr_rd_q <= sram_rdata[7:0];
                         csr_done <= 1'b1;
+                    end
+                end
+                S_V64_MATH: begin
+                    // Native hardware binary64 transcendental unit (jmr_math64)
+                    if (state != S_V64_MATH) begin
+                        hs_st(S_V64_MATH);
+                        math64_busy <= 1'b0;
+                    end else if (casestate_q != S_V64_MATH) begin
+                        hs_st(S_V64_MATH);
+                    end else if (!math64_busy) begin
+                        math64_start <= 1'b1;
+                        math64_busy  <= 1'b1;
+                    end else if (math64_done) begin
+                        math64_busy <= 1'b0;
+                        vst_wr(vnat_base, math64_res);
+                        hs_vsp(vnat_base + 12'd1);
+                        hs_ip(ip + 16'd1);
+                        hs_code(16'(ops_base + ip + 16'd1));
+                        hs_st(S_FETCH_WAIT);
+                    end
+                end
+                S_V64_HHEAP: begin
+                    // Native HyperRAM TypedArray & Overflow Heap engine (jmr_hheap)
+                    if (state != S_V64_HHEAP) begin
+                        hs_st(S_V64_HHEAP);
+                        hh_busy     <= 1'b0;
+                        hh_bus_pend <= 1'b0;
+                        hh_done_q   <= 1'b0;
+                    end else if (casestate_q != S_V64_HHEAP) begin
+                        hs_st(S_V64_HHEAP);
+                    end else if (hh_done_q) begin
+                        logic [2:0]  cur_mode;
+                        logic [63:0] out_v;
+                        cur_mode = hh_ov_active ? hh_ov_mode : e64_hh_mode_q;
+                        hh_done_q <= 1'b0;
+                        if (hh_ov_active && hh_ov_step2) begin
+                            // Step 1 (H_OBJ_ALLOC for >64-prop spillover) finished -> save hoid & run Step 2 (H_OBJ_SET)
+                            if (!hh_found_q) begin
+                                hh_ov_active <= 1'b0; hh_ov_step2 <= 1'b0;
+                                machine_fault <= 1'b1; fault_code <= 8'd3; fault_site <= 16'd15190;
+                                running <= 1'b0; hs_st(S_DONE);
+                            end else begin
+                                vhsp_we      <= 1'b1;
+                                vhsp_wa      <= hh_ov_oid[9:0];
+                                vhsp_wd      <= {1'b1, hh_val_q[11:0]};
+                                hh_ov_step2  <= 1'b0;
+                                hh_ov_cmd    <= 5'd18; // H_OBJ_SET
+                                hh_ov_id     <= {20'd0, hh_val_q[11:0]};
+                                hh_busy      <= 1'b0;
+                            end
+                        end else begin
+                            hh_ov_active <= 1'b0;
+                            hh_ov_step2  <= 1'b0;
+                            if ((cur_mode == 3'd4 || cur_mode == 3'd5) && !hh_found_q) begin
+                                machine_fault <= 1'b1; fault_code <= 8'd3; fault_site <= 16'd15191;
+                                running <= 1'b0; hs_st(S_DONE);
+                            end else begin
+                                case (cur_mode)
+                                    3'd1: out_v = v64_int32_number(hh_val_q[31:0]);
+                                    3'd2: out_v = e64_hp_wval_q;
+                                    3'd3: out_v = hh_found_q ? hh_val_q
+                                                : (e64_hh_a1_q[0] ? 64'h7ff900000000cafe : V64_UNDEFINED);
+                                    3'd4: out_v = v64_handle(V64_KIND_OBJECT, 12'd1, MAX_OBJ + hh_val_q[31:0]);
+                                    3'd5: out_v = v64_handle(V64_KIND_ARRAY,  12'd1, MAX_ARR + hh_val_q[31:0]);
+                                    3'd6: out_v = hh_ov_val;
+                                    3'd7: out_v = hh_found_q ? hh_val_q : V64_UNDEFINED;
+                                    default: out_v = hh_val_q;
+                                endcase
+                                vst_wr(vnat_base, out_v);
+                                if (cur_mode == 3'd7 && vnat_base == (vsp - 12'd1))
+                                    vst_win[0] <= out_v;
+                                hs_vsp(vnat_base + 12'd1);
+                                hs_ip(ip + 16'd1);
+                                hs_code(16'(ops_base + ip + 16'd1));
+                                hs_st(S_FETCH_WAIT);
+                            end
+                        end
+                    end else if (!hh_busy) begin
+                        logic [4:0]  iss_cmd;
+                        logic [63:0] iss_val;
+                        iss_cmd = hh_ov_active ? hh_ov_cmd : e64_hh_cmd_q;
+                        iss_val = hh_ov_active ? hh_ov_val : e64_hp_wval_q;
+                        if ((iss_cmd == 5'd10 || iss_cmd == 5'd11 || iss_cmd == 5'd18) &&
+                            iss_val[63:48] == V64_TAG_PREFIX &&
+                            iss_val[47:44] >= 4'd5 && iss_val[47:44] <= 4'd9)
+                            hh_has_ref_q <= 1'b1;
+                        hh_start <= 1'b1;
+                        hh_busy  <= 1'b1;
+                    end else begin
+                        if (hh_resp_done) begin
+                            hh_busy    <= 1'b0;
+                            hh_done_q  <= 1'b1;
+                            hh_found_q <= hh_resp_found;
+                            hh_val_q   <= hh_resp_val;
+                            hh_aux_q   <= hh_resp_aux;
+                        end
+                        // Registered 16-bit HyperRAM bus mirror for u_hheap
+                        if (!hh_bus_pend) begin
+                            if (hh_sram_req && !hh_sram_ack) begin
+                                sram_req    <= 1'b1;
+                                sram_we     <= hh_sram_we;
+                                sram_addr   <= hh_sram_addr;
+                                sram_wdata  <= hh_sram_wdata;
+                                hh_bus_pend <= 1'b1;
+                            end
+                        end else if (sram_ack) begin
+                            sram_req      <= 1'b0;
+                            sram_we       <= 1'b0;
+                            hh_bus_pend   <= 1'b0;
+                            hh_sram_rdata <= sram_rdata;
+                            hh_sram_ack   <= 1'b1;
+                        end
                     end
                 end
                 S_V64_MINMAX: begin

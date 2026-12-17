@@ -200,6 +200,13 @@ module jmr_js_vm_exec64 (
     output logic [2:0]  csr_mode_q,
     output logic [21:0] csr_addr_q,
     output logic [15:0] csr_wdata_q,
+    // Native hardware math64 & HyperRAM heap/TypedArray control ports
+    output logic [3:0]  math_op_q,
+    output logic [4:0]  hh_cmd_q,
+    output logic [31:0] hh_id_q,
+    output logic [31:0] hh_a0_q,
+    output logic [31:0] hh_a1_q,
+    output logic [2:0]  hh_mode_q,
     // srcSetLen (nid 50): SOURCE length published to the console so an
     // edit made by a PROGRAM is visible to LIST / SAVE / COMPILE.
     output logic [17:0] src_setlen_q,
@@ -403,6 +410,11 @@ module jmr_js_vm_exec64 (
     input  logic [15:0] id_indexof,
     input  logic [15:0] id_join,
     input  logic [15:0] id_length,
+    input  logic [15:0] id_bytelen,
+    input  logic [15:0] id_bpe,
+    input  logic [15:0] id_byteoff,
+    input  logic [15:0] id_subarray,
+    input  logic [15:0] id_set,
     input  logic [15:0] id_lineto,
     input  logic [15:0] id_quadcurve,   // #38, needs #49 to be visible
     input  logic [15:0] id_map,
@@ -968,6 +980,16 @@ module jmr_js_vm_exec64 (
     logic [2:0]  csr_mode_n;
     logic [21:0] csr_addr_n;
     logic [15:0] csr_wdata_n;
+    logic [3:0]  math_op_n;
+    logic [4:0]  hh_cmd_n;
+    logic [31:0] hh_id_n, hh_a0_n, hh_a1_n;
+    logic [2:0]  hh_mode_n;
+    // Hardware try/catch unwind stack (32 nested try blocks, LUTRAM/FFs)
+    logic        vtry_push_en, vtry_pop_en;
+    logic [15:0] vtry_push_ip;
+    logic [7:0]  vtry_push_csp;
+    logic [11:0] vtry_push_vsp;
+    logic [63:0] vtry_push_env, vtry_push_this;
     logic [17:0] src_setlen_n;
     logic src_setlen_stb_n;
     logic        csr_oob_n;
@@ -1630,6 +1652,39 @@ module jmr_js_vm_exec64 (
     assign csr_mode_q  = csr_mode;
     assign csr_addr_q  = csr_addr;
     assign csr_wdata_q = csr_wdata;
+    logic [3:0]  math_op;
+    logic [4:0]  hh_cmd;
+    logic [31:0] hh_id, hh_a0, hh_a1;
+    logic [2:0]  hh_mode;
+    assign math_op_q = math_op;
+    assign hh_cmd_q  = hh_cmd;
+    assign hh_id_q   = hh_id;
+    assign hh_a0_q   = hh_a0;
+    assign hh_a1_q   = hh_a1;
+    assign hh_mode_q = hh_mode;
+    // 32-entry hardware exception handler stack (reset on program load)
+    logic [5:0]  vtry_sp;
+    logic [15:0] vtry_ip   [0:31];
+    logic [7:0]  vtry_csp  [0:31];
+    logic [11:0] vtry_vsp  [0:31];
+    logic [63:0] vtry_env  [0:31];
+    logic [63:0] vtry_this [0:31];
+    always_ff @(posedge clk) begin
+        if (!rst_n || p_clr) begin
+            vtry_sp <= 6'd0;
+        end else if (enable && !leave_hold) begin
+            if (vtry_push_en && vtry_sp < 6'd32) begin
+                vtry_ip[vtry_sp[4:0]]   <= vtry_push_ip;
+                vtry_csp[vtry_sp[4:0]]  <= vtry_push_csp;
+                vtry_vsp[vtry_sp[4:0]]  <= vtry_push_vsp;
+                vtry_env[vtry_sp[4:0]]  <= vtry_push_env;
+                vtry_this[vtry_sp[4:0]] <= vtry_push_this;
+                vtry_sp                 <= vtry_sp + 6'd1;
+            end else if (vtry_pop_en && vtry_sp > 6'd0) begin
+                vtry_sp <= vtry_sp - 6'd1;
+            end
+        end
+    end
     logic [17:0] src_setlen; logic src_setlen_stb;
     logic sysw_we;
     logic [3:0] sysw_field;
@@ -2213,6 +2268,12 @@ module jmr_js_vm_exec64 (
                 csr_mode <= csr_mode_n;
                 csr_addr <= csr_addr_n;
                 csr_wdata <= csr_wdata_n;
+                math_op <= math_op_n;
+                hh_cmd <= hh_cmd_n;
+                hh_id <= hh_id_n;
+                hh_a0 <= hh_a0_n;
+                hh_a1 <= hh_a1_n;
+                hh_mode <= hh_mode_n;
                 src_setlen <= src_setlen_n;
                 src_setlen_stb <= src_setlen_stb_n;
                 csr_oob <= csr_oob_n;
@@ -3275,6 +3336,19 @@ module jmr_js_vm_exec64 (
         csr_mode_n = csr_mode;
         csr_addr_n = csr_addr;
         csr_wdata_n = csr_wdata;
+        math_op_n = math_op;
+        hh_cmd_n = hh_cmd;
+        hh_id_n = hh_id;
+        hh_a0_n = hh_a0;
+        hh_a1_n = hh_a1;
+        hh_mode_n = hh_mode;
+        vtry_push_en = 1'b0;
+        vtry_pop_en = 1'b0;
+        vtry_push_ip = 16'd0;
+        vtry_push_csp = 8'd0;
+        vtry_push_vsp = 12'd0;
+        vtry_push_env = V64_UNDEFINED;
+        vtry_push_this = V64_UNDEFINED;
         src_setlen_n = src_setlen;
         src_setlen_stb_n = 1'b0; // one-shot
         sysw_we=0;sysw_field=0;sysw_value=0;
@@ -4388,6 +4462,152 @@ module jmr_js_vm_exec64 (
                                             code_raddr_n = 16'(ops_base + ip + 16'd1);
                                             state_n = S_FETCH_WAIT;
                                         end
+                                        // ── Native Hardware Binary64 Math (jmr_math64) ──
+                                        8'd71, 8'd72, 8'd73, 8'd74, 8'd75, 8'd76,
+                                        8'd77, 8'd78, 8'd79, 8'd80, 8'd81: begin
+                                            logic [63:0] ma, mb;
+                                            ma = (argc >= 12'd1)
+                                                ? (v64_is_number(call_arg_q[0]) ? call_arg_q[0]
+                                                   : (call_arg_q[0] == V64_NULL ? 64'd0
+                                                   : (call_arg_q[0][63:48] == V64_TAG_PREFIX && call_arg_q[0][47:44] == V64_KIND_BOOL)
+                                                     ? (call_arg_q[0][0] ? 64'h3ff0000000000000 : 64'd0)
+                                                     : V64_CANON_NAN))
+                                                : (nid == 8'd81 ? 64'd0 : V64_CANON_NAN);
+                                            mb = (argc >= 12'd2)
+                                                ? (v64_is_number(call_arg_q[1]) ? call_arg_q[1]
+                                                   : (call_arg_q[1] == V64_NULL ? 64'd0
+                                                   : (call_arg_q[1][63:48] == V64_TAG_PREFIX && call_arg_q[1][47:44] == V64_KIND_BOOL)
+                                                     ? (call_arg_q[1][0] ? 64'h3ff0000000000000 : 64'd0)
+                                                     : V64_CANON_NAN))
+                                                : (nid == 8'd81 ? 64'd0 : V64_CANON_NAN);
+                                            sq_rad_n    = ma;
+                                            hp_wval_n   = mb;
+                                            vnat_base_n = base;
+                                            case (nid)
+                                                8'd71: math_op_n = 4'd1;  // Math.sin
+                                                8'd72: math_op_n = 4'd2;  // Math.cos
+                                                8'd73: math_op_n = 4'd3;  // Math.tan
+                                                8'd74: math_op_n = 4'd4;  // Math.asin
+                                                8'd75: math_op_n = 4'd5;  // Math.acos
+                                                8'd76: math_op_n = 4'd6;  // Math.atan
+                                                8'd77: math_op_n = 4'd7;  // Math.atan2
+                                                8'd78: math_op_n = 4'd10; // Math.pow
+                                                8'd79: math_op_n = 4'd8;  // Math.exp
+                                                8'd80: math_op_n = 4'd9;  // Math.log
+                                                default: math_op_n = 4'd11; // Math.hypot
+                                            endcase
+                                            state_n = S_V64_MATH;
+                                        end
+                                        8'd82: begin // Math.trunc (1-cycle IEEE binary64)
+                                            logic [63:0] xv;
+                                            logic [10:0] xe;
+                                            xv = (argc != 0) ? call_arg_q[0] : V64_CANON_NAN;
+                                            xe = xv[62:52];
+                                            if (!v64_is_number(xv))
+                                                result = V64_CANON_NAN;
+                                            else if (xe == 11'h7ff)
+                                                result = (xv[51:0] != 52'd0) ? V64_CANON_NAN : xv;
+                                            else if (xe < 11'd1023)
+                                                result = {xv[63], 63'd0};
+                                            else if (xe >= 11'd1075)
+                                                result = xv;
+                                            else
+                                                result = {xv[63:52], xv[51:0] & ~((52'd1 << (11'd1075 - xe)) - 52'd1)};
+                                            vst_wr(base, result);
+                                            vsp_n = base + 12'd1;
+                                            ip_n = ip + 16'd1;
+                                            code_raddr_n = 16'(ops_base + ip + 16'd1);
+                                            state_n = S_FETCH_WAIT;
+                                        end
+                                        8'd83: begin // Math.sign
+                                            logic [63:0] xv;
+                                            xv = (argc != 0) ? call_arg_q[0] : V64_CANON_NAN;
+                                            if (!v64_is_number(xv) || (xv[62:52] == 11'h7ff && xv[51:0] != 52'd0))
+                                                result = V64_CANON_NAN;
+                                            else if (xv[62:0] == 63'd0)
+                                                result = xv;
+                                            else
+                                                result = xv[63] ? 64'hbff0000000000000 : 64'h3ff0000000000000;
+                                            vst_wr(base, result);
+                                            vsp_n = base + 12'd1;
+                                            ip_n = ip + 16'd1;
+                                            code_raddr_n = 16'(ops_base + ip + 16'd1);
+                                            state_n = S_FETCH_WAIT;
+                                        end
+                                        8'd84: begin // Math.imul
+                                            logic [31:0] ia, ib, iprod;
+                                            ia = (argc >= 12'd1) ? v64_to_int32(call_arg_q[0]) : 32'd0;
+                                            ib = (argc >= 12'd2) ? v64_to_int32(call_arg_q[1]) : 32'd0;
+                                            iprod = ia * ib;
+                                            vst_wr(base, v64_int32_number(iprod));
+                                            vsp_n = base + 12'd1;
+                                            ip_n = ip + 16'd1;
+                                            code_raddr_n = 16'(ops_base + ip + 16'd1);
+                                            state_n = S_FETCH_WAIT;
+                                        end
+                                        8'd85: begin // Math.clz32
+                                            logic [31:0] u32;
+                                            logic [5:0]  cnt;
+                                            u32 = (argc != 0) ? v64_to_int32(call_arg_q[0]) : 32'd0;
+                                            if (u32 == 32'd0) cnt = 6'd32;
+                                            else begin
+                                                logic [31:0] sc;
+                                                sc = u32; cnt = 6'd0;
+                                                if (sc[31:16] == 16'd0) begin cnt[4]=1'b1; sc=sc<<16; end
+                                                if (sc[31:24] == 8'd0)  begin cnt[3]=1'b1; sc=sc<<8;  end
+                                                if (sc[31:28] == 4'd0)  begin cnt[2]=1'b1; sc=sc<<4;  end
+                                                if (sc[31:30] == 2'd0)  begin cnt[1]=1'b1; sc=sc<<2;  end
+                                                if (sc[31]    == 1'b0)  cnt[0]=1'b1;
+                                            end
+                                            vst_wr(base, v64_int32_number({26'd0, cnt}));
+                                            vsp_n = base + 12'd1;
+                                            ip_n = ip + 16'd1;
+                                            code_raddr_n = 16'(ops_base + ip + 16'd1);
+                                            state_n = S_FETCH_WAIT;
+                                        end
+                                        8'd86, 8'd87, 8'd88, 8'd89: begin
+                                            // Number.isInteger (86), isFinite (87), isNaN (88), isSafeInteger (89)
+                                            logic [63:0] xv;
+                                            logic [10:0] xe;
+                                            logic is_fin, is_int, flag;
+                                            xv = (argc != 0) ? call_arg_q[0] : V64_UNDEFINED;
+                                            xe = xv[62:52];
+                                            is_fin = v64_is_number(xv) && (xe != 11'h7ff);
+                                            is_int = is_fin && ((xv[62:0] == 63'd0) || (xe >= 11'd1075) ||
+                                                (xe >= 11'd1023 && ((xv[51:0] & ((52'd1 << (11'd1075 - xe)) - 52'd1)) == 52'd0)));
+                                            case (nid)
+                                                8'd86: flag = is_int;
+                                                8'd87: flag = is_fin;
+                                                8'd88: flag = v64_is_number(xv) && (xe == 11'h7ff) && (xv[51:0] != 52'd0);
+                                                default: flag = is_int && (xe < 11'd1076);
+                                            endcase
+                                            vst_wr(base, v64_handle(V64_KIND_BOOL, 12'd0, {31'd0, flag}));
+                                            vsp_n = base + 12'd1;
+                                            ip_n = ip + 16'd1;
+                                            code_raddr_n = 16'(ops_base + ip + 16'd1);
+                                            state_n = S_FETCH_WAIT;
+                                        end
+                                        // ── Native Hardware TypedArray Constructors (jmr_hheap) ──
+                                        8'd90, 8'd91, 8'd92, 8'd93, 8'd94, 8'd95, 8'd96, 8'd97: begin
+                                            hh_cmd_n    = 5'd0; // H_TA_ALLOC
+                                            hh_id_n     = {29'd0, 3'(nid - 8'd90)};
+                                            if (argc != 0 &&
+                                                call_arg_q[0][63:48] == V64_TAG_PREFIX &&
+                                                call_arg_q[0][47:44] == V64_KIND_TYPED) begin
+                                                // Clone/convert from an existing TypedArray
+                                                hh_a0_n = 32'd0;
+                                                hh_a1_n = {1'b1, 21'd0, call_arg_q[0][9:0]};
+                                            end else begin
+                                                logic [31:0] tlen;
+                                                tlen = (argc != 0 && v64_is_number(call_arg_q[0]) && !call_arg_q[0][63])
+                                                    ? v64_to_uint32(call_arg_q[0]) : 32'd0;
+                                                hh_a0_n = tlen;
+                                                hh_a1_n = 32'd0;
+                                            end
+                                            hh_mode_n   = 3'd0; // push resp_val directly
+                                            vnat_base_n = base;
+                                            state_n     = S_V64_HHEAP;
+                                        end
                                         8'd51, 8'd52: begin // joyX/joyY (analog-joy)
                                             vst_wr(base, v64_int32_number(
                                                 {24'd0, (nid == 8'd51) ? analog_x : analog_y}));
@@ -4886,12 +5106,21 @@ module jmr_js_vm_exec64 (
                                                     v64_is_number(call_arg_q[0]))
                                                     aln = v64_to_uint32(
                                                         call_arg_q[0]);
-                                                if (aln > ARR_CAP) begin
+                                                if (aln > 32'd65535) begin
                                                     machine_fault_n = 1'b1;
                                                     fault_code_n = 8'd3;
                                                     fault_site_n = 16'd4065;
                                                     running_n = 1'b0;
                                                     state_n = S_DONE;
+                                                end else if (aln > ARR_CAP) begin
+                                                    // Large Array(n) > 1024 backed directly by 24 MiB HyperRAM
+                                                    hh_cmd_n    = 5'd8; // H_ARR_ALLOC
+                                                    hh_id_n     = 32'd0;
+                                                    hh_a0_n     = aln;
+                                                    hh_a1_n     = 32'd0;
+                                                    hh_mode_n   = 3'd5;
+                                                    vnat_base_n = base;
+                                                    state_n     = S_V64_HHEAP;
                                                 end else begin
                                                     valloc_arr_n_n = aln[10:0];
                                                     vnat_dom_n = 3'd7;
@@ -5214,11 +5443,11 @@ module jmr_js_vm_exec64 (
                                                 machine_fault_n=1;fault_code_n=4;fault_site_n=15100;running_n=0;state_n=S_DONE;
                                             end
                                         end
-                                        8'd67: begin // Array.isArray: exact Value64 tag, never a length heuristic.
+                                        8'd67: begin // Array.isArray: exact Value64 tag (on-chip + HyperRAM overflow).
                                             result = v64_handle(V64_KIND_BOOL,12'd0,
                                                 {31'd0,(argc != 0 && call_arg_q[0][63:48] == V64_TAG_PREFIX &&
                                                  call_arg_q[0][47:44] == V64_KIND_ARRAY &&
-                                                 call_arg_q[0][31:0] < MAX_ARR)});
+                                                 call_arg_q[0][31:0] < (MAX_ARR + 4096))});
                                             vst_wr(base,result);
                                             vsp_n = base + 12'd1;
                                             ip_n = ip + 16'd1;
@@ -5643,6 +5872,66 @@ module jmr_js_vm_exec64 (
                                     index_valid = shared_index_valid;
                                     array_index = shared_index_result;
                                     if (handle[63:48] == 16'h7ff9 &&
+                                        handle[47:44] == V64_KIND_TYPED) begin
+                                        // Native HyperRAM TypedArray element read
+                                        if (!index_valid || array_index < 0) begin
+                                            vst_wr(vsp - 12'd2, V64_UNDEFINED);
+                                            vsp_n = vsp - 12'd1;
+                                            ip_n = ip + 16'd1;
+                                            code_raddr_n = 16'(ops_base + ip + 16'd1);
+                                            state_n = S_FETCH_WAIT;
+                                        end else begin
+                                            hh_cmd_n    = 5'd1; // H_TA_GET
+                                            hh_id_n     = handle[31:0];
+                                            hh_a0_n     = array_index[31:0];
+                                            hh_a1_n     = 32'd0;
+                                            hh_mode_n   = 3'd0;
+                                            vnat_base_n = vsp - 12'd2;
+                                            state_n     = S_V64_HHEAP;
+                                        end
+                                    end else if (handle[63:48] == 16'h7ff9 &&
+                                        handle[47:44] == V64_KIND_ARRAY &&
+                                        handle[31:0] >= MAX_ARR &&
+                                        handle[31:0] < (MAX_ARR + 4096)) begin
+                                        // HyperRAM overflow Array element read
+                                        if (!index_valid || array_index < 0) begin
+                                            vst_wr(vsp - 12'd2, V64_UNDEFINED);
+                                            vsp_n = vsp - 12'd1;
+                                            ip_n = ip + 16'd1;
+                                            code_raddr_n = 16'(ops_base + ip + 16'd1);
+                                            state_n = S_FETCH_WAIT;
+                                        end else begin
+                                            hh_cmd_n    = 5'd9; // H_ARR_GET
+                                            hh_id_n     = handle[31:0] - MAX_ARR;
+                                            hh_a0_n     = array_index[31:0];
+                                            hh_a1_n     = 32'd0;
+                                            hh_mode_n   = 3'd0;
+                                            vnat_base_n = vsp - 12'd2;
+                                            state_n     = S_V64_HHEAP;
+                                        end
+                                    end else if (handle[63:48] == 16'h7ff9 &&
+                                        handle[47:44] == V64_KIND_OBJECT &&
+                                        handle[31:0] >= MAX_OBJ &&
+                                        handle[31:0] < (MAX_OBJ + 4096)) begin
+                                        // HyperRAM overflow Object computed property read
+                                        if (`VST_AT(vsp - 12'd1)[63:48] == V64_TAG_PREFIX &&
+                                            `VST_AT(vsp - 12'd1)[47:44] == 4'd4 &&
+                                            `VST_AT(vsp - 12'd1)[31:0] < 32'd2048) begin
+                                            hh_cmd_n    = 5'd17; // H_OBJ_GET
+                                            hh_id_n     = handle[31:0] - MAX_OBJ;
+                                            hh_a0_n     = {16'd0, `VST_AT(vsp - 12'd1)[15:0]};
+                                            hh_a1_n     = 32'd0;
+                                            hh_mode_n   = 3'd0;
+                                            vnat_base_n = vsp - 12'd2;
+                                            state_n     = S_V64_HHEAP;
+                                        end else begin
+                                            vst_wr(vsp - 12'd2, V64_UNDEFINED);
+                                            vsp_n = vsp - 12'd1;
+                                            ip_n = ip + 16'd1;
+                                            code_raddr_n = 16'(ops_base + ip + 16'd1);
+                                            state_n = S_FETCH_WAIT;
+                                        end
+                                    end else if (handle[63:48] == 16'h7ff9 &&
                                         handle[47:44] == 4'd4 &&
                                         handle[31:0] < 32'd2048) begin
                                         // PYTHON: interned "str"[i] is one char.
@@ -5777,6 +6066,69 @@ module jmr_js_vm_exec64 (
                                     index_valid = shared_index_valid;
                                     array_index = shared_index_result;
                                     if (handle[63:48] == 16'h7ff9 &&
+                                        handle[47:44] == V64_KIND_TYPED) begin
+                                        // Native HyperRAM TypedArray element write
+                                        if (!index_valid || array_index < 0) begin
+                                            vst_wr(vsp - 12'd3, `VST_AT(vsp - 12'd1));
+                                            vsp_n = vsp - 12'd2;
+                                            ip_n = ip + 16'd1;
+                                            code_raddr_n = 16'(ops_base + ip + 16'd1);
+                                            state_n = S_FETCH_WAIT;
+                                        end else begin
+                                            hh_cmd_n    = 5'd2; // H_TA_SET
+                                            hh_id_n     = handle[31:0];
+                                            hh_a0_n     = array_index[31:0];
+                                            hh_a1_n     = 32'd0;
+                                            hp_wval_n   = `VST_AT(vsp - 12'd1);
+                                            hh_mode_n   = 3'd0;
+                                            vnat_base_n = vsp - 12'd3;
+                                            state_n     = S_V64_HHEAP;
+                                        end
+                                    end else if (handle[63:48] == 16'h7ff9 &&
+                                        handle[47:44] == V64_KIND_ARRAY &&
+                                        handle[31:0] >= MAX_ARR &&
+                                        handle[31:0] < (MAX_ARR + 4096)) begin
+                                        // HyperRAM overflow Array element write
+                                        if (!index_valid || array_index < 0) begin
+                                            vst_wr(vsp - 12'd3, `VST_AT(vsp - 12'd1));
+                                            vsp_n = vsp - 12'd2;
+                                            ip_n = ip + 16'd1;
+                                            code_raddr_n = 16'(ops_base + ip + 16'd1);
+                                            state_n = S_FETCH_WAIT;
+                                        end else begin
+                                            hh_cmd_n    = 5'd10; // H_ARR_SET
+                                            hh_id_n     = handle[31:0] - MAX_ARR;
+                                            hh_a0_n     = array_index[31:0];
+                                            hh_a1_n     = 32'd0;
+                                            hp_wval_n   = `VST_AT(vsp - 12'd1);
+                                            hh_mode_n   = 3'd0;
+                                            vnat_base_n = vsp - 12'd3;
+                                            state_n     = S_V64_HHEAP;
+                                        end
+                                    end else if (handle[63:48] == 16'h7ff9 &&
+                                        handle[47:44] == V64_KIND_OBJECT &&
+                                        handle[31:0] >= MAX_OBJ &&
+                                        handle[31:0] < (MAX_OBJ + 4096)) begin
+                                        // HyperRAM overflow Object computed property write
+                                        if (`VST_AT(vsp - 12'd2)[63:48] == V64_TAG_PREFIX &&
+                                            `VST_AT(vsp - 12'd2)[47:44] == 4'd4 &&
+                                            `VST_AT(vsp - 12'd2)[31:0] < 32'd2048) begin
+                                            hh_cmd_n    = 5'd18; // H_OBJ_SET
+                                            hh_id_n     = handle[31:0] - MAX_OBJ;
+                                            hh_a0_n     = {16'd0, `VST_AT(vsp - 12'd2)[15:0]};
+                                            hh_a1_n     = 32'd0;
+                                            hp_wval_n   = `VST_AT(vsp - 12'd1);
+                                            hh_mode_n   = 3'd0;
+                                            vnat_base_n = vsp - 12'd3;
+                                            state_n     = S_V64_HHEAP;
+                                        end else begin
+                                            vst_wr(vsp - 12'd3, `VST_AT(vsp - 12'd1));
+                                            vsp_n = vsp - 12'd2;
+                                            ip_n = ip + 16'd1;
+                                            code_raddr_n = 16'(ops_base + ip + 16'd1);
+                                            state_n = S_FETCH_WAIT;
+                                        end
+                                    end else if (handle[63:48] == 16'h7ff9 &&
                                         (handle[47:44] == V64_KIND_OBJECT ||
                                          handle[47:44] == V64_KIND_ELEMENT) &&
                                         handle[31:0] < MAX_OBJ)
@@ -5900,6 +6252,73 @@ module jmr_js_vm_exec64 (
                                     found = 1'b0;
                                     result = opw[31:24]==1 ? 64'h7ff900000000cafe : V64_UNDEFINED;
                                     if (handle[63:48] == 16'h7ff9 &&
+                                        handle[47:44] == V64_KIND_TYPED) begin
+                                        // Native HyperRAM TypedArray properties (.length, .byteLength, .BYTES_PER_ELEMENT, .byteOffset)
+                                        if (opw[31:24] == 1) begin
+                                            vst_wr(vsp - 12'd1, 64'h7ff900000000cafe);
+                                            vst_win0_we = 1'b1; vst_win0_wdata = 64'h7ff900000000cafe;
+                                            ip_n = ip + 16'd1;
+                                            code_raddr_n = 16'(ops_base + ip + 16'd1);
+                                            state_n = S_FETCH_WAIT;
+                                        end else if (opw[23:8] == id_length ||
+                                                     (id_bytelen != 16'hFFFF && opw[23:8] == id_bytelen) ||
+                                                     (id_bpe != 16'hFFFF && opw[23:8] == id_bpe) ||
+                                                     (id_byteoff != 16'hFFFF && opw[23:8] == id_byteoff)) begin
+                                            hh_cmd_n    = 5'd6; // H_TA_META
+                                            hh_id_n     = handle[31:0];
+                                            hh_a0_n     = (opw[23:8] == id_length) ? 32'd0
+                                                        : (opw[23:8] == id_bytelen) ? 32'd1
+                                                        : (opw[23:8] == id_bpe) ? 32'd2 : 32'd3;
+                                            hh_a1_n     = 32'd0;
+                                            hh_mode_n   = 3'd0;
+                                            vnat_base_n = vsp - 12'd1;
+                                            state_n     = S_V64_HHEAP;
+                                        end else begin
+                                            vst_wr(vsp - 12'd1, V64_UNDEFINED);
+                                            vst_win0_we = 1'b1; vst_win0_wdata = V64_UNDEFINED;
+                                            ip_n = ip + 16'd1;
+                                            code_raddr_n = 16'(ops_base + ip + 16'd1);
+                                            state_n = S_FETCH_WAIT;
+                                        end
+                                    end else if (handle[63:48] == 16'h7ff9 &&
+                                        handle[47:44] == V64_KIND_ARRAY &&
+                                        handle[31:0] >= MAX_ARR &&
+                                        handle[31:0] < (MAX_ARR + 4096)) begin
+                                        // HyperRAM overflow Array .length
+                                        if (opw[31:24] == 1) begin
+                                            vst_wr(vsp - 12'd1, 64'h7ff900000000cafe);
+                                            vst_win0_we = 1'b1; vst_win0_wdata = 64'h7ff900000000cafe;
+                                            ip_n = ip + 16'd1;
+                                            code_raddr_n = 16'(ops_base + ip + 16'd1);
+                                            state_n = S_FETCH_WAIT;
+                                        end else if (opw[23:8] == id_length) begin
+                                            hh_cmd_n    = 5'd13; // H_ARR_LEN
+                                            hh_id_n     = handle[31:0] - MAX_ARR;
+                                            hh_a0_n     = 32'd0;
+                                            hh_a1_n     = 32'd0;
+                                            hh_mode_n   = 3'd1; // convert uint32 -> v64 number
+                                            vnat_base_n = vsp - 12'd1;
+                                            state_n     = S_V64_HHEAP;
+                                        end else begin
+                                            vst_wr(vsp - 12'd1, V64_UNDEFINED);
+                                            vst_win0_we = 1'b1; vst_win0_wdata = V64_UNDEFINED;
+                                            ip_n = ip + 16'd1;
+                                            code_raddr_n = 16'(ops_base + ip + 16'd1);
+                                            state_n = S_FETCH_WAIT;
+                                        end
+                                    end else if (handle[63:48] == 16'h7ff9 &&
+                                        handle[47:44] == V64_KIND_OBJECT &&
+                                        handle[31:0] >= MAX_OBJ &&
+                                        handle[31:0] < (MAX_OBJ + 4096)) begin
+                                        // HyperRAM overflow Object property read
+                                        hh_cmd_n    = 5'd17; // H_OBJ_GET
+                                        hh_id_n     = handle[31:0] - MAX_OBJ;
+                                        hh_a0_n     = {16'd0, opw[23:8]};
+                                        hh_a1_n     = {31'd0, (opw[31:24] == 1)};
+                                        hh_mode_n   = 3'd3; // H_OBJ_GET (handles callref miss sentinel)
+                                        vnat_base_n = vsp - 12'd1;
+                                        state_n     = S_V64_HHEAP;
+                                    end else if (handle[63:48] == 16'h7ff9 &&
                                         handle[47:44] == 4'd6 &&
                                         handle[31:0] < MAX_ARR &&
                                         varr_valid_rdata) begin
@@ -6102,6 +6521,31 @@ module jmr_js_vm_exec64 (
                                     handle = `VST_AT(vsp - 12'd2);
                                     found = 1'b0;
                                     if (handle[63:48] == 16'h7ff9 &&
+                                        handle[47:44] == V64_KIND_ARRAY &&
+                                        handle[31:0] >= MAX_ARR &&
+                                        handle[31:0] < (MAX_ARR + 4096) &&
+                                        opw[23:8] == id_length) begin
+                                        hh_cmd_n    = 5'd14; // H_ARR_SETLEN
+                                        hh_id_n     = handle[31:0] - MAX_ARR;
+                                        hh_a0_n     = v64_to_uint32(`VST_AT(vsp - 12'd1));
+                                        hh_a1_n     = 32'd0;
+                                        hp_wval_n   = `VST_AT(vsp - 12'd1);
+                                        hh_mode_n   = 3'd2; // push hp_wval (the assigned value)
+                                        vnat_base_n = vsp - 12'd2;
+                                        state_n     = S_V64_HHEAP;
+                                    end else if (handle[63:48] == 16'h7ff9 &&
+                                        handle[47:44] == V64_KIND_OBJECT &&
+                                        handle[31:0] >= MAX_OBJ &&
+                                        handle[31:0] < (MAX_OBJ + 4096)) begin
+                                        hh_cmd_n    = 5'd18; // H_OBJ_SET
+                                        hh_id_n     = handle[31:0] - MAX_OBJ;
+                                        hh_a0_n     = {16'd0, opw[23:8]};
+                                        hh_a1_n     = 32'd0;
+                                        hp_wval_n   = `VST_AT(vsp - 12'd1);
+                                        hh_mode_n   = 3'd0;
+                                        vnat_base_n = vsp - 12'd2;
+                                        state_n     = S_V64_HHEAP;
+                                    end else if (handle[63:48] == 16'h7ff9 &&
                                         handle[47:44] == 4'd6 &&
                                         handle[31:0] < MAX_ARR &&
                                         varr_valid_rdata &&
@@ -6406,6 +6850,72 @@ module jmr_js_vm_exec64 (
                                 end else if (vsp_hs < argc + 12'd1) begin
                                     machine_fault_n = 1'b1; fault_code_n = 8'd1; fault_site_n = 16'd5183;
                                     running_n = 1'b0; state_n = S_DONE;
+                                end else if (receiver[63:48] == V64_TAG_PREFIX &&
+                                             receiver[47:44] == V64_KIND_TYPED) begin
+                                    // Native TypedArray methods: .fill(v, start, end), .subarray(start, end), .set(src, off)
+                                    if (opw[23:8] == id_fill) begin
+                                        hh_cmd_n    = 5'd3; // H_TA_FILL
+                                        hh_id_n     = receiver[31:0];
+                                        hp_wval_n   = (argc >= 12'd1) ? call_arg_q[1] : 64'd0;
+                                        hh_a0_n     = (argc >= 12'd2 && v64_is_number(call_arg_q[2]))
+                                                      ? v64_to_int32(call_arg_q[2]) : 32'd0;
+                                        hh_a1_n     = (argc >= 12'd3 && v64_is_number(call_arg_q[3]))
+                                                      ? v64_to_int32(call_arg_q[3]) : 32'h00ffffff;
+                                        hh_mode_n   = 3'd0;
+                                        vnat_base_n = base;
+                                        state_n     = S_V64_HHEAP;
+                                    end else if (id_subarray != 16'hFFFF && opw[23:8] == id_subarray) begin
+                                        hh_cmd_n    = 5'd4; // H_TA_SUBARRAY
+                                        hh_id_n     = receiver[31:0];
+                                        hh_a0_n     = (argc >= 12'd1 && v64_is_number(call_arg_q[1]))
+                                                      ? v64_to_int32(call_arg_q[1]) : 32'd0;
+                                        hh_a1_n     = (argc >= 12'd2 && v64_is_number(call_arg_q[2]))
+                                                      ? v64_to_int32(call_arg_q[2]) : 32'h00ffffff;
+                                        hh_mode_n   = 3'd0;
+                                        vnat_base_n = base;
+                                        state_n     = S_V64_HHEAP;
+                                    end else if (id_set != 16'hFFFF && opw[23:8] == id_set &&
+                                                 argc >= 12'd1 &&
+                                                 call_arg_q[1][63:48] == V64_TAG_PREFIX &&
+                                                 call_arg_q[1][47:44] == V64_KIND_TYPED) begin
+                                        hh_cmd_n    = 5'd5; // H_TA_COPY
+                                        hh_id_n     = receiver[31:0];
+                                        hh_a0_n     = (argc >= 12'd2 && v64_is_number(call_arg_q[2]) && !call_arg_q[2][63])
+                                                      ? v64_to_uint32(call_arg_q[2]) : 32'd0;
+                                        hh_a1_n     = call_arg_q[1][31:0];
+                                        hh_mode_n   = 3'd0;
+                                        vnat_base_n = base;
+                                        state_n     = S_V64_HHEAP;
+                                    end else begin
+                                        vst_wr(base, V64_UNDEFINED);
+                                        vsp_n = base + 12'd1;
+                                        ip_n = ip + 16'd1;
+                                        code_raddr_n = 16'(ops_base + ip + 16'd1);
+                                        state_n = S_FETCH_WAIT;
+                                    end
+                                end else if (receiver[63:48] == V64_TAG_PREFIX &&
+                                             receiver[47:44] == V64_KIND_ARRAY &&
+                                             receiver[31:0] >= MAX_ARR &&
+                                             receiver[31:0] < (MAX_ARR + 4096) &&
+                                             (opw[23:8] == id_push || opw[23:8] == id_pop)) begin
+                                    if (opw[23:8] == id_push) begin
+                                        hh_cmd_n    = 5'd11; // H_ARR_PUSH
+                                        hh_id_n     = receiver[31:0] - MAX_ARR;
+                                        hp_wval_n   = (argc >= 12'd1) ? call_arg_q[1] : V64_UNDEFINED;
+                                        hh_a0_n     = 32'd0;
+                                        hh_a1_n     = 32'd0;
+                                        hh_mode_n   = 3'd1; // convert uint32 -> v64 number
+                                        vnat_base_n = base;
+                                        state_n     = S_V64_HHEAP;
+                                    end else begin
+                                        hh_cmd_n    = 5'd12; // H_ARR_POP
+                                        hh_id_n     = receiver[31:0] - MAX_ARR;
+                                        hh_a0_n     = 32'd0;
+                                        hh_a1_n     = 32'd0;
+                                        hh_mode_n   = 3'd0;
+                                        vnat_base_n = base;
+                                        state_n     = S_V64_HHEAP;
+                                    end
                                 end else if (opw[23:8] == id_assign &&
                                            argc >= 12'd1) begin
                                     // Object.assign(target, ...src) sequential
@@ -8245,6 +8755,64 @@ module jmr_js_vm_exec64 (
                                 ip_n = ip + 16'd1;
                                 code_raddr_n = 16'(ops_base + ip + 16'd1);
                                 state_n = S_FETCH_WAIT;
+                            end
+                            // ── Native Hardware Exceptions (OP_TRY_PUSH / OP_TRY_POP / OP_THROW) ──
+                            OP_TRY_PUSH: begin
+                                if (vtry_sp >= 6'd32 || opw[23:8] > n_ops) begin
+                                    machine_fault_n = 1'b1; fault_code_n = 8'd2; fault_site_n = 16'd16601;
+                                    running_n = 1'b0; state_n = S_DONE;
+                                end else begin
+                                    vtry_push_en   = 1'b1;
+                                    vtry_push_ip   = opw[23:8];
+                                    vtry_push_csp  = vcsp_hs;
+                                    vtry_push_vsp  = vsp_hs;
+                                    vtry_push_env  = venv;
+                                    vtry_push_this = vthis;
+                                    ip_n = ip + 16'd1;
+                                    code_raddr_n = 16'(ops_base + ip + 16'd1);
+                                    state_n = S_FETCH_WAIT;
+                                end
+                            end
+                            OP_TRY_POP: begin
+                                if (vtry_sp > 6'd0) vtry_pop_en = 1'b1;
+                                ip_n = ip + 16'd1;
+                                code_raddr_n = 16'(ops_base + ip + 16'd1);
+                                state_n = S_FETCH_WAIT;
+                            end
+                            OP_THROW: begin
+                                if (vsp_hs == 12'd0) begin
+                                    machine_fault_n = 1'b1; fault_code_n = 8'd1; fault_site_n = 16'd16801;
+                                    running_n = 1'b0; state_n = S_DONE;
+                                end else if (vtry_sp == 6'd0) begin
+                                    // Uncaught JS throw -> fault 5
+                                    machine_fault_n = 1'b1; fault_code_n = 8'd5; fault_site_n = 16'd16802;
+                                    running_n = 1'b0; state_n = S_DONE;
+                                end else begin
+                                    logic [4:0]  tidx;
+                                    logic [63:0] ex_val;
+                                    logic [11:0] target_vsp;
+                                    tidx       = 5'(vtry_sp - 6'd1);
+                                    ex_val     = `VST_AT(vsp_hs - 12'd1);
+                                    target_vsp = vtry_vsp[tidx];
+                                    vtry_pop_en = 1'b1;
+                                    vcsp_n  = vtry_csp[tidx];
+                                    venv_n  = vtry_env[tidx];
+                                    vthis_n = vtry_this[tidx];
+                                    vst_wr(target_vsp, ex_val);
+                                    vst_win0_we    = 1'b1;
+                                    vst_win0_wdata = ex_val;
+                                    vsp_n        = target_vsp + 12'd1;
+                                    ip_n         = vtry_ip[tidx];
+                                    code_raddr_n = 16'(ops_base + vtry_ip[tidx]);
+                                    if (target_vsp >= 12'd1) begin
+                                        vst_refill_i_n   = 4'd1;
+                                        vst_refill_arm_n = 1'b0;
+                                        vst_refill_ret_n = S_FETCH_WAIT;
+                                        state_n          = S_V64_WIN_FILL;
+                                    end else begin
+                                        state_n = S_FETCH_WAIT;
+                                    end
+                                end
                             end
                             OP_POP: begin
                                 if (vsp == 0) begin

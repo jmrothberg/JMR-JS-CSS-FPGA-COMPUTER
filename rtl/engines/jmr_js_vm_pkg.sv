@@ -72,6 +72,9 @@ package jmr_js_vm_pkg;
     localparam logic [7:0] OP_SHR = 8'd162;
     localparam logic [7:0] OP_TEXT_MARK = 8'd164;
     localparam logic [7:0] OP_TEXT_RELEASE = 8'd165;
+    localparam logic [7:0] OP_TRY_PUSH = 8'd166;
+    localparam logic [7:0] OP_TRY_POP  = 8'd167;
+    localparam logic [7:0] OP_THROW    = 8'd168;
     localparam logic [7:0] OP_USHR = 8'd163;
     localparam logic [7:0] OP_BIT_OR     = 8'd31;
     localparam logic [7:0] OP_BIT_AND    = 8'd32;
@@ -216,5 +219,7 @@ package jmr_js_vm_pkg;
         , S_V64_KEYS
         , S_V64_BYTESTRING
         , S_V64_CALLREF
+        , S_V64_MATH
+        , S_V64_HHEAP
     } st_t;
 endpackage

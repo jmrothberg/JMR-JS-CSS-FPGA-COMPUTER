@@ -66,6 +66,30 @@ CANVAS_CALLS = {
 }
 
 
+def _literal_rgba(words):
+    """Predecode simple CSS literals without changing their observable value."""
+    from math import floor
+    pattern = re.compile(
+        r"rgba\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,"
+        r"\s*(0|1|0?\.\d{1,12}|1\.0+)\s*\)"
+    )
+    colors = {}
+    for token in words:
+        if token[:1] not in ("'", '"') or not token[1:].startswith("rgba("):
+            continue
+        literal = token[1:-1]
+        match = pattern.fullmatch(literal)
+        if not match:
+            continue
+        r, g, b = (min(255, int(v)) for v in match.groups()[:3])
+        a = floor(float(match[4]) * 255 + 0.5)
+        colors[literal] = (a << 24) | (r << 16) | (g << 8) | b
+        # Bound the extra constants and comparisons for large palettes.
+        if len(colors) == 16:
+            break
+    return colors
+
+
 def _rgb_assignment(expression):
     """Lower direct rgb() concatenation without interning partial CSS strings."""
     import esprima
@@ -105,7 +129,74 @@ def _rgb_assignment(expression):
 
 
 
-def _context_parameters(source, contexts):
+_PATH_BUILDERS = {"beginPath", "moveTo", "lineTo", "closePath", "rect", "arc", "arcTo",
+                  "ellipse", "quadraticCurveTo", "bezierCurveTo"}
+
+
+def _palette_colors(source, contexts):
+    """Pack computed RGB entries only for tables read exclusively as canvas ink."""
+    import esprima
+    if not re.search(r"""\]\s*=\s*["']rgb\(""", source):
+        return []
+    try:
+        tree = esprima.parseScript(source, range=True)
+    except (esprima.Error, RecursionError):
+        return []
+    parents, refs = {}, {}
+    pending = [tree]
+    while pending:
+        node = pending.pop()
+        if node.type == "Identifier":
+            refs.setdefault(node.name, []).append(node)
+        for item in vars(node).values():
+            for child in item if isinstance(item, list) else (item,):
+                if isinstance(child, esprima.nodes.Node):
+                    parents[id(child)] = node
+                    pending.append(child)
+    edits = []
+    def empty_table(node):
+        return (node is not None and
+                (node.type == "ArrayExpression" and not node.elements
+                 or node.type == "ObjectExpression" and not node.properties))
+
+    for uses in refs.values():
+        writes, declarations, reads = [], 0, 0
+        for node in uses:
+            parent = parents[id(node)]
+            if parent.type == "VariableDeclarator" and parent.id is node:
+                if not empty_table(parent.init):
+                    break
+                declarations += 1
+                continue
+            while parent.type == "MemberExpression" and parent.object is node and parent.computed:
+                node = parent
+                parent = parents[id(node)]
+            if node.type != "MemberExpression" or parent.type != "AssignmentExpression" or parent.operator != "=":
+                break
+            if parents[id(parent)].type != "ExpressionStatement":
+                break
+            dst = parent.left
+            if dst is node:
+                if empty_table(parent.right):
+                    continue
+                start, stop = parent.right.range
+                packed = _rgb_assignment(source[start:stop])
+                if not packed or not packed.startswith("_ku_rgb("):
+                    break
+                writes.append((start, stop, packed))
+            elif (dst.type == "MemberExpression" and not dst.computed
+                  and dst.object.type == "Identifier" and dst.object.name in contexts
+                  and dst.property.name in ("fillStyle", "strokeStyle")):
+                reads += 1
+            else:
+                break
+        else:
+            if declarations == 1 and reads:
+                edits.extend(writes)
+    return edits
+
+
+def _context_parameters(source, contexts, *, paths_only=False):
     """Find arguments passed a named drawing context at every direct call."""
     import esprima
     try:
@@ -143,18 +234,85 @@ def _context_parameters(source, contexts):
             for i, param in enumerate(fn.params):
                 if param.type != "Identifier" or (id(fn), param.name) in writes:
                     continue
+                # In a multi-surface program an intermediate helper may still
+                # paint through a native context. Keep its whole path native.
                 if all(i < len(call.arguments) and call.arguments[i].type == "Identifier"
-                       and (call.arguments[i].name in contexts or (id(caller),call.arguments[i].name) in known)
+                       and (call.arguments[i].name in contexts or
+                            (not paths_only and (id(caller), call.arguments[i].name) in known))
                        for _,call,caller in uses):
                     known.add((id(fn),param.name))
         if len(known) == before:
             break
     positions = set()
+    members = {}
     for name, uses in refs.items():
         for node, parent, owner in uses:
-            if (id(owner),name) in known and parent.type == "MemberExpression" and parent.object is node:
-                positions.add(node.range[0])
+            key = (id(owner), name)
+            if key in known and parent.type == "MemberExpression" and parent.object is node:
+                method = None if parent.computed else parent.property.name
+                members.setdefault(key, []).append((method, node.range[0]))
+    for uses in members.values():
+        if paths_only:
+            methods = {method for method, _ in uses}
+            if "beginPath" not in methods or not methods <= _PATH_BUILDERS:
+                continue
+        positions.update(pos for _, pos in uses)
     return positions
+
+
+def _sheet_copies(source):
+    """Recognize a fresh scratch surface whose only paint is one full-size crop."""
+    if 'createElement' not in source or 'drawImage' not in source:
+        return {}
+    import esprima
+    from .game_layout import walk
+    try:
+        nodes = list(walk(esprima.parseScript(source, range=True)))
+    except (RecursionError, esprima.Error):
+        return {}
+
+    def declaration(stmt):
+        if stmt.type == 'VariableDeclaration' and len(stmt.declarations) == 1:
+            d = stmt.declarations[0]
+            if d.init and d.init.type == 'CallExpression' and d.id.type == 'Identifier':
+                return d.id.name, d.init
+        return None, None
+
+    factories = set()
+    for f, _, _ in nodes:
+        if f.type != 'FunctionDeclaration' or len(f.body.body) != 4 or len(f.params) != 2:
+            continue
+        make, width, height, ret = f.body.body
+        name, call = declaration(make)
+        if (call and call.callee.type == 'MemberExpression' and call.callee.object.name == 'document'
+                and call.callee.property.name == 'createElement' and call.arguments and call.arguments[0].value == 'canvas'
+                and ret.type == 'ReturnStatement' and ret.argument and ret.argument.name == name
+                and all(s.type == 'ExpressionStatement' and s.expression.type == 'AssignmentExpression'
+                        and s.expression.operator == '=' and s.expression.left.type == 'MemberExpression'
+                        and s.expression.left.object.name == name and s.expression.left.property.name == prop
+                        and s.expression.right.name == param.name
+                        for s, prop, param in zip((width,height), ('width','height'), f.params))):
+            factories.add(f.id.name)
+    copies = {}
+    for block, _, _ in nodes:
+        if block.type != 'BlockStatement' or not factories:
+            continue
+        for i, stmt in enumerate(block.body[:-2]):
+            surface, alloc = declaration(stmt)
+            if not alloc or alloc.callee.name not in factories:
+                continue
+            ctx, get = declaration(block.body[i+1])
+            draw = block.body[i+2].expression
+            if (not get or get.callee.type != 'MemberExpression' or get.callee.object.name != surface
+                    or get.callee.property.name != 'getContext' or not draw or draw.type != 'CallExpression'
+                    or draw.callee.type != 'MemberExpression' or draw.callee.object.name != ctx
+                    or draw.callee.property.name != 'drawImage' or len(draw.arguments) != 9):
+                continue
+            if any(m.type == 'MemberExpression' and m.object.name in (surface,ctx)
+                   for later in block.body[i+3:] for m,_,_ in walk(later)):
+                continue
+            copies[draw.range[0]] = surface
+    return copies
 
 
 def extended_canvas(source, *, explicit=False, linked=False, sprites=()):
@@ -168,8 +326,10 @@ def extended_canvas(source, *, explicit=False, linked=False, sprites=()):
     from .game_source import game_input
     source = game_input(source, linked)
     triggers = ("rotate", "scale", "ellipse", "arcTo", "createLinearGradient", "createRadialGradient", "globalCompositeOperation", "transform", "resetTransform")
-    hsl = bool(re.search(r"""["']hsla?\(""", source))
-    if not explicit and not hsl and not any(name in source for name in (*triggers, "setTransform", "save", "globalAlpha")):
+    # The basic palette drops CSS alpha. This can hide foreground text when
+    # a translucent highlight uses the same hue as its label.
+    rich_color = bool(re.search(r"""["'](?:hsla?|rgba)\(""", source))
+    if not explicit and not rich_color and not any(name in source for name in (*triggers, "setTransform", "save", "globalAlpha")):
         return source
     tokens = [m for m in _TOKEN.finditer(source) if m.lastgroup not in ("WS","LINE_COMMENT","BLOCK_COMMENT")]
     words = [m.group() for m in tokens]
@@ -181,6 +341,7 @@ def extended_canvas(source, *, explicit=False, linked=False, sprites=()):
                 j -= 1
             if j > 0 and words[j] == "=" and tokens[j-1].lastgroup == "ID":
                 contexts.add(words[j-1])
+    single_surface = len(contexts) == 1
     # Accept a single-assignment alias of the screen's drawing context.
     # A parameter or reassigned name can designate a different surface.
     for i in range(1, len(words)-3):
@@ -190,10 +351,18 @@ def extended_canvas(source, *, explicit=False, linked=False, sprites=()):
                 and sum(1 for j in range(len(words)-1) if words[j:j+2] == [words[i], "="]) == 1):
             contexts.add(words[i])
     indirect = set()
-    if any(words[i+1:i+3] in ([".", "createLinearGradient"], [".", "createRadialGradient"])
-           and name not in contexts for i, name in enumerate(words)):
+    # A helper and its caller must draw on the same path and transform state.
+    # Geometry is local to each context. A path-only helper can build the
+    # caller's path on several surfaces without redirecting offscreen paint.
+    members = (CANVAS_CALLS.keys() | {"globalAlpha", "globalCompositeOperation", "font"}
+               if single_surface else {"createLinearGradient", "createRadialGradient"})
+    if any(words[i+1] == "." and words[i+2] in members and name not in contexts
+           for i, name in enumerate(words[:-2])):
         indirect = _context_parameters(source, contexts)
-    if not explicit and not hsl:
+    elif not single_surface and any(words[i+1:i+3] == [".", "beginPath"] and name not in contexts
+                                    for i, name in enumerate(words[:-2])):
+        indirect = _context_parameters(source, contexts, paths_only=True)
+    if not explicit and not rich_color:
         depths = {}
         for i in range(len(words)-3):
             ctx = words[i]
@@ -232,15 +401,21 @@ def extended_canvas(source, *, explicit=False, linked=False, sprites=()):
     styles = {"fillStyle", "strokeStyle"}
     readable = {v.strip("'\"") for i, v in enumerate(words)
                 if v.strip("'\"") in styles and words[i+1:i+2] != ["="]}
-    rgb = False
-    edits = []
+    edits = [] if readable else _palette_colors(source, contexts)
+    copies = _sheet_copies(source) if not single_surface else {}
     for i, name in enumerate(words):
         if (name not in contexts and tokens[i].start() not in indirect) or words[i+1:i+2]!=["."] or (i and words[i-1]=="."):
             continue
         method = words[i+2]
         if method in CANVAS_CALLS and words[i+3:i+4]==["("]:
             comma = "" if words[i+4:i+5]==[")"] else ","
-            edits.append((tokens[i].start(), tokens[i+3].end(), f"_ku_{CANVAS_CALLS[method]}({name}{comma}"))
+            helper = CANVAS_CALLS[method]
+            if method == 'drawImage' and copies:
+                surface = copies.get(tokens[i].start())
+                helper = 'stageSheet' if surface else 'sheetImage'
+                if surface:
+                    name += ',' + surface
+            edits.append((tokens[i].start(), tokens[i+3].end(), f"_ku_{helper}({name}{comma}"))
         elif (method in styles and method not in readable and i+4 < len(words) and words[i+3:i+4] == ["="]
               and words[i+4][1:].startswith(("rgb(", "hsl(", "hsla(")) and (not i or words[i-1] in (";", "{", "}"))):
             end = next((j for j in range(i+5, len(words)) if words[j] == ";"), None)
@@ -249,7 +424,6 @@ def extended_canvas(source, *, explicit=False, linked=False, sprites=()):
                 packed = _rgb_assignment(source[start:stop])
                 if packed:
                     edits.append((start, stop, packed))
-                    rgb = True
         elif method in ("globalAlpha","globalCompositeOperation","font"):
             setter,field = {"globalAlpha": ("alpha","opacity"), "font": ("font","fontSpec"),
                             "globalCompositeOperation": ("composite","composite")}[method]
@@ -271,11 +445,20 @@ def extended_canvas(source, *, explicit=False, linked=False, sprites=()):
     _, library=helper_declarations(Path(__file__).with_name("media_canvas.js").read_text())
     view = "return [1,1,_tbPortRect[4]||0,_tbPortRect[5]||0];" if linked else "return [1,1,0,0];"
     library["_ku_view"]="function _ku_view(){"+view+"}\n"
+    # The viewport is always 1:1. Read the current origin at each vertex
+    # without constructing a temporary view array or calling a JS helper.
+    library["_ku_vertex"] = (library["_ku_vertex"]
+                             .replace("_ku_originX()", "(_tbPortRect[4]||0)" if linked else "0")
+                             .replace("_ku_originY()", "(_tbPortRect[5]||0)" if linked else "0"))
     # A game's native coordinates include the menu even with the unscaled viewport.
     min_y = "(_tbSRole===8?22:0)" if linked else "0"
     library = {name: body.replace("_ku_minY()", min_y) for name, body in library.items()}
     colors = "".join(f'if(s==={json.dumps(k)})return {4278190080+(r<<16)+(g<<8)+b};'
                      for k,(r,g,b) in CSS_NAMED.items())
+    # Keep the runtime conversion out of programs whose HSL assignments
+    # were all lowered to numeric colors above.
+    if rich_color and re.search(r"""["']hsla?\(""", source):
+        colors = 'if(s.slice(0,3)==="hsl")return _ku_hslString(s);' + colors
     library["_ku_namedColor"]="function _ku_namedColor(s){"+colors+"return 4278190080;}\n"
     offset=768; rows=[]
     for i,(w,h,_) in enumerate(sprites or []):
@@ -304,8 +487,14 @@ def extended_canvas(source, *, explicit=False, linked=False, sprites=()):
             assert max(offsets) <= 78
             chunks.append(json.dumps("".join(chr(48+n) for n in offsets+runs)))
         library["_ku_fontRuns"] = "function _ku_fontRuns(){return [" + ",".join(chunks) + "];}\n"
-    if rgb:
-        library["_ku_paint"] = library["_ku_paint"].replace("_ku_rgba(style)", "_ku_solidColor(style)")
+    # Keep palette indices, hex colors and dynamic CSS on their existing paths.
+    # A string literal may come through a variable, an array or a conditional.
+    literals = _literal_rgba(words)
+    if literals:
+        cases = "".join(f"if(value==={json.dumps(key)})return {rgba};\n"
+                        for key, rgba in literals.items())
+        marker = 'if(value.slice(0,3)==="rgb")'
+        library["_ku_rgba"] = library["_ku_rgba"].replace(marker, cases + marker)
     if "_ku_radial(" not in source:
         library["_ku_span"] = library["_ku_span"].replace(
             "    if(p.mode===27 && p.g.radial){_ku_radialSpan(p.g,y,x,end);return;}\n", "")

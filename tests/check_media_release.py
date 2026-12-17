@@ -22,6 +22,10 @@ SCENE = '''<canvas width="800" height="600"></canvas>
 function stereoPlay(){const example=new Audio("STEREO.WAV");return example.play();}
 </script><script data-ku5p-canvas>
 var c=document.getElementById("c").getContext("2d");
+// The Chrome, software VM and RTL tests consume the same values and pixels.
+var signed=new Int32Array(65);signed[64]=2147483648;
+var unsigned=new Uint32Array(signed),heightMap=new Float32Array(2);heightMap[1]=0.25;
+var packedOK=signed[64]===-2147483648 && unsigned[64]===2147483648 && heightMap[1]===0.25;
 toolbox(12,22*65536,578*65536+800,0);
 c.fillStyle=2;c.fillRect(8,20,4,4);
 var cap=toolbox(16,0,0,0);
@@ -32,6 +36,9 @@ c.fillStyle="#0000ff";c.fillRect(1,1,1,1);c.restore();
 c.globalAlpha=0.5;c.fillStyle="#0000ff";c.fillRect(11,31,2,2);c.globalAlpha=1;
 c.beginPath();c.ellipse(40,55,4,2,Math.PI/2,0,2*Math.PI);c.fillStyle="#00ff00";c.fill();
 var g=c.createLinearGradient(50,0,54,0);g.addColorStop(0,"#ff0000");g.addColorStop(1,"#0000ff");c.fillStyle=g;c.fillRect(50,26,4,1);
+var hue=c.createLinearGradient(50,0,54,0);hue.addColorStop(0,"hsl(0,100%,50%)");hue.addColorStop(1,"hsl(240,100%,50%)");c.fillStyle=hue;c.fillRect(50,27,4,1);
+var ink=[],red=255;ink[0]="rgb("+red+",0,0)";c.fillStyle=ink[0];c.fillRect(50,28,2,1);
+c.fillStyle="rgba(0,0,255,0.5)";c.fillRect(51,28,1,1);
 var glow=c.createRadialGradient(80.5,50.5,0,80.5,50.5,2);
 glow.addColorStop(0,"#ff0000");glow.addColorStop(1,"#0000ff");
 c.fillStyle=glow;c.fillRect(80,50,3,1);
@@ -48,9 +55,10 @@ var played=a.play() && b.play(),overlap=a.channel!==b.channel;
 var first=a.channel;a.currentTime=0;var restarted=a.play() && first===a.channel;
 b.pause();var stopped=b.channel===-1;var stereo=stereoPlay();var end=42;
 </script>'''
-EXPECTED = {"unloaded":True,"ready":True,"iw":2,"ih":2,"played": True, "overlap": True, "restarted": True, "stopped": True, "stereo": True, "end": 42}
+EXPECTED = {"packedOK":True,"unloaded":True,"ready":True,"iw":2,"ih":2,"played": True, "overlap": True, "restarted": True, "stopped": True, "stereo": True, "end": 42}
 PIXELS = {(16,52):3,(36,54):3,(62,36):2,(62,32):0,(72,29):2,(75,29):3,(72,32):4,(80,50):2,(81,50):5,(82,50):0,(83,50):3,(8,20): 0, (8,22): 2, (10,30): 2, (11,31): 5, (24,43): 3,
           (32,42): 4, (40,55): 3, (50,26): 2, (51,26): 6, (53,26): 4,
+          (50,27): 2, (51,27): 6, (53,27): 4, (50,28): 2, (51,28): 5,
           (69,60): 2, (68,60): 4, (69,61): 3, (55,67): 2, (56,67): 3, (55,68): 4}
 
 

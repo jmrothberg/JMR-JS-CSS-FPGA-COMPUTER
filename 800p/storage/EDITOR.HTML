@@ -1,0 +1,579 @@
+<!-- jmr-clean-ui: session-v3-explicit -->
+<!-- jmr-toolbox: resident-v2 -->
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>EDITOR — JMR standalone source editor</title></head>
+<body style="margin:0;background:#000">
+<!--
+  EDITOR.HTML — DO NOT DELETE. The machine's source editor (not a game).
+  Bare `EDIT` chain-loads EDITOR.JSH. DIR hides this stem on purpose.
+
+  Edits the HTML that LOAD parked in SOURCE, in place, through srcByte /
+  srcWrite / srcSetLen. Nothing else on the machine has to change: when you
+  are done it asks the console to SAVE, and the next thing you type is
+  COMPILE.
+
+      LOAD "BOXES.HTML"     source lands in SOURCE
+      EDIT                  this program, editing that source
+      COMPILE               mint BOXES.JSH from what you just wrote
+      RUN                   play it
+
+  EDIT must be a CHAIN-LOADED verb, not LOAD+RUN. Loading this file the
+  ordinary way would put the editor's own text in SOURCE and it would edit
+  itself. The console launches it by name the same way COMPILE launches the
+  compiler, which leaves SOURCE untouched.
+
+  Keys: arrows move, printable keys insert, Backspace deletes, Enter splits
+  a line, F2 asks the system to save (File > Save also resumes editing),
+  F3 pages up, F4 pages down, F5 quits without saving.
+  Esc is machine BREAK — do not bind it here. GUI Ctrl-V paste is F6
+  (arm) … ASCII bytes … F7 (disarm): keyCode 113 is both F2 and 'q', so
+  paste must not share the F-key path.
+
+  AUTHORING RULES - compiled BY the machine's own walls:
+    - no string methods: everything is byte offsets and char codes
+    - no shift/xor operators; / and % are slow, keep them off hot paths
+    - 16 locals+params per function, hard
+    - avoid arrays: state lives in the scratch arena
+-->
+<canvas id="gameCanvas" width="640" height="480"></canvas>
+<script>
+// BEGIN shared draw_client.js
+// Shared bounded draw emission. The result is temporary, reused storage.
+var tbClientClip=[0,0,800,600];
+function tbDrawBounds(x,y,w,h){
+ var p=tbPortBounds();
+ tbClientClip[0]=Math.max(x,p[0]-p[4]);tbClientClip[1]=Math.max(y,p[1]-p[5]);
+ tbClientClip[2]=Math.min(x+w,p[2]-p[4]);tbClientClip[3]=Math.min(y+h,p[3]-p[5]);
+ return tbClientClip;
+}
+function tbDrawHit(x,y,w,h){
+ var p=tbPortBounds();return p[2]>p[0]&&p[3]>p[1]&&x+w>p[0]-p[4]&&x<p[2]-p[4]&&y+h>p[1]-p[5]&&y<p[3]-p[5];
+}
+function tbDrawFill(ctx,x,y,w,h,c){
+ var p=tbDrawBounds(x,y,w,h);if(p[2]>p[0]&&p[3]>p[1])ctx.fillRect(p[0],p[1],p[2]-p[0],p[3]-p[1],c);
+}
+// END shared draw_client.js
+
+// BEGIN shared scroll_client.js
+// Shared bitmap scrolling. Two caller-owned descriptors; no saved screen image.
+// Coordinates are local to the active Port; exposed strips enter bounded damage.
+function tbScrollRect(src,dst,x,y,w,h,dx,dy){
+ var a=Math.abs(dx),b=Math.abs(dy),p=tbPortBounds(),n;
+ if(a>=w||b>=h){tbDamage(x+p[4],y+p[5],w,h);return 0;}
+ tbScreen(src);tbScreen(dst);
+ tbRect(src,x+p[4]+(dx<0?a:0),y+p[5]+(dy<0?b:0),w-a,h-b);
+ tbRect(dst,0,0,w-a,h-b);tbPlaceScreen(dst,x+(dx>0?a:0),y+(dy>0?b:0),1);
+ n=tbCopyBits(src,dst);if(n<0)return n;
+ if(a)tbDamage(x+p[4]+(dx<0?w-a:0),y+p[5],a,h);
+ if(b)tbDamage(x+p[4],y+p[5]+(dy<0?h-b:0),w,b);
+ return n;
+}
+// END shared scroll_client.js
+
+// ---- glass ---------------------------------------------------------------
+// There is no String.fromCharCode on this machine, and ctx.fillText needs a
+// string. So a character is drawn by indexing a table of one-character
+// literals: G[code - 32]. 95 entries, inside ARR_CAP.
+var G = [
+  " ","!","\"","#","$","%","&","'","(",")","*","+",
+  ",","-",".","/","0","1","2","3","4","5","6","7",
+  "8","9",":",";","<","=",">","?","@","A","B","C",
+  "D","E","F","G","H","I","J","K","L","M","N","O",
+  "P","Q","R","S","T","U","V","W","X","Y","Z","[",
+  "\\","]","^","_","`","a","b","c","d","e","f","g",
+  "h","i","j","k","l","m","n","o","p","q","r","s",
+  "t","u","v","w","x","y","z","{","|","}","~"
+];
+
+var ctx = document.querySelector("canvas").getContext("2d");
+
+var CW = 8;          // character cell
+var CH = 16;
+var COLS = 70;
+var ROWS = 20;
+
+// ---- arena ---------------------------------------------------------------
+// A line index is built once and rebuilt after every structural edit; it is
+// the only thing standing between "move the cursor" and "rescan the file".
+var LINE_OFF = 4096;     // u32 per line: byte offset of its first character
+var LINE_MAX = 4096;
+
+var nLines = 0;
+var curLine = 0;
+var curCol = 0;
+var topLine = 0;
+var leftCol=0;
+var keepView=0;
+var longest=0;
+var editorRole=1;
+if(_gr(32)===82 && _gr(33)===69 && _gr(34)===83 && _gr(35)===1)editorRole=_gr(52);
+// About box first: field 2 also sets the title, which edTitle() replaces below.
+if(editorRole===5)tbSessionProperty(ctx,2,"Note|A new, empty page for a note or a program.|Save asks for a name; with no ending typed,|the name gets .TXT. Type .HTM for a program.|Esc or File, Quit asks to save changes.");
+else tbSessionProperty(ctx,2,"Editor|Edits programs and text files on the card.|Save As a new name copies a program's icon|and sprite art to the new name.|Esc or File, Quit asks to save changes.");
+tbSessionProperty(ctx,0,editorRole);
+var dirty = 0;
+var quit = 0;
+var saved = 0;
+var needDraw = 0;
+// Reuse the existing compile scratch arena: 4K clipboard, 4K single-edit undo.
+// Never keep a second document or allocate a font/screen image.
+var ED={line:0,a:-1,b:-1,drag:0,undo:0,at:0,removed:0,inserted:0,oldDirty:0,notice:0,ctrl:0,after:0,confirm:0,resume:0};
+var CLIP=24584;
+var UNDO=32768;
+var pasteOn = 0;   // GUI Ctrl-V: F6…F7, so ASCII 113-122 is letters not F-keys
+
+// ---- shim ----------------------------------------------------------------
+function _sb(i) { return srcByte(i); }
+function _sw(i, b) { srcWrite(i, b); }
+function _gr(i) { return stgRead(i); }
+function _gw(i, b) { stgWrite(i, b); }
+
+function _w32(o,v){return tbU32(o,v);}
+function _r32(o){return tbSessionU32(o);}
+
+function lineStart(i) { return _r32(LINE_OFF + i * 4); }
+
+// ---- line index ----------------------------------------------------------
+function reindex() {
+  var n = srcLen();
+  var p = 0;
+  var k = 1;
+  var start=0;longest=0;
+  _w32(LINE_OFF, 0);
+  while (p < n && k < LINE_MAX) {
+    if (_sb(p) === 10) { if(p-start>longest)longest=p-start;start=p+1;_w32(LINE_OFF + k * 4, p + 1); k = k + 1; }
+    p = p + 1;
+  }
+  if(n-start>longest)longest=n-start;
+  nLines = k;
+}
+
+function lineLen(i) {
+  var s = lineStart(i);
+  var e = (i + 1 < nLines) ? (lineStart(i + 1) - 1) : srcLen();
+  if (e < s) { return 0; }
+  return e - s;
+}
+
+// ---- editing -------------------------------------------------------------
+// SOURCE is one flat byte array, so an insert is a memmove. Lines are short
+// and edits are human-paced; a rope would be the wrong complexity here.
+function hasSelection(){return ED.a>=0&&ED.b>=0&&ED.a!==ED.b;}
+function caretOffset(){return lineStart(curLine)+curCol;}
+function lineOf(at){
+  var lo=0,hi=nLines-1,m;
+  while(lo<hi){m=Math.ceil((lo+hi)/2);if(lineStart(m)<=at)lo=m;else hi=m-1;}
+  return lo;
+}
+function setCaret(at){
+  var r=lineOf(at);
+  curLine=r;curCol=Math.min(lineLen(r),Math.max(0,at-lineStart(r)));
+}
+function clipLen(){
+  if(_gr(24576)!==67 || _gr(24577)!==76 || _gr(24578)!==80)return 0;
+  var n=_r32(24580);return n<=4096?n:0;
+}
+// mode 0: single byte; 1: clipboard; 2: undo data (without recording undo).
+// An edit that adds or removes no line break keeps the line index (later
+// starts move by delta) and repaints only its line (needDraw 2).
+function replaceRange(at,removeN,addN,mode,byte){
+  var n=srcLen(),i,delta=addN-removeN,line=lineOf(at),breaks=0;
+  if(n+delta>65536){ED.notice=2;needDraw=1;return 0;}
+  i=0;while(i<removeN&&!breaks){if(_sb(at+i)===10)breaks=1;i=i+1;}
+  if(mode===0)breaks=breaks||byte===10;
+  else{i=0;while(i<addN&&!breaks){if(_gr((mode===1?CLIP:UNDO)+i)===10)breaks=1;i=i+1;}}
+  if(mode!==2){
+    ED.undo=removeN<=4096?1:0;ED.at=at;ED.removed=removeN;ED.inserted=addN;ED.oldDirty=dirty;
+    if(ED.undo){i=0;while(i<removeN){_gw(UNDO+i,_sb(at+i));i=i+1;}}
+  }
+  if(delta>0){
+    i=n;while(i>at+removeN){i=i-1;_sw(i+delta,_sb(i));}
+    srcSetLen(n+delta);
+  }else if(delta<0){
+    i=at+removeN;while(i<n){_sw(i+delta,_sb(i));i=i+1;}
+    srcSetLen(n+delta);
+  }
+  i=0;while(i<addN){_sw(at+i,mode===0?byte:_gr((mode===1?CLIP:UNDO)+i));i=i+1;}
+  dirty=1;ED.notice=0;ED.a=-1;ED.b=-1;
+  if(breaks){reindex();needDraw=1;}
+  else{
+    bumpLines(line+1,delta);longest=Math.max(longest,lineLen(line));
+    needDraw=needDraw===1||(needDraw===2&&ED.line!==line)?1:2;ED.line=line;
+  }
+  setCaret(at+addN);keepView=0;return 1;
+}
+function editCommand(k){
+  var a,b,n;
+  if(k<137||k>142)return 0;
+  ED.notice=0;
+  if(k===137){
+    if(ED.undo){a=ED.oldDirty;replaceRange(ED.at,ED.inserted,ED.removed,2,0);dirty=a;ED.undo=0;}
+  }else if(k===142){ED.a=0;ED.b=srcLen();setCaret(ED.b);}
+  else{
+    a=hasSelection()?Math.min(ED.a,ED.b):caretOffset();
+    b=hasSelection()?Math.max(ED.a,ED.b):a;n=b-a;
+    if(k===138||k===139){
+      if(n>4096){ED.notice=1;needDraw=1;return 1;}
+      if(n){
+        _gw(24576,67);_gw(24577,76);_gw(24578,80);_w32(24580,n);
+        b=0;while(b<n){_gw(CLIP+b,_sb(a+b));b=b+1;}
+        if(k===138)replaceRange(a,n,0,0,0);
+      }
+    }else if(k===140){b=clipLen();if(b)replaceRange(a,n,b,1,0);}
+    else if(k===141&&n)replaceRange(a,n,0,0,0);
+  }
+  needDraw=1;return 1;
+}
+function insertByte(at,b){replaceRange(at,0,1,0,b);}
+function deleteByte(at){replaceRange(at,1,0,0,0);}
+
+// ---- drawing -------------------------------------------------------------
+function drawLine(row,li){
+  var s=lineStart(li),n=lineLen(li),c=leftCol,b,y=92+row*CH+12,selected,p=tbDrawBounds(28,94+row*CH,COLS*CW,CH);
+  if(p[2]<=p[0]||p[3]<=p[1])return;
+  c=Math.max(c,leftCol+Math.floor((p[0]-28)/CW));n=Math.min(n,leftCol+Math.ceil((p[2]-28)/CW));
+  if(n>leftCol+COLS)n=leftCol+COLS;
+  while(c<n){
+    b=_sb(s+c);selected=hasSelection()&&s+c>=Math.min(ED.a,ED.b)&&s+c<Math.max(ED.a,ED.b);
+    if(selected){ctx.fillStyle="#1771FF";ctx.fillRect(28+(c-leftCol)*CW,94+row*CH,CW,CH);}
+    ctx.fillStyle=selected?"#FFFFFF":"#000000";
+    if(b>=32 && b<127)ctx.fillText(G[b-32],28+(c-leftCol)*CW,y);
+    c=c+1;
+  }
+}
+function syncView(){
+  tbSessionProperty(ctx,7,Math.floor(topLine*255/Math.max(1,nLines-ROWS)));
+  tbSessionProperty(ctx,8,Math.floor(leftCol*255/Math.max(1,longest-COLS+1)));
+  tbSessionProperty(ctx,9,dirty+ED.undo*2+(clipLen()>0?4:0)+(hasSelection()?8:0)+ED.notice*16);
+}
+function caretShown(){return curLine>=topLine && curLine<topLine+ROWS && curCol>=leftCol && curCol<leftCol+COLS;}
+function drawCaret(){
+  var p;
+  ctx.fillStyle="#000000";
+  if(!hasSelection() && caretShown()){
+    p=tbDrawBounds(28+(curCol-leftCol)*CW,94+(curLine-topLine)*CH,1,14);
+    if(p[2]>p[0]&&p[3]>p[1])ctx.fillRect(p[0],p[1],p[2]-p[0],p[3]-p[1]);
+  }
+}
+// One line changed and the caret stayed on the glass: repaint that row only.
+function redrawLine(){
+  var r=curLine-topLine,p=tbDrawBounds(24,94+r*CH,576,CH);
+  syncView();
+  if(p[2]<=p[0]||p[3]<=p[1])return;
+  ctx.fillStyle="#FFFFFF";ctx.fillRect(p[0],p[1],p[2]-p[0],p[3]-p[1]);
+  ctx.fillStyle="#000000";drawLine(r,curLine);drawCaret();
+}
+function redraw(){
+  var r=0,li,p,last;
+  if(!keepView){
+    if(curLine<topLine)topLine=curLine;
+    if(curLine>=topLine+ROWS)topLine=curLine-ROWS+1;
+    if(curCol<leftCol)leftCol=curCol;
+    if(curCol>=leftCol+COLS)leftCol=curCol-COLS+1;
+  }
+  syncView();
+  p=tbDrawBounds(24,88,576,344);if(p[2]<=p[0]||p[3]<=p[1])return;
+  ctx.fillStyle="#FFFFFF";ctx.fillRect(p[0],p[1],p[2]-p[0],p[3]-p[1]);
+  r=Math.max(0,Math.floor((p[1]-94)/CH));last=Math.min(ROWS,Math.ceil((p[3]-94)/CH));
+  ctx.fillStyle="#000000";
+  while(r<last){li=topLine+r;if(li<nLines)drawLine(r,li);r=r+1;}
+  drawCaret();
+}
+// The shared window sends reserved system-widget keys. They move only the
+// viewport; ordinary arrows still move the insertion point.
+function windowKey(k){
+  var oldTop=topLine,oldLeft=leftCol,n;
+  if(k<128 || k>133)return 0;
+  if(k===128)topLine=Math.max(0,topLine-1);
+  if(k===129)topLine=Math.min(Math.max(0,nLines-ROWS),topLine+1);
+  if(k===130)topLine=Math.max(0,topLine-ROWS);
+  if(k===131)topLine=Math.min(Math.max(0,nLines-ROWS),topLine+ROWS);
+  if(k===132)leftCol=Math.max(0,leftCol-1);
+  if(k===133)leftCol=Math.min(Math.max(0,longest-COLS+1),leftCol+1);
+  keepView=1;needDraw=1;
+  if(oldTop!=topLine||oldLeft!=leftCol){
+   n=tbScrollRect(36928,36992,28,94,COLS*CW,ROWS*CH,(oldLeft-leftCol)*CW,(oldTop-topLine)*CH);
+   if(n>=0){tbDamageClip();redraw();tbPortPop();tbDamageClear();needDraw=0;}
+  }
+  return 1;
+}
+
+// ---- keys ----------------------------------------------------------------
+function clampCol() {
+  var n = lineLen(curLine);
+  if (curCol > n) { curCol = n; }
+  if (curCol < 0) { curCol = 0; }
+}
+
+function moveUp() {
+  if (curLine > 0) { curLine = curLine - 1; clampCol(); }
+}
+
+function moveDown() {
+  if (curLine + 1 < nLines) { curLine = curLine + 1; clampCol(); }
+}
+
+// F3 / F4: move the cursor by one glass page. redraw() already slides
+// topLine to keep the cursor on screen, so do not poke topLine here.
+function pageUp() {
+  if (curLine >= ROWS) { curLine = curLine - ROWS; }
+  else { curLine = 0; }
+  clampCol();
+}
+
+function pageDown() {
+  if (curLine + ROWS < nLines) { curLine = curLine + ROWS; }
+  else if (nLines > 0) { curLine = nLines - 1; }
+  clampCol();
+}
+
+// Inserting one byte only shifts later line starts. A full reindex is for
+// Enter / join-backspace. GUI paste is many typeChars per frame.
+function bumpLines(from, by) {
+  var i = from;
+  while (i < nLines) {
+    _w32(LINE_OFF + i * 4, lineStart(i) + by);
+    i = i + 1;
+  }
+}
+
+function typeChar(b){
+  var a=hasSelection()?Math.min(ED.a,ED.b):caretOffset();
+  var n=hasSelection()?Math.abs(ED.b-ED.a):0;
+  replaceRange(a,n,1,0,b);
+}
+function pressEnter(){typeChar(10);}
+function pressBack(){
+  if(hasSelection()){editCommand(141);return;}
+  var at=caretOffset();if(at>0)deleteByte(at-1);
+}
+
+// The system owns disk writes. Save the caret/viewport in 21 scratch bytes;
+// File > Save writes SOURCE and resumes this editor against the same document.
+// Save As under a new stem: a program (.HTM, .JS) brings the old stem's
+// icon (.ICN) and sprite art (.ART) along, unless the new ones exist.
+// Names at 37104/37120, bytes through 40960-303103.
+function edStem(a,at,ext){
+  var i=0,j=0;
+  while(i<a.length&&i<8&&a[i]!==46){_gw(at+i,a[i]);i=i+1;}
+  _gw(at+i,46);while(j<3){_gw(at+i+1+j,strByte(ext,j));j=j+1;}_gw(at+i+4,0);
+  return i;
+}
+function edProgram(a){var i=0,e=0;while(i<a.length){e=a[i]===46?0:e*256+a[i];i=i+1;}return e===4740173||e===19027;}
+function edCopy(cur,ext){
+  var at=0,n;
+  edStem(edOld,37104,ext);edStem(cur,37120,ext);
+  if(fsRead(37120,0,40960,1)>=0)return;
+  while(1){
+    n=fsRead(37104,at,40960,262144);if(n<=0)return;
+    if(fsWrite(37120,40960,n,at?1:0)!==n)return;
+    at=at+n;if(n<262144)return;
+  }
+}
+function edSidecars(){
+  var cur=editorDocument(0,0),i=0,same=1;
+  if(!edOld.length||!cur.length||!edProgram(cur))return;
+  while(i<9){
+    if((i<edOld.length&&edOld[i]!==46?edOld[i]:0)!==(i<cur.length&&cur[i]!==46?cur[i]:0))same=0;
+    if(i>=edOld.length||edOld[i]===46)break;
+    i=i+1;
+  }
+  if(same)return;
+  edCopy(cur,"ICN");edCopy(cur,"ART");
+}
+function doSave() {
+  edSidecars();
+  _gw(32,82);_gw(33,69);_gw(34,83);_gw(35,1);
+  _w32(36,curLine);_w32(40,curCol);_w32(44,topLine);_w32(48,leftCol);_gw(52,editorRole);
+  saved = 1;
+  cdone(129, 0, 0);
+}
+
+function onKey(e) {
+  var k = e.keyCode;
+  if(k===17 || k===91){ED.ctrl=1;return;}
+  if(ED.ctrl){
+    if(k===65)editCommand(142);
+    if(k===67)editCommand(139);
+    if(k===88)editCommand(138);
+    if(k===86)editCommand(140);
+    if(k===90)editCommand(137);
+    return;
+  }
+  if(editCommand(k) || windowKey(k))return;
+  if(k>=37&&k<=40){ED.a=-1;ED.b=-1;}
+  keepView=0;
+  // Native printable text is distinct from browser keyCode (q is not F2).
+  // This also lets the mouse keyboard type case and punctuation faithfully.
+  if (e.charCode >= 32 && e.charCode < 127) {
+    typeChar(e.charCode); return;
+  }
+
+  // F6/F7 wrap a GUI paste. Inside it, 32-126 are SOURCE bytes (so 'q' is
+  // 113, not F2). FPGA-SIM KEYEVT is 8-bit keyCode only — no e.key.
+  if (k === 117) { pasteOn = 1; }
+  else if (k === 118) { pasteOn = 0; }
+  else if (pasteOn) {
+    if (k === 13) { pressEnter(); }
+    else if (k === 8) { pressBack(); }
+    else if (k >= 32 && k < 127) { typeChar(k); }
+  } else if (k === 38) { moveUp(); }
+  else if (k === 40) { moveDown(); }
+  else if (k === 37) { if (curCol > 0) { curCol = curCol - 1; } }
+  else if (k === 39) { if (curCol < lineLen(curLine)) { curCol = curCol + 1; } }
+  else if (k === 13) { pressEnter(); }
+  else if (k === 8) { pressBack(); return; }
+  else if (k === 113) { doSave(); }        // F2 — save and leave (cdone)
+  else if (k === 114) { pageUp(); }        // F3 — before typeChar (114 is 'r')
+  else if (k === 115) { pageDown(); }      // F4 — before typeChar (115 is 's')
+  else if (k === 116) { quit = 1; cdone(0, 0, 0); }  // F5 — not Esc (BREAK)
+  else if (k >= 32 && k < 127) { typeChar(k); return; }
+  needDraw = 1;
+}
+
+function tick() {
+  if(ED.resume){var action=ED.resume;ED.resume=0;tbDocumentContinue(action);return;}
+  if (quit || saved) { return; }
+  if (needDraw===2 && caretShown()) redrawLine();
+  else if (needDraw) redraw();
+  needDraw = 0;
+  tbSessionFrame(tick);
+}
+
+// BEGIN shared editor_client.js
+// Shared document callbacks: Editor and Note use the same SOURCE owner.
+function editorDocument(action,value){
+ var a=[],i=0,n;
+ if(action==0){
+  if(sysDocument(0,380320,0)<0||stgRead(380337))return a;n=stgRead(380336);
+  while(i<n&&i<12){a.push(stgRead(380320+i));i=i+1;}return a;
+ }
+ if(action==1){
+  ED.after=value;a=editorDocument(0,0);if(a.length==0)tbDocumentSaveAs(value);else editorDocument(2,value);
+ }else if(action==2){
+  stgWrite(208,84);stgWrite(209,66);stgWrite(210,1);stgWrite(211,value);
+  stgWrite(65,0);stgWrite(64,5);tbDocumentSuspend(0);tbSessionSendKey(113);
+ }else if(action==3){
+  if(sysDocument(2,0,editorRole)<0){tbDialogOpen(1,tbSessionCodes("Disk operation failed"),[],[]);return 1;}
+  tbDocumentHeader(editorRole);stgWrite(64,5);tbDocumentSuspend(1);cdone(128,0,0);
+ }else if(action==4){
+  ED.after=value;
+  if(dirty){ED.confirm=1;tbDialogOpen(5,tbSessionCodes("Save changes?"),[],[]);}
+  else tbDocumentContinue(value);
+ }else if(action==5){
+  if(!ED.confirm)return 0;ED.confirm=0;
+  if(value==1)editorDocument(1,ED.after);else if(value==2)tbDocumentContinue(ED.after);
+ }
+ return 1;
+}
+tbSessionDocument(editorDocument);
+function editorResume(){
+ ED.resume=0;
+if(stgRead(208)==84&&stgRead(209)==66&&stgRead(210)==1){
+ if(stgRead(65)==1)ED.resume=stgRead(211);stgWrite(208,0);stgWrite(65,0);
+}
+}
+editorResume();
+// END shared editor_client.js
+// The window shows the document's name, "untitled" until it has one. Save
+// and Save As restart this program, so the name is read once, here.
+var edOld=editorDocument(0,0);
+function edTitle(){var a=tbWindowBounds();tbWindow(a[0],a[1],a[2],a[3],edOld.length?edOld:tbSessionCodes("untitled"));}
+edTitle();
+reindex();
+if(_gr(32)===82 && _gr(33)===69 && _gr(34)===83 && _gr(35)===1){
+  curLine=Math.min(nLines-1,_r32(36));curCol=Math.min(lineLen(curLine),_r32(40));topLine=_r32(44);leftCol=_r32(48);_gw(32,0);
+}
+tbSessionListen("keydown", onKey);
+tbSessionListen("keyup",function(e){if(e.keyCode===17||e.keyCode===91)ED.ctrl=0;});
+function mouseCaret(e){
+  var line=Math.min(nLines-1,Math.max(0,topLine+Math.floor((e.clientY-92)/CH)));
+  curLine=line;curCol=Math.min(lineLen(line),leftCol+Math.max(0,Math.floor((e.clientX-28)/CW)));
+  keepView=0;needDraw=1;
+}
+tbSessionListen("mousedown",function(e){
+  if(e.button===0 && e.clientY>=92 && e.clientY<432 && e.clientX>=28 && e.clientX<588){
+    mouseCaret(e);ED.a=caretOffset();ED.b=ED.a;ED.drag=1;
+  }
+});
+tbSessionListen("mousemove",function(e){
+  if(ED.drag){mouseCaret(e);ED.b=caretOffset();}
+});
+tbSessionListen("mouseup",function(e){
+  if(ED.drag){mouseCaret(e);ED.b=caretOffset();ED.drag=0;}
+});
+
+redraw();
+tbSessionFrame(tick);
+
+tbSessionProgram('EDITOR.HTM');
+tbSessionInvalidate(function(){redraw();needDraw=0;});
+
+// BEGIN shared filename_client.js
+// Shared file-name policy, embedded into clients that own Save As.
+function tbClientFilename(a,ext,kind){
+ var i=0,c,stem=0,n=0,dot=0,j,legal,on;
+ if(kind){
+  if(ext=="")return 1;while(i<a.length){if(a[i]==46)dot=i+1;i=i+1;}
+  if(dot==0)return 0;i=dot;while(i<a.length){if(a[i]!=strByte(ext,i-dot))return 0;i=i+1;}return strByte(ext,i-dot)<0;
+ }
+ while(i<a.length){
+  c=a[i];if(c>=97&&c<=122)c=c-32;a[i]=c;
+  if(c==46){if(dot||stem==0)return 0;dot=1;}
+  else{
+   on=(c>=65&&c<=90)||(c>=48&&c<=57);j=0;
+   while(j<17&&!on){legal=strByte("$%'-_@~`!(){}^#&",j);if(c==legal)on=1;j=j+1;}
+   if(!on)return 0;if(dot)n=n+1;else stem=stem+1;
+  }i=i+1;
+ }
+ if(stem<1||stem>8||n>3||(dot&&n==0))return 0;
+ if(!dot){
+  a.push(46);i=0;
+  while(i<3){c=strByte(ext,i);if(c<0)break;a.push(c);i=i+1;}
+ }
+ if(a.length>12)return 0;return 1;
+}
+tbSessionNames(tbClientFilename);
+// END shared filename_client.js
+// BEGIN shared chrome_client.js
+// Shared document scroll controls, using the common Window and Control geometry.
+var tbClientScroll=0;
+function tbClientChrome(mode,x,y){
+ var a=tbWindowBounds(),code=0,scroll=tbClientScroll;
+ if(mode==2){tbClientResize(x,y);return 0;}
+ if(mode==1){
+
+  if(x>=a[0]+a[2]-19&&x<a[0]+a[2]-1&&y>=a[1]+54&&y<a[1]+a[3]-22){code=tbControlPart(y,a[1]+54,a[3]-76,20,a[1]+76+Math.floor(Math.max(0,a[3]-140)*scroll/255),Math.min(20,Math.max(0,a[3]-116)));code=code==4?128:code==5?129:code==8?130:131;}
+  if(y>=a[1]+a[3]-20&&y<a[1]+a[3]-1){if(x>=a[0]+2&&x<a[0]+20)code=132;else if(x>=a[0]+a[2]-38&&x<a[0]+a[2]-20)code=133;}
+ 
+ return code;
+ }
+ tbClientScroll=x;scroll=x;
+
+   tbBox(a[0]+a[2]-19,a[1]+54,18,a[3]-76,"#CCC");tbBox(a[0]+a[2]-19,a[1]+54,18,20,"#FFF");tbClientArrow(a[0]+a[2]-14,a[1]+61,0);
+   tbBox(a[0]+a[2]-19,a[1]+a[3]-40,18,18,"#FFF");tbClientArrow(a[0]+a[2]-14,a[1]+a[3]-34,1);
+   tbBox(a[0]+a[2]-17,a[1]+76+Math.floor(Math.max(0,a[3]-140)*scroll/255),14,Math.min(20,Math.max(0,a[3]-116)),"#FFF");
+   tbBox(a[0]+2,a[1]+a[3]-20,a[2]-22,19,"#CCC");tbBox(a[0]+2,a[1]+a[3]-20,18,19,"#FFF");tbClientArrow(a[0]+9,a[1]+a[3]-15,2);
+   tbBox(a[0]+a[2]-38,a[1]+a[3]-20,18,19,"#FFF");tbClientArrow(a[0]+a[2]-31,a[1]+a[3]-15,3);
+   // Grow box: two overlapping squares in the corner between the bars.
+   tbBox(a[0]+a[2]-20,a[1]+a[3]-22,20,22,"#FFF");tbBox(a[0]+a[2]-16,a[1]+a[3]-18,8,8,"#FFF");tbBox(a[0]+a[2]-13,a[1]+a[3]-15,9,9,"#FFF");
+  
+ return 0;
+}
+// A filled arrow, 9 by 5 pixels (up 0, down 1) or 5 by 9 (left 2, right 3).
+function tbClientArrow(x,y,d){
+ var i=0;
+ while(i<5){
+  if(d==0)tbBox(x+4-i,y+i,1+2*i,1,"#000");else if(d==1)tbBox(x+i,y+i,9-2*i,1,"#000");
+  else if(d==2)tbBox(x+i,y+4-i,1,1+2*i,"#000");else tbBox(x+i,y+i,1,9-2*i,"#000");
+  i=i+1;
+ }
+}
+tbSessionChrome(tbClientChrome);
+// END shared chrome_client.js
+function tbClientResize(w,h){ROWS=Math.max(1,Math.floor((h-24)/CH));COLS=Math.max(1,Math.floor((w-16)/CW));keepView=0;needDraw=1;}
+
+</script>
+</body>
+</html>

@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 from check_disk_games import GAMES, ROOT
-from hardware_model.js_vm import JsHwVm
+from hardware_model.js_vm import JsHwVm, value_payload
 from tools.make_sd_image import open_volume
 from game_scene import check_scene, region
 
@@ -71,6 +71,53 @@ def play_card(name, disk):
         if code:
             vm.input.key_event(code, key, down)
         assert frame() == menu, (name, "menu lost during play")
+
+    def state_field(key):
+        state = vm._value_objects[value_payload(vm.globals["state"])]
+        return vm._value64_host_value(state[vm._value_strings.index(key)])
+
+    if name == "ASTEROID":
+        # A second save in the HUD used to replace the outer origin.
+        # The entire next frame then moved down another 22 pixels.
+        for _ in range(6):
+            play()
+            ctx = vm._value_canvas_aux[value_payload(vm.globals["c"])]
+            assert ctx.get("_ty", 0) == 0, (name, "vertical drift")
+    if name == "ASTEROI9":
+        assert vm.globals["fireCooldown"] > 0, "Space did not fire"
+        play(38, "ArrowUp")
+        assert vm.globals["thrustHeld"] > 0, "Up did not engage thrust"
+        play(38, "ArrowUp", False)
+        assert vm.globals["thrustHeld"] == 0
+    if name in ("RIDGERAC", "OUTRUN63"):
+        def check_body(x):
+            patch = region(vm.canvas.back, x-90, 416, 180, 100)
+            red = sum(vm.canvas.palette[i][0] > 175 and vm.canvas.palette[i][1] < 90
+                      and vm.canvas.palette[i][2] < 95 for i in patch)
+            assert red > 900, (name, "missing red body", red)
+        check_body(400)
+        assert len(set(region(vm.canvas.back, 0, 180, 800, 97))) > 8, "missing panorama"
+    if name == "RIDGERAC":
+        assert state_field("phase") == "countdown", "Enter did not start the countdown"
+        remaining = state_field("countdown")
+        play(38, "ArrowUp")
+        assert state_field("countdown") == remaining - 1
+        for _ in range(int(remaining)):
+            play()
+        assert state_field("phase") == "race"
+        assert vm.globals["camera"] == 0
+        play(39, "ArrowRight")
+        assert vm.globals["camera"] > 0
+        check_body(400)
+    if name == "OUTRUN63":
+        assert state_field("mode") == "race", "Enter did not start the race"
+        distance = state_field("dist")
+        play(38, "ArrowUp")
+        assert state_field("speed") > 0 and state_field("dist") > distance
+        for _ in range(4):
+            play(37, "ArrowLeft")
+        assert state_field("turn") < -0.75
+        check_body(400 + int(state_field("playerX") * 198))
 
     if name == "CBPACFAS":
         # Request Up before the first opening. The player must stay on

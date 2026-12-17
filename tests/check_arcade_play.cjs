@@ -254,11 +254,40 @@ exercise('MISSILE',({hold,frame,check})=>{
     check('state.crosshair.x>400 && state.counterMissiles.length===1');
     frame(170); check('state.waveMissilesTotal>0 && state.cities.length===6');
 });
+function checkRoad(read) {
+    // At either shoulder the nearest bands used to exceed the 10-bit
+    // raster width, or scale the whole texture into a clipped band.
+    for (const lane of [-1.1,0,1.1]) {
+        for (const bend of [-232,0,232]) {
+            const bands=read(`(function(){
+                var saved=ctx.drawImage, rows=[];
+                ctx.drawImage=function(img,...a){if(img===roadArt)rows.push(a);};
+                road(1203,${lane},${bend});
+                ctx.drawImage=saved;
+                return rows;
+            })()`);
+            let top=278;
+            for (const [u,v,w,h,x,y,dw,dh] of bands) {
+                assert(u>=0 && w>0 && u+w<=512 && v>=0 && v<8 && h===1);
+                assert(x>=0 && dw>0 && x+dw<=800 && y===top && dh>0);
+                top+=dh;
+            }
+            assert.equal(top,600);
+        }
+    }
+}
 exercise('OUTRUN63',({hold,check,read})=>{
-    hold(13); hold(38,18); check('state.speed>0 && state.dist>0');
+    checkRoad(read);
+    hold(38,18); check('state.mode==="race" && state.speed>0 && state.dist>0');
+    hold(65,5); check('state.turn<0 && state.playerX<0');
+    hold(39,10); check('state.turn>0 && state.playerX>0');
     const pos=read('state.dist');
     read('state.playerX=1;state.speed=0;updateRace(1)');
     check('state.speed===0'); assert.equal(read('state.dist'),pos);
+    read('state.cars=[{lane:0,d:260,v:300,hit:0}];state.speed=330;state.playerX=0;updateRace(3)');
+    check('state.cars[0].hit===1 && state.speed<150 && state.flash>0');
+    read('state.dist=state.finishAt-1;updateRace(1)');
+    check('state.mode==="finish"');
 });
 exercise('PRINCEB',({hold,frame,check,read})=>{
     hold(13); frame(45); check('MODE===1 && GROUND===1');
@@ -295,9 +324,18 @@ exercise('QUAKE',controls=>{
     read('depth.fill(5);drawSprite({left:-80,width:960,z:0.69},atlas1,192,2,0.055)');
     check('runs.length===1 && runs[0][5]===0 && runs[0][6]===22 && runs[0][7]===800 && runs[0][8]===578');
 });
-exercise('RIDGERAC',({hold,check})=>{
+exercise('RIDGERAC',({hold,check,read})=>{
+    checkRoad(read);
     hold(13); check('state.phase==="countdown"'); hold(38,260);
     check('state.phase==="race" && state.player.speed>0 && state.lap===1');
+    read('state.rivals=[];state.nextCheckpoint=2;state.player.pos=TRACKLEN-45;state.player.speed=120;updateRace()');
+    check('state.lap===2 && state.nextCheckpoint===0');
+    read('state.nextCheckpoint=3;state.player.pos=TRACKLEN-80;state.player.speed=0;updateRace()');
+    check('state.lap===2');
+    read('state.player.speed=120;updateRace()');
+    check('state.lap===3');
+    read('state.nextCheckpoint=3;state.player.pos=TRACKLEN-40;updateRace()');
+    check('state.phase==="finished"');
 });
 exercise('SNDDEMO',({hold,frame,read,audio})=>{
     for(let i=1;i<=14;i++){

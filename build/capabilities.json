@@ -11,11 +11,53 @@
     "capabilities": 98303,
     "media_id": "MED2"
   },
+  "ordinary_host": {
+    "native_typed_arrays": [
+      "Uint8Array",
+      "Int8Array",
+      "Uint16Array",
+      "Int16Array",
+      "Uint32Array",
+      "Int32Array",
+      "Float32Array",
+      "Float64Array"
+    ],
+    "typed_array_operations": [
+      "indexed read/write",
+      "clone",
+      "fill",
+      "set",
+      "subarray",
+      "length",
+      "byteLength",
+      "byteOffset",
+      "BYTES_PER_ELEMENT"
+    ],
+    "math_constants": [
+      "PI",
+      "E",
+      "SQRT2",
+      "SQRT1_2",
+      "LN2",
+      "LN10",
+      "LOG2E",
+      "LOG10E"
+    ],
+    "exceptions": "Hardware try/catch/finally/throw, up to 32 nested handlers",
+    "large_arrays": "Preallocate new Array(n) for 1025 through 65535 elements",
+    "collection_helpers": [
+      "Object.keys",
+      "Object.entries",
+      "shift"
+    ]
+  },
   "ordinary_and_versioned": {
     "packed_arrays": [
       "Uint8Array",
       "Uint16Array",
       "Int16Array",
+      "Uint32Array",
+      "Int32Array",
       "Float32Array"
     ],
     "number_formats": [
@@ -23,18 +65,85 @@
       "toLocaleString(en-US) integer grouping"
     ],
     "math": [
+      "sqrt",
+      "sin",
+      "cos",
       "tan",
-      "atan",
       "asin",
-      "acos"
+      "acos",
+      "atan",
+      "atan2",
+      "exp",
+      "log",
+      "pow",
+      "hypot",
+      "abs",
+      "min",
+      "max",
+      "floor",
+      "ceil",
+      "round",
+      "trunc",
+      "sign",
+      "random",
+      "imul",
+      "clz32"
+    ],
+    "number_checks": [
+      "Number.isInteger",
+      "Number.isFinite",
+      "Number.isNaN",
+      "Number.isSafeInteger"
+    ],
+    "exceptions": [
+      "try/catch/finally/throw across function calls"
     ]
   },
+  "finder_compiler": {
+    "matched_files": [
+      "COMPILER.JSH",
+      "COMPIL2.JSH",
+      "COMPILE.LNK",
+      "KUBUF.JS",
+      "KUMATH.JS",
+      "KUPAINT.JS"
+    ],
+    "versioned_source": "Straight-line numeric var scripts with packed buffers; prepare other versioned scripts on the host",
+    "feature_chart": "JAVASCRIPT_ADDITIONS.md",
+    "raw_exceptions": "Use host compilation. Staged Finder Compile omitted ordinary try/throw/catch opcodes.",
+    "ordinary_buffers": "All eight constructors passed isolated indexed and byteLength checks in staged Finder Compile. Use the host compiler for the full native API."
+  },
   "versioned": [
+    "block-scoped bindings",
+    "arrow callbacks",
+    "default parameters",
+    "destructuring",
     "object methods",
+    "Object.keys",
+    "Object.entries",
+    "object spread",
     "array spread",
+    "Array.from",
+    "Array.isArray",
+    "at",
+    "push",
+    "pop",
     "slice",
     "splice",
-    "shift"
+    "shift",
+    "unshift",
+    "includes",
+    "join",
+    "map",
+    "filter",
+    "some",
+    "every",
+    "findIndex",
+    "find",
+    "sort",
+    "fill",
+    "flatMap",
+    "Set"
   ],
   "input": [
     "code",
@@ -50,13 +159,17 @@
   "canvas": [
     "linear gradients",
     "radial gradients",
+    "HSL gradient stops, computed RGB tables and RGBA fills",
     "source-over",
     "lighter",
     "destination-out",
     "eight-lane palette search with exact RGB cache",
     "hardware HUD text and cropped sprite blits",
     "axis-aligned ellipse spans",
-    "Image width, height, naturalWidth, naturalHeight and complete"
+    "Image width, height, naturalWidth, naturalHeight and complete",
+    "Predecoded literal RGBA colors with dynamic CSS fallback",
+    "Reused path vertices and scanline intersections",
+    "Clipped trapezoid and affine stroke spans"
   ],
   "pcm": {
     "voices": 4,
@@ -73,18 +186,28 @@
     "code_words": 49152,
     "art_bank_bytes": 16777216,
     "native_objects": 960,
-    "native_call_slots": 16
+    "native_call_slots": 16,
+    "overflow_array_elements": 65535,
+    "overflow_arrays": 4096,
+    "overflow_object_properties": 1024,
+    "overflow_objects": 4096,
+    "typed_arrays": 512,
+    "typed_array_bytes": 16777216,
+    "try_depth": 32,
+    "hardware_heap_bytes": 25165824
   },
   "programs": 50,
   "resident_clients": 47,
   "routed_slack_ns": {
-    "setup": 0.122,
-    "hold": 0.01
+    "setup": 0.041,
+    "hold": 0.01,
+    "vm_clk_setup": 0.108,
+    "raw_core_setup": 0.057
   },
   "physical_acceptance": "pending",
   "sha256": {
-    "build/board/js_ku5p.bit": "567342733b0889a8bfa75d6f9d1d03fead3f72f2e30d82bb5eede2c74c9c0f1d",
-    "build/development.img": "da023513618a4acc5fb6dd763d5a031c143a58eb877c220ae759a5cad2f28df8"
+    "build/board/js_ku5p.bit": "0365efa594bc86adbf90fd9a5a9a5e3c8ddcce6d3f0842bb2091c62ea1a2f3e9",
+    "build/development.img": "9ba85ca2ece46e01b3a1c5135d7c2707bb37955bc22b00336f92a2b682ae9ba9"
   },
   "compiler": [
     "packed dynamic RGB styles when no readback is needed",
@@ -94,7 +217,10 @@
     "indexed fixed records",
     "paged dense grids and homogeneous rows",
     "stable merge sorting for copied numeric record lists",
-    "unmodified Math call aliases in ordinary scripts"
+    "unmodified Math call aliases in ordinary scripts",
+    "private integer lookup caches with string-key fallback outside slots 0-1023",
+    "Native Math and Number calls in host and Finder compilers",
+    "Direct overflow scope calls when closures and lexical this are absent"
   ],
   "exporter": [
     "PNG filename binding",
@@ -102,7 +228,7 @@
     "paged push/pop lists",
     "About dialog wrapping and overflow checks"
   ],
-  "source_base_commit": "bb0a9a9beba64dc9f2a34031ead7ddb1fe7559a6",
+  "source_base_commit": "66c00743df6af4a2b0fce7ebd90494fd0e17e9d0",
   "rtl_source_sha256": {
     "rtl/engines/jmr_classic_labels.sv": "d088faf2b4eaf46f044e4f4408f6742cab0fad5c936e53f3d1c5abd463816d4f",
     "rtl/engines/jmr_classic_static_labels.sv": "76f7af8869f44509d726b6c153a686dee030784d33aeba56fbac8745c4d01c5d",
@@ -116,10 +242,12 @@
     "rtl/engines/jmr_finder_fs.sv": "e17d6b5d0b64ca91aaf01cfd45ce887ed69cd45bc490bfb89385e1b9b34a51ce",
     "rtl/engines/jmr_finder_shell.sv": "12ccf56bfbb1ec7da84d0d05a80e5ad71fe3f7147f8ce562bb580303d269daed",
     "rtl/engines/jmr_ft245_async.sv": "93d2136917daf4a02e15c7f97d4cf95203209499b650522400ccc24bc2346f2c",
-    "rtl/engines/jmr_js_vm.sv": "433770de43ae029786e2c625ad312c5fbe4eb766336fecc11e84db99aa1456a0",
-    "rtl/engines/jmr_js_vm_exec64.sv": "df33cad4ba62b9473cacb85fd8be990def825cbc18d4288b369ee5b54b754dd0",
-    "rtl/engines/jmr_js_vm_pkg.sv": "c619a4450a421d8675dde6bfb619ff8bc55d36a94c58746e0e1e108afddebcab",
+    "rtl/engines/jmr_hheap.sv": "b2875065c03f9fd8392505d57af25d0956994240f1585eee7a76d907f27d9bde",
+    "rtl/engines/jmr_js_vm.sv": "df671ccfb86fcab9248a928f7a13d186aaac8a3e2f8d862b31dd19c78819dd00",
+    "rtl/engines/jmr_js_vm_exec64.sv": "6f260adda3128565354df2e9ef45cbf933dfbe1e40b9695563b89d62f6af1298",
+    "rtl/engines/jmr_js_vm_pkg.sv": "e0f6c03d4bcae094e50484c46e46f0ce45d907ec71b212d1ec3951440e12bab3",
     "rtl/engines/jmr_keyboard_fifo.sv": "368c76a6de2010e7337eadaf8b7144749bee9346bc616517b4517bd155e4f894",
+    "rtl/engines/jmr_math64.sv": "3d68a9d62d80546557548c1e68799f111ba3dc913d6c145086ffd22c12239458",
     "rtl/engines/jmr_media_span.sv": "d56ff14eb1e666f3de782b35faacf8744084ea60cd8587436b825f9f4ff476b7",
     "rtl/engines/jmr_mini_fb.sv": "2ea929f3c3403e6586eaee37dcd5738314242c685fccaec6b352c1aab754b3f6",
     "rtl/engines/jmr_mouse_events.sv": "f1fd33ca31b9172945d5dd47adb463f554a072670047c966fab6f04614f319f7",
@@ -135,7 +263,7 @@
     "rtl/engines/jmr_toolbox_rom_pkg.sv": "c7c2da2cc9ea9a4c8d53ae54b4443fda9b8267eb5d58261a1e2ae621a3894dd0",
     "rtl/engines/jmr_uart_link.sv": "8f52676ef90b057bf83555565a1d7f7810823d36eca87f6b204a670e1bbca930",
     "rtl/engines/jmr_ui_snapshot.sv": "f42b699dd839ff496812b2e54a99eb2db6ae7b4605fdd5fe7bab703dc27585c3",
-    "rtl/engines/jmr_value.sv": "60a34243073942ba2f0aaf8658a1556bfd1112dec65f595dd80380ff25861dee",
+    "rtl/engines/jmr_value.sv": "aed376d73b7e47e30fa6a99b2b5f00f2db93d23d965e6f546daa5d916f5c361d",
     "rtl/engines/jmr_video_vram.sv": "4bbea77aa0f180fe457a9515e697e47a917af56714318d4d9e0d7cd486a7ae49",
     "rtl/engines/ku5p_display_store.sv": "7370e54bdb3eebc696acb76795225b99c8d09e889d55daba448c5538539ebbd4",
     "rtl/engines/storage_engine.sv": "b72a0165b389453421d48b8112722f45deccb78ee5d3b9b77a7d858ca73d4c31",
@@ -156,5 +284,28 @@
     "rtl/video/jmr_system_overlay.sv": "46ef6ec1345f24a74c09c47dbf0ab2aa00e637c9b3ad923c954c5fe2ef31a51c",
     "rtl/video/jmr_text_hdmi_scanout.sv": "60927b02a7484a08e90d9d809f520e2e7b9dbda99a8d65cef01960806a53d7dc"
   },
-  "javascript_division": "binary64 radix 4 with sticky rounding"
+  "javascript_division": "binary64 radix 4 with sticky rounding",
+  "utilization_routed": {
+    "clb_luts": "145681/216960 (67.15%)",
+    "clb_ffs": "49526/433920 (11.41%)",
+    "bram_tiles": "437/480 (91.04%)",
+    "uram": "63/64 (98.44%)",
+    "dsp48e2": "143/1824 (7.84%)",
+    "latches": 0,
+    "drc_errors": 0,
+    "routing_errors": 0
+  },
+  "native_js_cpu": {
+    "soft_cpu": false,
+    "vm_clk_mhz": 83.333,
+    "raw_core_mhz": 166.667,
+    "math_engine": "rtl/engines/jmr_math64.sv (IEEE-754 binary64 + Payne-Hanek trig)",
+    "hheap_engine": "rtl/engines/jmr_hheap.sv (8 TypedArrays + 24 MiB HyperRAM overflow heap)",
+    "exceptions": "OP_TRY_PUSH/OP_TRY_POP/OP_THROW (hardware 32-entry unwind stack)"
+  },
+  "allocation_notes": [
+    "ordinary_array, object_properties and native_objects describe on-chip storage.",
+    "Native typed arrays and overflow objects and arrays share the hardware heap. Views use a typed descriptor.",
+    "External allocations reset on program launch."
+  ]
 }

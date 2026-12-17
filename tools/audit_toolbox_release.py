@@ -14,6 +14,7 @@ from functional_model.jsb_format import ProgramImage, FLAG_TOOLBOX, TOOLBOX_WORD
 from functional_model.toolbox_rom import unpack_rom, fingerprint
 from tools.make_sd_image import open_volume, card_name_83, squash_long_html_lines
 from tools.selfhost import stage_manifest
+from tools.card_runtime import libraries
 from tools.toolbox_linker import prefix_bytes
 from tools.compile_js import compile_html_text, encode_html_chunk
 from tools.build_system_resources import unpack as unpack_sys
@@ -95,6 +96,10 @@ def audit(source_root, disk):
                 f"{filename}: on-machine library differs from storage")
     require(vol.read_file("STROPS.JS") == (source_root/"functional_model/strops_runtime.js").read_bytes(),
             "host and card standard operations libraries differ")
+    for filename, expected in libraries():
+        require(filename in names and vol.read_file(filename) == expected ==
+                (source_root / "storage" / filename).read_bytes(),
+                f"{filename}: missing or out of sync with the host compiler")
     sysdata=vol.read_file(names['SYSTEM.SYS'])
     unpack_sys(sysdata)
     require(sysdata==(source_root/'storage/SYSTEM.SYS').read_bytes(), 'disk SYS differs from frozen seed')

@@ -1,0 +1,185 @@
+<!-- jmr-clean-ui: session-v3-explicit -->
+<!-- jmr-toolbox: resident-v2 -->
+<!DOCTYPE html>
+<html><head><title>Starwars</title></head><body>
+<canvas id="c" width="800" height="600"></canvas>
+<script>
+var ctx=document.getElementById("c").getContext("2d");
+tbSessionProperty(ctx,0,8);
+tbSessionProperty(ctx,1,0);
+tbSessionProperty(ctx,2,"Starwars|Steer between cyan beacons. Space fires.|Hit patrols and chain gates for bonuses.|P pauses. R starts a fresh flight.");
+var sky=new Image(),atlas=new Image();
+sky.src="jmr:spr:0";atlas.src="jmr:spr:1";
+var state={dist:0,course:8200,score:0,lives:3,won:0,over:0,finishSpawned:0};
+var left=0,right=0,fire=0,paused=0,px=0,v=0,tick=0,cool=0,hurt=0,chain=0;
+var lanes=[0,-152,110,202,-85,-210,0,165,-148,-210,115,0];
+var patrol=[],shots=[],finishGate=null,vx=400;
+function reset(){
+ state.dist=0;state.score=0;state.lives=3;state.won=0;state.over=0;state.finishSpawned=0;
+ left=0;right=0;fire=0;paused=0;px=0;v=0;tick=0;hurt=0;chain=0;cool=0;
+ finishGate=null;
+ for(var i=0;i<12;i++){
+  var z=500+i*700;
+  patrol[i]={x:lanes[i],z:z,dx:0,active:1,burst:0};
+ }
+ for(i=0;i<5;i++)shots[i]={x:0,z:-1};
+}
+function damage(){
+ if(hurt)return;
+ state.lives--;chain=0;hurt=35;
+ sound(3,183,13,16,-9);sound(2,110,9,12,-6);
+ if(state.lives<=0)state.over=1;
+}
+function fly(){
+ var i,j,g,a,d;
+ tick++;state.dist+=13;
+ if(hurt)hurt--;
+ v=v*0.68+(right-left)*3.7;
+ px=Math.max(-254,Math.min(254,px+v));
+ if(cool)cool--;
+ if(fire&&!cool){
+  for(i=0;i<5;i++){
+   a=shots[i];
+   if(a.z<0){
+    a.z=0;a.x=px;cool=6;sound(0,1120,7,5,-174);break;
+   }
+  }
+ }
+ for(i=0;i<5;i++){
+  a=shots[i];if(a.z>=0){a.z+=46;if(a.z>1190)a.z=-1;}
+ }
+ for(i=0;i<12;i++){
+  g=patrol[i];d=g.z-state.dist;
+  if(d>1800)break;
+  if(d< -460)continue;
+  if(i===11){finishGate=g;state.finishSpawned=1;}
+  if(g.burst)g.burst--;
+  // Each patrol crosses the flight line before its own gate.
+  if(g.active){
+   g.dx=g.x+Math.sin(tick*0.058+i*4)*86;
+   for(j=0;j<5;j++){
+    a=shots[j];
+    if(a.z>=0&&Math.abs(a.z-d+185)<38&&Math.abs(a.x-g.dx)<61){
+     a.z=-1;g.active=0;g.burst=9;state.score+=150;
+     sound(3,320,10,8,-32);sound(1,820,6,5,-55);break;
+    }
+   }
+   if(d<=185&&g.active){
+    if(Math.abs(px-g.dx)<65)damage();
+    g.active=0;
+   }
+  }
+  if(d<=0&&d> -13){
+   if(Math.abs(px-g.x)<=112){
+    chain++;state.score+=100*chain;sound(1,410+chain*40,9,6,46);
+    if(chain%4===0&&state.lives<3)state.lives++;
+   }else damage();
+  }
+ }
+ if(state.dist>=state.course&&!state.over){
+  state.won=1;state.score+=500*state.lives;
+  sound(0,523,9,22,0);sound(1,659,9,22,0);sound(2,784,8,22,0);
+ }
+}
+function rect(x,y,w,h,c){
+ ctx.fillStyle=c;ctx.fillRect(Math.floor(x),Math.floor(y),Math.max(1,Math.floor(w)),Math.max(1,Math.floor(h)));
+}
+function text(s,x,y,c){
+ ctx.fillStyle=c;ctx.fillText(s,x,y);
+}
+function gate(g,d){
+ var k=290/(290+d),x=vx+g.x*k,y=203+323*k;
+ var inside=Math.abs(px-g.x)<=112;
+ var light=g===finishGate?"#FFDC68":d<375&&!inside?"#FF693D":"#4FFDF5";
+ for(var sign=-1;sign<=1;sign+=2){
+  var u=x+sign*142*k;
+  rect(u-17*k,y-143*k,34*k,148*k,"#10112A");
+  rect(u-12*k,y-139*k,24*k,136*k,"#6572AF");
+  rect(u-8*k,y-136*k,16*k,119*k,"#242149");
+  rect(u-5*k,y-131*k,10*k,102*k,light);
+  rect(u-20*k,y-145*k,40*k,10*k,"#EFFBFF");
+  rect(u-19*k,y-21*k,38*k,21*k,"#11172F");
+  rect(u-14*k,y-17*k,28*k,9*k,light);
+ }
+ rect(x-126*k,y,252*k,4*k,light);
+}
+function scene(){
+ var i,g,d,k,x,y,a;
+ vx=400-Math.floor(px*.21);
+ ctx.drawImage(sky,480-vx,0,800,578,0,22,800,578);
+ for(i=0;i<8;i++){
+  d=(i*158+1264-state.dist%1264)%1264;
+  k=290/(d+220);y=203+356*k;
+  rect(vx-220*k,y,440*k,3*k,"#898FBD");
+  rect(vx-329*k,y-117*k,23*k,12*k,"#FFAE59");
+  rect(vx+306*k,y-117*k,23*k,12*k,"#FFAE59");
+ }
+ for(i=11;i>=0;i--){
+  g=patrol[i];d=g.z-state.dist;
+  if(d>1800||d< -40)continue;
+  gate(g,d);
+  if(g.active||g.burst){
+   k=290/(290+Math.max(0,d-185));x=vx+g.dx*k;y=203+275*k;
+   if(g.active)ctx.drawImage(atlas,0,104,80,56,x-67*k,y-47*k,134*k,94*k);
+   else{
+    k*=2.8-g.burst*.17;
+    ctx.drawImage(atlas,90,104,60,56,x-50*k,y-50*k,100*k,100*k);
+   }
+  }
+ }
+ for(i=0;i<5;i++){
+  a=shots[i];if(a.z<0)continue;
+  k=290/(290+a.z);x=vx+a.x*k;y=203+275*k;
+  for(var s=-1;s<=1;s+=2){
+   rect(x+s*23*k-5*k,y-27*k,10*k,40*k,"#FF284F");
+   rect(x+s*23*k-2*k,y-25*k,4*k,36*k,"#FFFFAC");
+  }
+ }
+ x=vx+px;y=478;
+ var bank=v< -2?0:v>2?2:1;
+ if(!hurt||hurt%4<3){
+  for(i=-1;i<=1;i+=2){
+   var ex=x+i*27,ey=y+21+i*(bank-1)*6;
+   rect(ex-7,ey,14,33+tick%5,"#EC2486");
+   rect(ex-4,ey,8,26+tick%6,"#FFAA72");
+   rect(ex-2,ey,4,20,"#FFFFC6");
+  }
+  ctx.drawImage(atlas,bank*200,0,200,104,x-100,y-52,200,104);
+ }
+ rect(0,22,800,35,"#090D26");
+ ctx.font="16px monospace";
+ text("STARWARS",14,48,"#FFDA5B");text("SCORE "+state.score,206,48,"#F0F6FF");
+ text("CHAIN "+chain,470,48,"#56EFE9");
+ for(i=0;i<3;i++)rect(668+i*39,33,32,13,i<state.lives?"#52F9D1":"#552744");
+ rect(0,564,800,36,"#090D26");rect(0,564,800,4,"#383C6F");
+ rect(0,564,Math.min(800,800*state.dist/state.course),4,"#FFCE51");
+ ctx.font="8px monospace";
+ text("ARROWS  STEER     SPACE  FIRE     P  PAUSE     R  RESTART",16,587,"#CED5FF");
+ text("GATES  "+Math.floor((state.dist+200)/700)+" / 12",656,587,"#5AFFE0");
+ if(state.over||state.won||paused){
+  rect(208,239,384,100,"#090D26");rect(208,239,384,4,"#FFCE51");
+  ctx.font="16px monospace";
+  text(paused?"PAUSED":state.won?"MISSION COMPLETE":"SHIP LOST",258,284,"#FFDA5B");
+  ctx.font="8px monospace";text(paused?"P TO RESUME":"R TO FLY AGAIN",341,315,"#FFFFFF");
+ }
+}
+function frame(){
+ if(!state.over&&!state.won&&!paused)fly();
+ scene();tbSessionFrame(frame);
+}
+tbSessionListen("keydown",function(e){
+ var k=e.keyCode;
+ if(k===37||k===65)left=1;if(k===39||k===68)right=1;
+ if(k===32)fire=1;if(k===80&&!e.repeat)paused=1-paused;if(k===82)reset();
+});
+tbSessionListen("keyup",function(e){
+ var k=e.keyCode;
+ if(k===37||k===65)left=0;if(k===39||k===68)right=0;if(k===32)fire=0;
+});
+tbSessionListen("mousedown",function(e){
+ if(e.clientY<22)return;
+ if(e.clientY<520)fire=1;else if(e.clientX<400)left=1;else right=1;
+});
+tbSessionListen("mouseup",function(){left=0;right=0;fire=0;});
+reset();tbSessionProgram("STARWARS.HTM");tbSessionFrame(frame);
+</script></body></html>

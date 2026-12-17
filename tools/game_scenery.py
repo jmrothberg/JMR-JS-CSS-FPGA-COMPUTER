@@ -1,7 +1,8 @@
-"""Generate original indexed art for the two perspective games. No external assets."""
+"""Generate original indexed art for the perspective games. No external assets."""
 from pathlib import Path
 import math
 import random
+import subprocess
 import sys
 
 from PIL import Image, ImageDraw
@@ -223,36 +224,10 @@ def tank_horizon():
     return im
 
 
-def race_car():
-    im=Image.new('RGBA',(168,92))
-    p=ImageDraw.Draw(im)
-    p.ellipse((0,70,167,91),'#1b1922')
-    for x in [12,130]:
-        p.rounded_rectangle((x,40,x+25,83),5,'#19171e')
-    p.polygon([(9,61),(17,35),(38,28),(51,6),(116,6),(131,28),(153,35),
-               (160,61),(147,75),(21,75)],'#ce1824','#57132d',2)
-    p.polygon([(39,32),(54,10),(113,10),(128,32)],'#202940','#ff9372',2)
-    p.polygon([(45,29),(56,12),(99,12)],'#5476a0')
-    p.polygon([(12,51),(20,35),(148,35),(157,51)],'#f94d33')
-    for x in [30,129]:
-        p.rectangle((x,17,x+8,42),'#401326')
-        p.rectangle((x,17,x+3,42),'#ffab85')
-    p.rectangle((8,14,159,21),'#ff5035','#340f21',2)
-    p.rectangle((18,47,150,64),'#561527')
-    for x in [29,47,121,139]:
-        p.ellipse((x-7,49,x+7,62),'#ff2217','#ff9580',2)
-        p.ellipse((x-3,52,x+3,58),'#ffce6b')
-    p.rectangle((68,50,100,62),'#ffde8e')
-    p.text((73,49),'084',fill='#342244')
-    for x in range(34,137,9):
-        p.rectangle((x,68,x+4,73),'#1f1821')
-    return im
-
-
 if __name__ == '__main__':
     export('MINDCRFT',[materials(),sky(False),sky(True)])
     export('STARWARS',[starport(),flight_art()])
     export('TANK',[tank_horizon()])
-    export('RIDGERAC',[race_car()])
+    subprocess.run(['node', str(ROOT/'tools/race_art.cjs')], check=True)
     from tools.pack_doom import main as pack_doom
     pack_doom()

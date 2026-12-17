@@ -1,0 +1,293 @@
+<!-- jmr-clean-ui: session-v3-explicit -->
+<!-- jmr-toolbox: resident-v2 -->
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Sound demo — JMR</title></head>
+<body style="margin:0;background:#000">
+<!-- LOAD "SNDDEMO.HTML" then RUN. Auto-walks every playSfx recipe.
+     FIRE replay, L/R step. Chrome: Web Audio. Card: sound() nid 42.
+     Never `function sound()` — that would compile as a user stub, not the native. -->
+<canvas id="gameCanvas" width="800" height="600"></canvas>
+<script>
+var canvas = document.querySelector("canvas");
+var c = canvas.getContext("2d");;
+tbSessionProperty(c,0,8);
+tbSessionProperty(c,1,0);
+tbSessionProgram("SNDDEMO.HTM");
+
+// Register card on the board (role 8 = sound demo, viewport 0).
+tbSessionProperty(canvas, 8, 0);
+
+c.imageSmoothingEnabled = false;
+
+var W = 800;
+var H = 600;
+var frames = 0;
+var wait = 0;
+var cur = 0;
+var nextBtn = 0;
+var started = 0;
+var leftHeld = 0;
+var rightHeld = 0;
+var fireHeld = 0;
+
+/* Packed recipe: freqHz, vol0_15, frames, slideHzPerFrame, ch, ...
+   ch 0-2 square, 3 noise. Missing r is silent. */
+function playSfx(r) {
+  var i;
+  if (!r) return;
+  i = 0;
+  while (i + 4 < r.length) {
+    sound(r[i + 4], r[i], r[i + 1], r[i + 2], r[i + 3]);
+    i = i + 5;
+  }
+}
+
+var NTEST = 14;
+var names = [
+  "SQ CH0",
+  "SQ CH1",
+  "SQ CH2",
+  "NOISE CH3",
+  "SLIDE DOWN",
+  "SLIDE UP",
+  "VOL 15 LOUD",
+  "VOL 3 QUIET",
+  "SHORT 4 FR",
+  "LONG SLIDE",
+  "2-VOICE BLAST",
+  "3-VOICE CHORD",
+  "RETRIG CH0",
+  "SILENCE"
+];
+/* One assignment per recipe — do not nest [[...],[...],...] here.
+   A 14-row nested literal leaves each inner array on the operand stack
+   while the next is built (peak 11+15=26). RTL VST_WIN is 16 and silently
+   clamps, so recs[cur] is no longer an array, playSfx never pokes sound(),
+   and the board is mute. PYTHON's stack is unbounded, so the demo still
+   beeps there. Games use named flat arrays (sfxFire = [freq, vol, ...]). */
+var recs = [];
+recs[0] = [523, 12, 24, 0, 0];
+recs[1] = [659, 12, 24, 0, 1];
+recs[2] = [784, 12, 24, 0, 2];
+recs[3] = [0, 12, 20, 0, 3];
+recs[4] = [880, 12, 16, -80, 0];
+recs[5] = [220, 10, 16, 18, 0];
+recs[6] = [392, 15, 24, 0, 0];
+recs[7] = [392, 3, 24, 0, 1];
+recs[8] = [900, 10, 4, 0, 0];
+recs[9] = [280, 10, 48, 8, 1];
+recs[10] = [80, 12, 12, 0, 3, 140, 8, 10, -10, 1];
+recs[11] = [523, 10, 10, 0, 0, 659, 10, 10, 0, 1, 784, 12, 16, 0, 2];
+recs[12] = [880, 12, 8, -80, 0];
+recs[13] = 0;
+
+function fireNow() {
+  playSfx(recs[cur]);
+  if (cur === 12) playSfx(recs[cur]);
+}
+
+tbSessionListen("keydown", function (e) {
+  var k = e.key;
+  var code = e.keyCode;
+  if (k === "ArrowLeft" || k === "a" || k === "A" || code === 37 || code === 65) leftHeld = 1;
+  if (k === "ArrowRight" || k === "d" || k === "D" || code === 39 || code === 68) rightHeld = 1;
+  if (k === " " || k === "Enter" || code === 32 || code === 13) fireHeld = 1;
+});
+tbSessionListen("keyup", function (e) {
+  var k = e.key;
+  var code = e.keyCode;
+  if (k === "ArrowLeft" || k === "a" || k === "A" || code === 37 || code === 65) leftHeld = 0;
+  if (k === "ArrowRight" || k === "d" || k === "D" || code === 39 || code === 68) rightHeld = 0;
+  if (k === " " || k === "Enter" || code === 32 || code === 13) fireHeld = 0;
+});
+
+function bits() {
+  var j = 0;
+  try { j = joy() | 0; } catch (e) { j = 0; }
+  try { if (keyLeft()) j = j | 4; } catch (e) {}
+  try { if (keyRight()) j = j | 8; } catch (e) {}
+  try { if (keyFire()) j = j | 16; } catch (e) {}
+  return j;
+}
+
+function loop() {
+  var j, fire, left, right, rec, i, x, y, host, nVoices, chLabel, barW, barX, barY, freq, vol, frms, slide, ch, durF;
+  j = bits();
+  fire = fireHeld || (j & 16);
+  left = leftHeld || (j & 4);
+  right = rightHeld || (j & 8);
+  frames = frames + 1;
+  if (wait > 0) wait = wait - 1;
+  if (frames >= nextBtn) {
+    if (fire) {
+      nextBtn = frames + 12;
+      fireNow();
+      wait = 90;
+    } else if (right) {
+      nextBtn = frames + 12;
+      cur = cur + 1;
+      if (cur >= NTEST) cur = 0;
+      fireNow();
+      wait = 90;
+    } else if (left) {
+      nextBtn = frames + 12;
+      cur = cur - 1;
+      if (cur < 0) cur = NTEST - 1;
+      fireNow();
+      wait = 90;
+    } else if (wait === 0) {
+      if (started) {
+        cur = cur + 1;
+        if (cur >= NTEST) cur = 0;
+      }
+      started = 1;
+      fireNow();
+      wait = 90;
+    }
+  }
+
+  c.fillStyle = "#000000";
+  c.fillRect(0, 22, W, H - 22);
+
+  /* Title */
+  c.fillStyle = "#3DFF9A";
+  c.font = "bold 16px monospace";
+  c.fillText("SND DEMO", 8, 42);
+
+  /* Controls hint */
+  c.fillStyle = "#FFFFFF";
+  c.font = "12px monospace";
+  c.fillText("FIRE REPLAY   L/R STEP   AUTO", 8, 62);
+
+  /* Recipe selector */
+  c.fillStyle = "#FFFFFF";
+  c.font = "12px monospace";
+  c.fillText("NOW", 8, 86);
+  c.fillText("" + (cur + 1), 48, 86);
+  c.fillText("/", 72, 86);
+  c.fillText("" + NTEST, 88, 86);
+
+  /* Current recipe name */
+  c.fillStyle = "#FFFF00";
+  c.font = "bold 14px monospace";
+  c.fillText(names[cur], 8, 110);
+
+  /* Voice table header */
+  c.fillStyle = "#AAAAAA";
+  c.font = "12px monospace";
+  c.fillText("VOICE  FREQ     VOL      FRAMES   SLIDE    CH TYPE", 8, 140);
+
+  /* Separator line under header */
+  c.strokeStyle = "#444444";
+  c.lineWidth = 1;
+  c.beginPath();
+  c.moveTo(8, 146);
+  c.lineTo(790, 146);
+  c.stroke();
+
+  rec = recs[cur];
+  if (!rec) {
+    c.fillStyle = "#666666";
+    c.font = "12px monospace";
+    c.fillText("NO RECIPE  (playSfx silent)", 8, 164);
+  } else {
+    nVoices = Math.floor(rec.length / 5);
+    for (i = 0; i < nVoices; i++) {
+      freq = rec[i * 5];
+      vol = rec[i * 5 + 1];
+      frms = rec[i * 5 + 2];
+      slide = rec[i * 5 + 3];
+      ch = rec[i * 5 + 4];
+
+      y = 164 + i * 28;
+
+      /* Voice number */
+      c.fillStyle = "#FFFFFF";
+      c.font = "12px monospace";
+      c.fillText("#" + (i + 1), 8, y);
+
+      /* Frequency */
+      c.fillText("" + freq, 48, y);
+
+      /* Volume value */
+      c.fillText("" + vol, 148, y);
+
+      /* Volume bar */
+      barX = 198;
+      barY = y - 10;
+      barW = Math.round((vol / 15) * 100);
+      c.fillStyle = "#333333";
+      c.fillRect(barX, barY, 100, 12);
+      if (barW > 0) {
+        c.fillStyle = "#3DFF9A";
+        c.fillRect(barX, barY, barW, 12);
+      }
+      c.strokeStyle = "#555555";
+      c.strokeRect(barX, barY, 100, 12);
+
+      /* Frames */
+      c.fillStyle = "#FFFFFF";
+      c.font = "12px monospace";
+      c.fillText("" + frms, 318, y);
+
+      /* Slide */
+      c.fillText("" + slide, 400, y);
+
+      /* Channel type */
+      if (ch === 3) {
+        chLabel = "CH" + ch + " NOISE";
+        c.fillStyle = "#FF6666";
+      } else {
+        chLabel = "CH" + ch + " SQ";
+        c.fillStyle = "#8888FF";
+      }
+      c.fillText(chLabel, 480, y);
+
+      /* Duration visual bar */
+      durF = frms;
+      barX = 580;
+      barY = y - 10;
+      barW = Math.min(Math.round(durF * 3), 200);
+      c.fillStyle = "#333333";
+      c.fillRect(barX, barY, 200, 12);
+      if (barW > 0) {
+        c.fillStyle = "#FFFF00";
+        c.fillRect(barX, barY, barW, 12);
+      }
+      c.strokeStyle = "#555555";
+      c.strokeRect(barX, barY, 200, 12);
+    }
+  }
+
+  /* Legend */
+  c.fillStyle = "#8888FF";
+  c.font = "12px monospace";
+  c.fillText("CH 0 1 2 SQUARE    CH 3 NOISE", 8, 310);
+  c.fillText("ONE poke per 5 nums. Retrig = two pokes.", 8, 330);
+
+  /* Host info */
+  host = "CARD  sound() nid 42";
+  c.fillStyle = "#3DFF9A";
+  c.fillText(host, 8, 360);
+  c.fillStyle = "#666666";
+  c.fillText("Native PSG: four voices, direct hardware output.", 8, 380);
+
+  /* Status counters at bottom */
+  c.fillStyle = "#FFFFFF";
+  c.font = "12px monospace";
+  c.fillText("L", 8, 580);
+  c.fillText("" + left, 20, 580);
+  c.fillText("R", 48, 580);
+  c.fillText("" + right, 60, 580);
+  c.fillText("F", 88, 580);
+  c.fillText("" + fire, 100, 580);
+  c.fillText("WAIT", 128, 580);
+  c.fillText("" + wait, 168, 580);
+  tbSessionFrame(loop);
+}
+tbSessionFrame(loop);
+</script>
+
+</body>
+</html>

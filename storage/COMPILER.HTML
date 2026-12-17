@@ -40,9 +40,11 @@ var NEED_RUNTIME=0;
 var SOP=0;var SOPLEN=10462;var SOPCRC=2536932921;
 var SOP_H=["_jmr_sop_indexOf","_jmr_sop_includes","_jmr_sop_lastIndexOf","_jmr_sop_slice","_jmr_sop_substr","_jmr_sop_substring","_jmr_sop_trim","_jmr_sop_replace","_jmr_sop_join","_jmr_sop_charAt","_jmr_sop_charCodeAt","_jmr_sop_startsWith","_jmr_sop_endsWith","_jmr_sop_toUpperCase","_jmr_sop_toLowerCase","_jmr_sop_split","_jmr_sop_localeCompare","_jmr_sop_parseInt","_jmr_sop_parseFloat","_jmr_sop_Number","_jmr_sop_trunc","_jmr_sop_sign","_jmr_sop_imul","_jmr_sop_clz32","_jmr_sop_isInteger","_jmr_sop_isFinite","_jmr_sop_isNaN","_jmr_sop_isSafeInteger"];
 function rtLen(b){var n=b&1?(b&2?20308:18459):(b&2?10927:0);if(b&4)n=n+13018;if(b&8)n=n+SOPLEN;return n;}
-function rtBits(n){for(var b=0;b<16;b++)if((b&6)!==4&&rtLen(b)===n)return b;return -1;}
+// The handoff already carries the checked prefix length. Keep the low four
+// library bits and derive the extra card libraries from its unique total.
+function gameLen(b){return (b&32?9840:0)+(b&64?14174:0)+(b&128?5876:0);}
+function rtBits(n){for(var g=0;g<256;g+=32)for(var b=0;b<16;b++)if((b&6)!==4&&rtLen(b)+gameLen(g)===n)return b|g;return -1;}
 function sopFind(i,a,z){if(tKind(i)!==K_ID)return -1;var n=tLen(i),o=tOff(i),k,j,t;for(k=a;k<z;k++){t=SOP_H[k];if(t.length-9!==n)continue;j=0;while(j<n&&_sb(o+j)===strByte(t,j+9))j++;if(j===n)return k;}return -1;}
-function sopDot(i){if(!isOp(i+1,33)||!isOp(i+3,26))return -1;if(jsonTokenEq(i,"Math"))return sopFind(i+2,20,24);if(jsonTokenEq(i,"Number"))return sopFind(i+2,24,28);return -1;}
 var spanN = 0;
 var vLen = 0;
 var cSpan = -1;
@@ -294,16 +296,54 @@ function linkCrc(o,n){return 4294967295-crcFeed(4294967295,o,n);}
 function jsonTokenEq(i,text){if(i<0||i>=tokN)return 0;if(tKind(i)!==K_ID||tLen(i)!==text.length)return 0;for(var j=0;j<text.length;j++)if(_sb(tOff(i)+j)!==strByte(text,j))return 0;return 1;}
 function jsonCall(i){if(i+3>=tokN)return 0;if(!jsonTokenEq(i,"JSON")||!isOp(i+1,33)||!isOp(i+3,26))return 0;if(jsonTokenEq(i+2,"parse"))return 1;if(jsonTokenEq(i+2,"stringify"))return 2;return 0;}
 function idPrefix(i,text){var n=text.length;if(tKind(i)!==K_ID||tLen(i)<n)return 0;for(var j=0;j<n;j++)if(_sb(tOff(i)+j)!==strByte(text,j))return 0;return 1;}
-function sopDetect(i){var k=-1;if((isOp(i,33)||isOp(i,11))&&isOp(i+2,26))k=sopFind(i+1,0,17);if(k>=0)return k===8?24:8;if(isOp(i+1,26)&&!(i>0&&(isOp(i-1,33)||isOp(i-1,11)))&&sopFind(i,17,20)>=0)return 8;return sopDot(i)>=0?8:0;}
-function jsonDetect(){var found=0;for(var i=0;i<tokN;i++){if(tOff(i)>=1048576)continue;
+function sopDetect(i){var k=-1;if((isOp(i,33)||isOp(i,11))&&isOp(i+2,26))k=sopFind(i+1,0,17);if(k>=0)return k===8?24:8;if(isOp(i+1,26)&&!(i>0&&(isOp(i-1,33)||isOp(i-1,11)))&&sopFind(i,17,20)>=0)return 8;return 0;}
+function gameInk(i){
+ if(tKind(i)!==K_STR||tLen(i)<4)return 0;
+ var o=tOff(i);
+ return (_sb(o)===104&&_sb(o+1)===115&&_sb(o+2)===108&&(_sb(o+3)===40||_sb(o+3)===97))||
+        (_sb(o)===114&&_sb(o+1)===103&&_sb(o+2)===98&&(_sb(o+3)===40||_sb(o+3)===97));
+}
+function bufferName(i){
+  return jsonTokenEq(i,"Uint8Array")||jsonTokenEq(i,"Int16Array")||jsonTokenEq(i,"Uint16Array")||
+         jsonTokenEq(i,"Int32Array")||jsonTokenEq(i,"Uint32Array")||jsonTokenEq(i,"Float32Array");
+}
+function jsonDetect(){var found=0,canvas=0,ink=0,prepared=0;for(var i=0;i<tokN;i++){if(tOff(i)>=1048576)continue;
   // An unlowered buffer would otherwise compile as a 32-property record.
-  if(tKind(i)===K_KEY && tokSub(i)===11 &&
-     (jsonTokenEq(i+1,"Uint8Array") || jsonTokenEq(i+1,"Int16Array") || jsonTokenEq(i+1,"Uint16Array"))){
-    perr=i+1;return -2;
+  if(tKind(i)===K_KEY && tokSub(i)===11 && bufferName(i+1)){
+    found=found|40;
   }
-  if(idPrefix(i,"_jmr_json_")||idPrefix(i,"_jmr_store_")||idPrefix(i,"_jmr_sop_"))return -1;if(jsonCall(i))found=found|1;if(jsonTokenEq(i,"String"))found=found|2;if(jsonTokenEq(i,"localStorage")&&isOp(i+1,33))found=found|6;found=found|sopDetect(i);}return found;}
+  if(jsonTokenEq(i,"getContext"))canvas=1;
+  if(jsonTokenEq(i,"_ku_canvas")&&i>0&&tKind(i-1)===K_KEY&&tokSub(i-1)===3)prepared=1;
+  if(gameInk(i)||jsonTokenEq(i,"createLinearGradient")||jsonTokenEq(i,"createRadialGradient")||
+     ((jsonTokenEq(i,"globalAlpha")||jsonTokenEq(i,"globalCompositeOperation"))&&isOp(i+1,24)))ink=1;
+  if(idPrefix(i,"_jmr_json_")||idPrefix(i,"_jmr_store_")||idPrefix(i,"_jmr_sop_"))return -1;if(jsonCall(i))found=found|1;if(jsonTokenEq(i,"String"))found=found|2;if(jsonTokenEq(i,"localStorage")&&isOp(i+1,33))found=found|6;found=found|sopDetect(i);}
+  return canvas&&ink&&!prepared?found|72:found;}
+// A straight-line numeric buffer program has the same semantics in both
+// editions. Never pass closures, block bindings or exceptions to the legacy
+// parser under the version directive.
+function bufferEdition(){
+  var seen=0;
+  for(var i=1;i<tokN;i++){
+    if(tKind(i)===K_KEY){
+      var k=tokSub(i);
+      if(k===11){
+        if(!bufferName(i+1))return 0;
+        seen=1;
+      }else if(k!==0 && k!==15 && k!==16 && k!==17 && k!==18)return 0;
+    }
+    if(isOp(i,30)||isOp(i,10)||isOp(i,11)||tKind(i)===K_STR)return 0;
+    if(isOp(i,26)&&tKind(i-1)===K_ID&&!jsonTokenEq(i-1,"fill")&&!(tKind(i-2)===K_KEY&&tokSub(i-2)===11))return 0;
+  }
+  return seen;
+}
 function runtimeRead(path,size,crc,dst){var ptr=LINK_OFF+8176;for(var i=0;i<path.length;i++)_gw(ptr+i,strByte(path,i));_gw(ptr+path.length,0);if(fsRead(ptr,0,dst,size+1)!==size)return 0;return linkCrc(dst,size)===crc;}
-function jsonLoad(bits){JSON_LEN=0;var path="STRRT.JS",size=10927,crc=2989055545;if(bits&1){if(bits&2){path="BOTHRT.JS";size=20308;crc=1967364638;}else{path="JSONRT.JS";size=18459;crc=2197721644;}}if(!(bits&3))size=0;var api="\nvar _jmr_store_api={getItem:_jmr_store_getItem,setItem:_jmr_store_setItem,removeItem:_jmr_store_removeItem};\n";var total=rtLen(bits);JSON_OFF=LINK_OFF-total;if(size&&!runtimeRead(path,size,crc,JSON_OFF))return 0;if(bits&4){if(!runtimeRead("LSRT.JS",12908,1355145073,JSON_OFF+size))return 0;for(var i=0;i<api.length;i++)_gw(JSON_OFF+size+12908+i,strByte(api,i));}if((bits&8)&&!runtimeRead("STROPS.JS",SOPLEN,SOPCRC,JSON_OFF+total-SOPLEN))return 0;JSON_LEN=total;return 1;}
+function jsonLoad(bits){JSON_LEN=0;var path="STRRT.JS",size=10927,crc=2989055545;if(bits&1){if(bits&2){path="BOTHRT.JS";size=20308;crc=1967364638;}else{path="JSONRT.JS";size=18459;crc=2197721644;}}if(!(bits&3))size=0;var api="\nvar _jmr_store_api={getItem:_jmr_store_getItem,setItem:_jmr_store_setItem,removeItem:_jmr_store_removeItem};\n";var total=rtLen(bits);JSON_OFF=LINK_OFF-total-gameLen(bits);if(size&&!runtimeRead(path,size,crc,JSON_OFF))return 0;if(bits&4){if(!runtimeRead("LSRT.JS",12908,1355145073,JSON_OFF+size))return 0;for(var i=0;i<api.length;i++)_gw(JSON_OFF+size+12908+i,strByte(api,i));}if((bits&8)&&!runtimeRead("STROPS.JS",SOPLEN,SOPCRC,JSON_OFF+total-SOPLEN))return 0;
+  // tools/card_runtime.py builds these from the host's shared helpers.
+  var dst=JSON_OFF+total;
+  if(bits&32){if(!runtimeRead("KUBUF.JS",9840,2425596499,dst))return 0;dst+=9840;}
+  if(bits&64){if(!runtimeRead("KUPAINT.JS",14174,2754924742,dst))return 0;dst+=14174;}
+  if(bits&128){if(!runtimeRead("KUMATH.JS",5876,3649341678,dst))return 0;dst+=5876;}
+  JSON_LEN=dst-JSON_OFF;return dst===LINK_OFF;}
 function spanKind(i) { return _gr(SPAN_OFF + i * SPAN_STRIDE); }
 function spanOff(i) { return _r32(SPAN_OFF + i * SPAN_STRIDE + 2); }
 function spanLen(i) { return _r32(SPAN_OFF + i * SPAN_STRIDE + 6); }
@@ -619,6 +659,12 @@ function layout() {
   IMG_OFF = TOK_OFF;                      // the image later overwrites tokens
   OPS_OFF = TOK_OFF + tokN * TOK_STRIDE;
   if(OPS_OFF<IMG_OFF+131072)OPS_OFF=IMG_OFF+131072;
+  // Leave room for names, blobs and fixups when resident clients import
+  // several libraries. This only changes compiler scratch, not VM capacity.
+  if(LINK_MODE&&(rtBits(JSON_LEN)&224)){
+    var space=JSON_OFF-768-OPS_OFF-(CREC_MAX+1)*12-29952-49152;
+    OPS_MAX=Math.min(OPS_MAX,Math.max(20480,Math.floor(space/4)));
+  }
   CREC_OFF = OPS_OFF + OPS_MAX * 4;
   NIDX_OFF = CREC_OFF + (CREC_MAX + 1) * 12;
   // Both stages share staging RAM with tokens and optional runtime source.
@@ -981,6 +1027,14 @@ function buildPalette() {
       }
     }
     i = i + 1;
+  }
+  // Keep supplied art and ordinary palettes unchanged. Reserve intermediate
+  // shades for gradients and alpha blending in color-only applications.
+  if(rtBits(JSON_LEN)&64){
+    for(i=0;i<125 && nPal<256;i++){
+      r=Math.round((i%5)*63.75);g=Math.round((Math.floor(i/5)%5)*63.75);b=Math.round(Math.floor(i/25)*63.75);
+      if(palFind(r,g,b)<0){palSet(nPal,r,g,b);nPal++;}
+    }
   }
   while (nPal < 256) { palSet(nPal, 0, 0, 0); nPal = nPal + 1; }
 }
@@ -1351,9 +1405,9 @@ st = tokenize();
 if(st===0 && tokN>0 && tKind(0)===K_STR && tLen(0)===10){
  var edition=1,epos=0;
  for(epos=0;epos<10;epos++)if(_sb(tOff(0)+epos)!==strByte("use ku5p 1",epos))edition=0;
- if(edition)st=17;
+ if(edition&&!bufferEdition())st=17;
 }
-if(st===0){var jsonNeeded=jsonDetect();if(jsonNeeded===-2)st=17;else if(jsonNeeded<0)st=12;else if((jsonNeeded&25) && !JSON_LEN){if(!jsonLoad((jsonNeeded&9)|(jsonNeeded&16?2:0)))st=15;else{measure();if(vLen>65536)st=11;else{tokN=0;tokOver=0;cSpan=-1;st=tokenize();}}}}
+if(st===0){var jsonNeeded=jsonDetect();if(jsonNeeded<0)st=12;else if((jsonNeeded&25) && !JSON_LEN){if(!jsonLoad((jsonNeeded&233)|(jsonNeeded&16?2:0)))st=15;else{measure();if(vLen>65536)st=11;else{tokN=0;tokOver=0;cSpan=-1;st=tokenize();}}}}
 _w32(HDR_TOK_N, tokN);
 if (st === 0 && _gr(HDR_PHASE) === 1) {
   cdone(13, tokN, 0);

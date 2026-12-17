@@ -58,40 +58,61 @@ function _ku_coord(c,x,y) {
     var m=_ku_canvas(c).m,view=_ku_view();
     return [(m[0]*x+m[2]*y+m[4])*view[0]+view[2],(m[1]*x+m[3]*y+m[5])*view[1]+view[3]];
 }
-function _ku_begin(c){var s=_ku_canvas(c);s.path=null;s.last=null;s.sub=null;s.oval=null;}
+function _ku_begin(c){
+    var s=_ku_canvas(c);
+    // Reuse a single path's nodes. Compound paths stay on the ordinary GC path.
+    if(s.path && !s.path.next){
+        s.spare=s.path;s.free=s.path.head;
+        s.spare.head=null;s.spare.tail=null;s.spare.box=null;
+    }
+    s.path=null;s.last=null;s.sub=null;s.oval=null;
+}
 function _ku_expandOval(s){
     var o=s.oval;
     if(!o)return;
     s.oval=null;
     var n=o[6],cs=Math.cos(o[5]/n),sn=Math.sin(o[5]/n),a=Math.cos(o[4]),b=Math.sin(o[4]);
     for(var i=0;i<=n;i++){
-        _ku_append(s,[o[0]+o[2]*a,o[1]+o[3]*b],false);
+        _ku_append(s,o[0]+o[2]*a,o[1]+o[3]*b,false);
         var next=a*cs-b*sn;b=a*sn+b*cs;a=next;
     }
 }
-function _ku_pushPoint(s,p,move){
-    if(s.oval)_ku_expandOval(s);
-    _ku_append(s,p,move);
-}
-function _ku_append(s,p,move){
+function _ku_append(s,x,y,move){
     if(move || !s.sub){
-        var part={head:null,tail:null,next:null};
+        var part=s.spare;
+        if(part)s.spare=null;
+        else part={head:null,tail:null,next:null};
         if(s.last)s.last.next=part;else s.path=part;
         s.last=part;s.sub=part;
     }
-    var point={x:p[0],y:p[1],next:null};
+    var point=s.free;
+    if(point){s.free=point.next;point.x=x;point.y=y;point.next=null;}
+    else point={x:x,y:y,next:null};
     if(s.sub.tail)s.sub.tail.next=point;else s.sub.head=point;
     s.sub.tail=point;
 }
-function _ku_move(c,x,y){_ku_pushPoint(_ku_canvas(c),_ku_coord(c,x,y),true);}
-function _ku_line(c,x,y){_ku_pushPoint(_ku_canvas(c),_ku_coord(c,x,y),false);}
+function _ku_vertex(c,x,y,move){
+    var s=_ku_canvas(c),m=s.m;
+    if(s.oval)_ku_expandOval(s);
+    _ku_append(s,m[0]*x+m[2]*y+m[4]+_ku_originX(),m[1]*x+m[3]*y+m[5]+_ku_originY(),move);
+}
+function _ku_move(c,x,y){_ku_vertex(c,x,y,true);}
+function _ku_line(c,x,y){_ku_vertex(c,x,y,false);}
 function _ku_close(c){
     var s=_ku_canvas(c);
     if(s.oval)_ku_expandOval(s);
     var part=s.sub;
-    if(part && part.head!==part.tail)_ku_pushPoint(s,[part.head.x,part.head.y],false);
+    if(part && part.head!==part.tail)_ku_append(s,part.head.x,part.head.y,false);
 }
 function _ku_pathRect(c,x,y,w,h){
+    // A closed axis-aligned box needs only two corners. The current
+    // point stays at the start so a following line or curve works as usual.
+    var s=_ku_canvas(c);
+    if(!s.m[1] && !s.m[2]){
+        _ku_move(c,x,y);
+        s.sub.box=_ku_coord(c,x+w,y+h);
+        return;
+    }
     _ku_move(c,x,y);_ku_line(c,x+w,y);_ku_line(c,x+w,y+h);_ku_line(c,x,y+h);_ku_close(c);
 }
 function _ku_ellipse(c,x,y,rx,ry,rotation,start,end,ccw){
@@ -150,13 +171,13 @@ function _ku_arcTo(c,x,y,ex,ey,r){
 function _ku_curve(c,p,q,r,cubic){
     var s=_ku_canvas(c);
     if(s.oval)_ku_expandOval(s);
-    if(!s.sub)_ku_pushPoint(s,p,true);
+    if(!s.sub)_ku_append(s,p[0],p[1],true);
     var a=s.sub.tail,n=Math.max(4,Math.min(96,Math.ceil(Math.sqrt(Math.abs(r[0]-a.x)+Math.abs(r[1]-a.y)+Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1]))*2)));
     for(var i=1;i<=n;i++){
         var t=i/n,u=1-t,px,py;
         if(cubic){px=u*u*u*a.x+3*u*u*t*p[0]+3*u*t*t*q[0]+t*t*t*r[0];py=u*u*u*a.y+3*u*u*t*p[1]+3*u*t*t*q[1]+t*t*t*r[1];}
         else{px=u*u*a.x+2*u*t*p[0]+t*t*r[0];py=u*u*a.y+2*u*t*p[1]+t*t*r[1];}
-        _ku_pushPoint(s,[px,py],false);
+        _ku_append(s,px,py,false);
     }
 }
 function _ku_quad(c,x,y,ex,ey){var p=_ku_coord(c,x,y);_ku_curve(c,p,p,_ku_coord(c,ex,ey),false);}
@@ -176,6 +197,14 @@ function _ku_hsl(h,s,l,a){
     l=Math.max(0,Math.min(1,l/100));
     return {rgba:_ku_rgbByte(a*255)*16777216+_ku_hslChannel(h,s,l,0)*65536+
         _ku_hslChannel(h,s,l,8)*256+_ku_hslChannel(h,s,l,4)};
+}
+// Strings kept in palettes and gradient stops reach the painter at runtime.
+function _ku_hslString(s){
+    var parts=s.slice(s.indexOf("(")+1,-1).split(",");
+    if(parts.length!==3 && parts.length!==4)return 4278190080;
+    var alpha=parts.length===4?parseFloat(parts[3]):1;
+    if(parts.length===4 && parts[3].indexOf("%")>=0)alpha/=100;
+    return _ku_hsl(parseFloat(parts[0]),parseFloat(parts[1]),parseFloat(parts[2]),alpha).rgba;
 }
 function _ku_solidColor(style){
     return style && typeof style==="object" && style.rgba!==undefined ? style.rgba : _ku_rgba(style);
@@ -265,8 +294,18 @@ function _ku_lerpByte(a,b,t,shift){
     var lo=(a>>>shift)&255,hi=(b>>>shift)&255;
     return Math.round(lo+(hi-lo)*t);
 }
+function _ku_sameRamp(s,g){
+    if(!s.ramp || s.ramp.rev!==s.revision || g.rev!==s.revision)return false;
+    if(s.ramp===g)return true;
+    var a=s.ramp.stops,b=g.stops;
+    while(a && b){
+        if(a.t!==b.t || a.rgba!==b.rgba)return false;
+        a=a.next;b=b.next;
+    }
+    return !a && !b;
+}
 function _ku_ramp(s,g,alpha){
-    if(s.ramp!==g || s.revision!==g.rev){
+    if(!_ku_sameRamp(s,g)){
         var left=g.stops,i,t,v,right;
         for(i=0;i<256;i++){
             t=i/255;
@@ -290,10 +329,17 @@ function _ku_paint(c,style){
         _ku_ramp(s,style,alpha);
         return {mode:27,g:style,active:alpha && style.valid};
     }
-    if(typeof style==="number")return {mode:24,value:alpha*16777216+(style&255),active:alpha};
-    var rgba=_ku_rgba(style);
-    alpha=Math.round(((rgba>>>24)*alpha)/255);
-    return {mode:21,value:alpha*16777216+(rgba&16777215),active:alpha};
+    // Painting is synchronous. A context needs only one solid paint record.
+    var p=s.solid;
+    if(!p){p={mode:0,value:0,active:0};s.solid=p;}
+    if(typeof style==="number"){p.mode=24;p.value=alpha*16777216+(style&255);}
+    else{
+        var rgba=_ku_solidColor(style);
+        alpha=Math.round(((rgba>>>24)*alpha)/255);
+        p.mode=21;p.value=alpha*16777216+(rgba&16777215);
+    }
+    p.active=alpha;
+    return p;
 }
 function _ku_span(p,y,l,r){
     var x=Math.max(0,Math.ceil(l-0.5)),end=Math.min(800,Math.ceil(r-0.5));
@@ -307,33 +353,111 @@ function _ku_span(p,y,l,r){
     }
     toolbox(p.mode,y*65536+x,end-x,v);
 }
-function _ku_edge(head,a,b,y){
-    if((a.y<=y && b.y>y)||(b.y<=y && a.y>y)){
-        var hit={x:a.x+(y-a.y)*(b.x-a.x)/(b.y-a.y),w:b.y>a.y?1:-1,next:null};
-        if(!head || hit.x<head.x){hit.next=head;return hit;}
-        var prev=head;while(prev.next && prev.next.x<=hit.x)prev=prev.next;
-        hit.next=prev.next;prev.next=hit;
+// Intersections are transient numeric triples [x, winding, next]. Keep a
+// tail for left-to-right geometry to avoid rescanning the full list.
+function _ku_hit(list,x,w){
+    var hit=list[2];
+    if(hit){list[2]=hit[2];hit[0]=x;hit[1]=w;hit[2]=null;}
+    else hit=[x,w,null];
+    if(!list[0]){list[0]=hit;list[1]=hit;return;}
+    if(x>=list[1][0]){list[1][2]=hit;list[1]=hit;return;}
+    if(x<list[0][0]){hit[2]=list[0];list[0]=hit;return;}
+    var prev=list[0];while(prev[2] && prev[2][0]<=x)prev=prev[2];
+    hit[2]=prev[2];prev[2]=hit;
+}
+// Clip once and order edges by the first row they intersect. The active
+// list then visits just the edges crossing each row, including closing edges.
+function _ku_edge(queue,ax,ay,bx,by){
+    var top=Math.max(_ku_minY(),Math.ceil(Math.min(ay,by)-0.5));
+    var bottom=Math.min(600,Math.ceil(Math.max(ay,by)-0.5));
+    if(!(top<bottom))return queue;
+    var edge=[top,bottom,ax,ay,bx-ax,by-ay,null];
+    if(!queue || queue[0]>=top){edge[6]=queue;return edge;}
+    var prev=queue;
+    while(prev[6] && prev[6][0]<top)prev=prev[6];
+    edge[6]=prev[6];prev[6]=edge;
+    return queue;
+}
+// Two directed edges overlap on a half-open range of pixel centers. Keep
+// the same multiply/divide order as _ku_edge, including at half-pixel ties.
+function _ku_band(p,ax,ay,bx,by,cx,cy,dx,dy){
+    var top=Math.max(_ku_minY(),Math.ceil(Math.max(Math.min(ay,by),Math.min(cy,dy))-0.5));
+    var bottom=Math.min(600,Math.ceil(Math.min(Math.max(ay,by),Math.max(cy,dy))-0.5));
+    if(top>=bottom)return;
+    var mode=p.mode,value=p.value,solid=mode===21 || mode===24;
+    var ux=bx-ax,uy=by-ay,vx=dx-cx,vy=dy-cy;
+    for(var y=top;y<bottom;y++){
+        var l=ax+(y+0.5-ay)*ux/uy,r=cx+(y+0.5-cy)*vx/vy;
+        if(l>r){var tmp=l;l=r;r=tmp;}
+        if(solid){
+            var x=Math.max(0,Math.ceil(l-0.5)),end=Math.min(800,Math.ceil(r-0.5));
+            if(x<end)toolbox(mode,y*65536+x,end-x,value);
+        }else _ku_span(p,y,l,r);
     }
-    return head;
+}
+// An affine rectangle has exactly two active edges per row. Rotate its
+// vertices to start at the uppermost corner and split at the side corners.
+function _ku_parallelogram(p,ax,ay,bx,by,cx,cy,dx,dy){
+    if(!p.active)return;
+    if(ay===by && cy===dy){_ku_band(p,bx,by,cx,cy,dx,dy,ax,ay);return;}
+    if(by===cy && dy===ay){_ku_band(p,ax,ay,bx,by,cx,cy,dx,dy);return;}
+    var top=Math.min(Math.min(ay,by),Math.min(cy,dy));
+    if(top===ay)_ku_sides(p,ax,ay,bx,by,cx,cy,dx,dy);
+    else if(top===by)_ku_sides(p,bx,by,cx,cy,dx,dy,ax,ay);
+    else if(top===cy)_ku_sides(p,cx,cy,dx,dy,ax,ay,bx,by);
+    else _ku_sides(p,dx,dy,ax,ay,bx,by,cx,cy);
+}
+function _ku_sides(p,ax,ay,bx,by,cx,cy,dx,dy){
+    _ku_band(p,ax,ay,bx,by,dx,dy,ax,ay);
+    if(by<dy)_ku_band(p,bx,by,cx,cy,dx,dy,ax,ay);
+    if(dy<by)_ku_band(p,ax,ay,bx,by,cx,cy,dx,dy);
+    _ku_band(p,bx,by,cx,cy,cx,cy,dx,dy);
 }
 function _ku_scan(path,paint,even){
     if(!paint.active || !path)return;
-    var ymin=600,ymax=0,sub,pt;
-    for(sub=path;sub;sub=sub.next)for(pt=sub.head;pt;pt=pt.next){ymin=Math.min(ymin,pt.y);ymax=Math.max(ymax,pt.y);}
-    var top=Math.max(0,Math.ceil(ymin-0.5)),bottom=Math.min(600,Math.ceil(ymax-0.5));
-    for(var y=top;y<bottom;y++){
-        var hits=null;
-        for(sub=path;sub;sub=sub.next){
-            for(pt=sub.head;pt && pt.next;pt=pt.next)hits=_ku_edge(hits,pt,pt.next,y+0.5);
-            if(sub.tail && sub.head)hits=_ku_edge(hits,sub.tail,sub.head,y+0.5);
+    if(!path.next && !path.box){
+        var a=path.head,b=a && a.next,c=b && b.next,d=c && c.next;
+        if(d && (!d.next || (!d.next.next && d.next.x===a.x && d.next.y===a.y))){
+            if(a.y===b.y && c.y===d.y){_ku_band(paint,b.x,b.y,c.x,c.y,d.x,d.y,a.x,a.y);return;}
+            if(b.y===c.y && d.y===a.y){_ku_band(paint,a.x,a.y,b.x,b.y,c.x,c.y,d.x,d.y);return;}
         }
+    }
+    var queue=null,active=null;
+    for(var sub=path;sub;sub=sub.next){
+        var head=sub.head;
+        if(!head)continue;
+        if(sub.box){
+            queue=_ku_edge(queue,sub.box[0],head.y,sub.box[0],sub.box[1]);
+            queue=_ku_edge(queue,head.x,sub.box[1],head.x,head.y);
+        }
+        for(var pt=head;pt;pt=pt.next){
+            var end=pt.next || head;
+            if(pt.y!==end.y)queue=_ku_edge(queue,pt.x,pt.y,end.x,end.y);
+        }
+    }
+    if(!queue)return;
+    var pool=[null,null,null],y=queue[0];
+    while(queue || active){
+        if(!active)y=queue[0];
+        while(queue && queue[0]===y){
+            var add=queue;queue=add[6];add[6]=active;active=add;
+        }
+        var keep=null;
+        while(active){
+            var edge=active;active=edge[6];
+            _ku_hit(pool,edge[2]+(y+0.5-edge[3])*edge[4]/edge[5],edge[5]>0?1:-1);
+            if(y+1<edge[1]){edge[6]=keep;keep=edge;}
+        }
+        active=keep;
         var winding=0,left=0;
-        while(hits){
-            var old=winding;winding=even?(winding?0:1):winding+hits.w;
-            if(!old && winding)left=hits.x;
-            if(old && !winding)_ku_span(paint,y,left,hits.x);
-            hits=hits.next;
+        for(var hit=pool[0];hit;hit=hit[2]){
+            var old=winding;winding=even?(winding?0:1):winding+hit[1];
+            if(!old && winding)left=hit[0];
+            if(old && !winding)_ku_span(paint,y,left,hit[0]);
         }
+        // Return just this row's sorted chain to the intersection pool.
+        if(pool[1]){pool[1][2]=pool[2];pool[2]=pool[0];pool[0]=null;pool[1]=null;}
+        y++;
     }
 }
 function _ku_polygon(a,b,c,d,p){
@@ -347,9 +471,7 @@ function _ku_polygon(a,b,c,d,p){
         for(var y=top;y<bottom;y++)_ku_span(p,y,left,right);
         return;
     }
-    var d1={x:d[0],y:d[1],next:null},c1={x:c[0],y:c[1],next:d1};
-    var b1={x:b[0],y:b[1],next:c1},a1={x:a[0],y:a[1],next:b1};
-    _ku_scan({head:a1,tail:d1,next:null},p,false);
+    _ku_parallelogram(p,a[0],a[1],b[0],b[1],c[0],c[1],d[0],d[1]);
 }
 function _ku_fill(c,rule){
     var s=_ku_canvas(c),p=_ku_paint(c,c.fillStyle),o=s.oval;
@@ -391,12 +513,19 @@ function _ku_outline(c,a,b,p,width){
     var dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
     if(!len)return;
     var nx=-dy*width/(2*len),ny=dx*width/(2*len);
-    _ku_polygon([a.x+nx,a.y+ny],[b.x+nx,b.y+ny],[b.x-nx,b.y-ny],[a.x-nx,a.y-ny],p);
+    _ku_parallelogram(p,a.x+nx,a.y+ny,b.x+nx,b.y+ny,b.x-nx,b.y-ny,a.x-nx,a.y-ny);
 }
 function _ku_stroke(c){
     var s=_ku_canvas(c),p=_ku_paint(c,c.strokeStyle),m=s.m,width=(c.lineWidth || 1)*Math.sqrt(Math.abs(m[0]*m[3]-m[1]*m[2]));
     if(s.oval)_ku_expandOval(s);
-    for(var part=s.path;part;part=part.next)for(var a=part.head;a && a.next;a=a.next)_ku_outline(c,a,a.next,p,width);
+    for(var part=s.path;part;part=part.next){
+        if(part.box){
+            var h=part.head,b={x:part.box[0],y:h.y},d={x:h.x,y:part.box[1]},r={x:b.x,y:d.y};
+            _ku_outline(c,h,b,p,width);_ku_outline(c,b,r,p,width);
+            _ku_outline(c,r,d,p,width);_ku_outline(c,d,h,p,width);
+        }
+        for(var a=part.head;a && a.next;a=a.next)_ku_outline(c,a,a.next,p,width);
+    }
 }
 function _ku_strokeBox(c,x,y,w,h){
     var thickness=c.lineWidth || 1,p=_ku_paint(c,c.strokeStyle),half=thickness/2;
@@ -430,6 +559,23 @@ function _ku_blit(_ku_native,img,sx,sy,sw,sh,a,b,d,width,height){
         }
     }
     return false;
+}
+// Preserve a direct 1:1 sheet view without allocating another framebuffer.
+function _ku_stageSheet(c,surface,img,sx,sy,sw,sh,dx,dy,dw,dh){
+    _ku_image(c,img,sx,sy,sw,sh,dx,dy,dw,dh);
+    if(dx===0 && dy===0 && dw===sw && dh===sh && sw===surface.width && sh===surface.height &&
+       sx>=0 && sy>=0 && sx+sw<=img.width && sy+sh<=img.height && typeof img.src==="string"){
+        surface._kuSheet=img;surface._kuLeft=sx;surface._kuTop=sy;
+    }
+}
+function _ku_sheetImage(c,img,sx,sy,sw,sh,dx,dy,dw,dh){
+    if(!img._kuSheet)return _ku_image(c,img,sx,sy,sw,sh,dx,dy,dw,dh);
+    if(dx===undefined){
+        dx=sx;dy=sy;dw=sw===undefined?img.width:sw;dh=sh===undefined?img.height:sh;
+        sx=0;sy=0;sw=img.width;sh=img.height;
+    }
+    if(sx<0 || sy<0 || sw<=0 || sh<=0 || sx+sw>img.width || sy+sh>img.height)return;
+    _ku_image(c,img._kuSheet,img._kuLeft+sx,img._kuTop+sy,sw,sh,dx,dy,dw,dh);
 }
 function _ku_image(_ku_native,img,sx,sy,sw,sh,dx,dy,dw,dh){
     var ref=img.src;

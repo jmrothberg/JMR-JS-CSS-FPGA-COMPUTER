@@ -1,0 +1,489 @@
+<!-- jmr-clean-ui: session-v3-explicit -->
+<!-- jmr-toolbox: resident-v2 -->
+<!DOCTYPE html>
+<html><head><title>Ridge Racer</title></head><body>
+<canvas id="c" width="800" height="600"></canvas>
+<script>
+var ctx = document.getElementById("c").getContext("2d");
+tbSessionProperty(ctx, 0, 8);
+tbSessionProperty(ctx, 1, 0);
+tbSessionProperty(ctx, 2, "Ridge Racer|Mountain circuit, 3 laps. Enter starts, R restarts.");
+
+var SEGLEN = 200;            /* world units per segment */
+var NSEG = 720;              /* total segments per lap */
+var LAPS = 3;
+var TRACKLEN = NSEG * SEGLEN;
+var CHECKPOINTS = [0.34, 0.67, 1.0];  /* fractional positions of 3 checkpoints */
+var TOPCELL = 21;            /* finder menu rows 0..21 are off limits */
+
+/* ---------- state ---------- */
+var state = {
+  phase: "title",            /* title | countdown | race | finished */
+  lap: 1,
+  nextCheckpoint: 0,
+  score: 0,
+  time: 0,
+  countdown: 0,
+
+  boostTimer: 0,
+  message: "",
+  messageTimer: 0,
+
+  offroadTimer: 0,
+  offroadSoundCd: 0,
+  curveSoundCd: 0,
+  lastCurveZone: 0,
+  player: {
+    pos: 0,                  /* world distance along track */
+    x: 0,                    /* lateral offset, -1..1 relative to ROADW */
+    speed: 0,                /* world units per frame-ish (displayed) */
+    steer: 0
+  },
+  rivals: [],
+  keys: {},
+  boosters: []               /* pickup positions along track */
+};
+
+function reset() {
+  state.phase = "countdown";
+  state.lap = 1;
+  state.nextCheckpoint = 0;
+  state.score = 0;
+  state.time = 0;
+  state.countdown = 72;
+
+  state.boostTimer = 0;
+  state.message = "";
+  state.messageTimer = 0;
+  state.player.pos = 0;
+  state.player.x = 0;
+  state.player.speed = 0;
+  state.player.steer = 0;
+  state.offroadTimer = 0;
+  state.offroadSoundCd = 0;
+  state.curveSoundCd = 0;
+  state.lastCurveZone = 0;
+  state.keys = {};
+
+  /* rivals: 4 opponents spread over the track, each with its own lane and pace */
+  state.rivals = [];
+  var i;
+  for (i = 0; i < 4; i++) {
+    state.rivals.push({
+      pos: 1200 + i * 1550,           /* slightly ahead of the player */
+      lane: -0.62 + i * 0.41,
+      speed: 0,
+      targetSpeed: 34 + i * 5,
+      col: i
+    });
+  }
+
+  /* boost pickups: every ~1/9 of the track, off the racing line */
+  state.boosters = [];
+  for (i = 0; i < 9; i++) {
+    state.boosters.push({
+      pos: (i + 0.5) * (TRACKLEN / 9),
+      lane: (i % 2 === 0) ? 0.62 : -0.62,
+      taken: 0
+    });
+  }
+  painted = "";
+}
+function segCurve(i) {
+  var phase = i % 240;
+  if (phase < 60) return 0;
+  if (phase < 120) return Math.sin((phase - 60) * Math.PI / 60) * 1.4;
+  if (phase < 150) return 0;
+  if (phase < 210) return -Math.sin((phase - 150) * Math.PI / 60) * 1.6;
+  return 0;
+}
+function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+function wrapPos(p) {
+  while (p < 0) p += TRACKLEN;
+  while (p >= TRACKLEN) p -= TRACKLEN;
+  return p;
+}
+
+var playerArt = new Image(); playerArt.src = "jmr:spr:0";
+var trafficArt = new Image(); trafficArt.src = "jmr:spr:1";
+var skyArt = new Image(); skyArt.src = "jmr:spr:2";
+var trees = new Image(); trees.src = "jmr:spr:3";
+var roadArt = new Image(); roadArt.src = "jmr:spr:4";
+
+/* Fixed camera. Cache the projection so a frame needs just one indexed
+   blit per road band. The final band ends at row 599. */
+var widths = [], depths = [], bends = [], scales = [];
+function prepareRoad() {
+  for (var i = 0; i < 64; i++) {
+    var t = (i + 0.5) / 64;
+    widths[i] = Math.round(32 + 514 * t);
+    scales[i] = 256 / widths[i];
+    depths[i] = 1700 * (1 / t - 1);
+    bends[i] = (1 - t) * (1 - t);
+  }
+}
+prepareRoad();
+
+var curve = 0, camera = 0;
+function road(pos, lane, bend) {
+  camera = lane * 0.42;
+  curve = bend;
+  ctx.drawImage(skyArt, 80 + Math.round(bend * 0.25), 0, 800, 256, 0, 22, 800, 256);
+  ctx.fillStyle = "#439664";
+  ctx.fillRect(0, 278, 800, 322);
+  for (var i = 0; i < 64; i++) {
+    var half = widths[i];
+    var x = Math.round(400 + bend * bends[i] - half * (1 + camera));
+    var row = Math.floor((pos + depths[i]) / 310) & 7;
+    // Clip the texture and destination together. The native rasterizer
+    // counts a maximum of 1023 columns, including off-screen columns.
+    var end = x + half * 2;
+    var from = 0, to = 512;
+    if (x < 0) {
+      from = Math.round(-x * scales[i]);
+      x = 0;
+    }
+    if (end > 800) {
+      to = 512 - Math.round((end - 800) * scales[i]);
+      end = 800;
+    }
+    ctx.drawImage(roadArt, from, row, to - from, 1, x, 278 + i * 5, end - x, i === 63 ? 7 : 5);
+  }
+  for (var j = 8; j >= 1; j--) {
+    var t = 1700 / (1700 + j * 1150 - pos % 1150);
+    var w = 32 + 514 * t;
+    var center = 400 + bend * (1 - t) * (1 - t) - w * camera;
+    var h = Math.round(205 * t);
+    var tw = Math.round(h * 0.67);
+    var y = Math.round(278 + 322 * t) - h;
+    var left = Math.round(center - w * 1.25 - tw / 2);
+    var right = Math.round(center + w * 1.25 - tw / 2);
+    if (left + tw > 0) ctx.drawImage(trees, 0, 0, 80, 120, left, y, tw, h);
+    if (right < 800) {
+      var visible = Math.min(800 - right, tw);
+      ctx.drawImage(trees, 0, 0, 80 * visible / tw, 120, right, y, visible, h);
+    }
+  }
+}
+
+/* Ground contact is at y=516 for the player. Positive lane is right. */
+function laneX(lane, t) {
+  var q = 0.74 * t;
+  return Math.round(400 + curve * (1 - q) * (1 - q) + (32 + 514 * q) * (lane * 0.9 - camera));
+}
+function traffic(lane, t, paint) {
+  var w = Math.round(192 * t);
+  var y = Math.round(278 + 138 * t);
+  var x = laneX(lane, t) - (w >> 1);
+  var width = Math.min(800 - x, w);
+  if (width > 0 && x + w > 0) {
+    ctx.drawImage(trafficArt, paint * 192, 0, 192 * width / w, 100, x, y, width, Math.round(100 * t));
+  }
+}
+function driver(lane, turn, boost) {
+  var x = laneX(lane, 1);
+  var pose = Math.round(2 + turn * 2);
+  ctx.drawImage(playerArt, pose * 192, 0, 192, 100, x - 96, 416, 192, 100);
+  if (boost) {
+    ctx.fillStyle = "#ffaf39";
+    ctx.fillRect(x - 56, 503, 12, 16);
+    ctx.fillRect(x + 44, 503, 12, 16);
+    ctx.fillStyle = "#fff7cd";
+    ctx.fillRect(x - 54, 503, 8, 9);
+    ctx.fillRect(x + 46, 503, 8, 9);
+  }
+}
+function box(x, y, w, h) {
+  ctx.fillStyle = "#171832";
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = "#51edd4";
+  ctx.fillRect(x, y, w, 4);
+}
+function banner(title, hint) {
+  box(96, 74, 608, 100);
+  ctx.textAlign = "center";
+  ctx.font = "32px monospace";
+  ctx.fillStyle = "#ffda6a";
+  ctx.fillText(title, 400, 119);
+  ctx.font = "16px monospace";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(hint, 400, 151);
+  ctx.textAlign = "left";
+}
+function dash(speed, info, gauge) {
+  box(0, 544, 800, 56);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "16px monospace";
+  ctx.fillText(info, 24, 579);
+  ctx.fillStyle = "#414466";
+  ctx.fillRect(426, 565, 190, 12);
+  ctx.fillStyle = "#ffda6a";
+  if (gauge > 0) ctx.fillRect(426, 565, Math.round(190 * gauge), 12);
+  ctx.fillText(Math.floor(speed) + " KM/H", 644, 579);
+}
+function updateRace() {
+  var p = state.player;
+  var k = state.keys;
+  var throttle = k.up;
+  var brake = k.down;
+  var left = (k.ArrowLeft || k.KeyA || k.left) ? 1 : 0;
+  var right = (k.ArrowRight || k.KeyD || k.right) ? 1 : 0;
+
+  var maxFwd = 118 + (state.boostTimer > 0 ? 46 : 0);
+  if (throttle && !brake) {
+    p.speed += (maxFwd - p.speed) * 0.045;
+  } else if (brake) {
+    p.speed -= 3.2;
+  } else {
+    p.speed *= 0.992;
+  }
+  if (p.speed < 0) p.speed = 0;
+  if (p.speed > maxFwd) p.speed -= 1.5;
+
+  /* steering: rate scales with speed but stays responsive at low speed */
+  var grip = 0.65 + Math.min(1, p.speed / 70) * 0.35;
+  var steerInput = right - left;
+  p.steer = p.steer * 0.68 + steerInput * 0.32;
+  var turn = p.steer * grip * 0.058;
+
+  p.x = clamp(p.x + turn * (0.6 + p.speed / 140), -0.96, 0.96);
+
+  /* road curvature pushes the car outward, forcing real steering */
+  var segIdx = Math.floor(wrapPos(p.pos) / SEGLEN) % NSEG;
+  var cv = segCurve(segIdx);
+  p.x = clamp(p.x - cv * (p.speed / 3200), -0.96, 0.96);
+
+  /* moving forward */
+  var oldPos = p.pos;
+  p.pos = wrapPos(p.pos + p.speed);
+
+  /* off-road penalty with gradual warning zone */
+  var absX = Math.abs(p.x);
+  var offRoad = absX > 0.88;
+  if (absX > 0.76 && !offRoad) {
+    state.message = "TREADING SHOULDER";
+    state.messageTimer = 10;
+  }
+  if (offRoad) {
+    p.speed *= 0.945;
+    state.message = "OFF ROAD - SLOWING";
+    state.messageTimer = 20;
+    state.offroadTimer += 1;
+    if (state.offroadSoundCd <= 0) {
+      sound(3, 0, 6, 5, 0);
+      state.offroadSoundCd = 10;
+    }
+  } else {
+    state.offroadTimer = 0;
+  }
+  if (state.offroadSoundCd > 0) state.offroadSoundCd -= 1;
+
+  /* corner entry warning with distinct sound */
+  var aheadIdx = (segIdx + 12) % NSEG;
+  var aheadCurve = segCurve(aheadIdx);
+  var curCurve = segCurve(segIdx);
+  var isCorner = Math.abs(curCurve) > 0.5 || Math.abs(aheadCurve) > 0.5;
+  var cornerDir = (curCurve + aheadCurve) > 0 ? 1 : -1;
+  var curveZone = isCorner ? (cornerDir > 0 ? 2 : 3) : 0;
+  if (isCorner && p.speed > 40) {
+    if (curveZone !== state.lastCurveZone && state.curveSoundCd <= 0) {
+      sound(1, cornerDir > 0 ? 440 : 520, 7, 4, 0);
+      state.curveSoundCd = 30;
+    }
+    state.message = cornerDir > 0 ? "> CORNER RIGHT" : "< CORNER LEFT";
+    state.messageTimer = 8;
+  }
+  state.lastCurveZone = curveZone;
+  if (state.curveSoundCd > 0) state.curveSoundCd -= 1;
+
+  if (state.boostTimer > 0) state.boostTimer -= 1;
+
+  state.time += 1;
+
+  /* rivals */
+  var i;
+  for (i = 0; i < state.rivals.length; i++) {
+    var r = state.rivals[i];
+    r.speed += (r.targetSpeed - r.speed) * 0.05;
+    var gap = wrapPos(r.pos - oldPos);
+    r.pos = wrapPos(r.pos + r.speed);
+    if (gap + r.speed < p.speed + 100 && Math.abs(p.x - r.lane) < 0.39 && p.speed > r.speed) {
+      p.speed = r.speed * 0.78;
+      p.pos = wrapPos(oldPos + Math.max(0, gap + r.speed - 100));
+      state.message = "CONTACT";
+      state.messageTimer = 16;
+      sound(3, 90, 10, 6, -12);
+    }
+  }
+
+  /* boost pickups */
+  for (i = 0; i < state.boosters.length; i++) {
+    var b = state.boosters[i];
+    if (b.taken) continue;
+    var d = b.pos - p.pos;
+
+    if (Math.abs(d) < 90 && Math.abs(p.x - b.lane) < 0.34) {
+      b.taken = 1;
+      state.boostTimer = 90;
+      state.score += 15;
+      state.message = "BOOST!";
+      state.messageTimer = 40;
+      sound(0, 900, 11, 8, 60);
+    }
+  }
+
+  /* checkpoints in order */
+
+  var targetFrac = CHECKPOINTS[state.nextCheckpoint];
+  if (state.nextCheckpoint < CHECKPOINTS.length) {
+    /* wrap-aware crossing test */
+    var dTarget = targetFrac * TRACKLEN - p.pos;
+    if (dTarget < -SEGLEN * 4) dTarget += TRACKLEN;
+    if (dTarget > TRACKLEN - SEGLEN * 4) dTarget -= TRACKLEN;
+    if (Math.abs(dTarget) < SEGLEN * 5) {
+      state.score += 60;
+      state.nextCheckpoint += 1;
+      state.message = (state.nextCheckpoint < CHECKPOINTS.length)
+        ? "CHECKPOINT " + state.nextCheckpoint + " CLEARED"
+        : "FINAL GATE CLEARED";
+      state.messageTimer = 70;
+      sound(0, 1400, 10, 6, 0);
+    }
+  }
+
+  /* lap completion: requires all checkpoints taken */
+  if (state.nextCheckpoint >= CHECKPOINTS.length) {
+    var overLine = p.pos < oldPos;
+    if (overLine) {
+      state.score += 200;
+      if (state.lap >= LAPS) {
+        state.phase = "finished";
+        sound(1, 620, 12, 20, 0);
+      } else {
+        state.lap += 1;
+        state.nextCheckpoint = 0;
+        /* re-arm pickups for the new lap */
+        for (i = 0; i < state.boosters.length; i++) state.boosters[i].taken = 0;
+        state.message = "LAP " + state.lap;
+        state.messageTimer = 70;
+        sound(0, 1000, 11, 8, 40);
+      }
+    }
+  }
+}
+
+/* ---------- input ---------- */
+tbSessionListen("keydown", function (e) {
+  var code = e.code || "";
+  var kc = e.keyCode || 0;
+  var k = state.keys;
+
+  if (kc === 38 || code === "ArrowUp" || code === "KeyW" || kc === 87) k.up = 1;
+  if (kc === 40 || code === "ArrowDown" || code === "KeyS" || kc === 83) k.down = 1;
+  if (kc === 37 || code === "ArrowLeft" || code === "KeyA" || kc === 65) k.left = 1;
+  if (kc === 39 || code === "ArrowRight" || code === "KeyD" || kc === 68) k.right = 1;
+
+  if (kc === 13 || code === "Enter") {
+    if (state.phase === "title" || state.phase === "finished") {
+      reset();
+    }
+  }
+  if (kc === 82 || code === "KeyR") {
+    reset();
+  }
+});
+
+tbSessionListen("keyup", function (e) {
+  var code = e.code || "";
+  var kc = e.keyCode || 0;
+  var k = state.keys;
+  if (kc === 38 || code === "ArrowUp" || code === "KeyW" || kc === 87) k.up = 0;
+  if (kc === 40 || code === "ArrowDown" || code === "KeyS" || kc === 83) k.down = 0;
+  if (kc === 37 || code === "ArrowLeft" || code === "KeyA" || kc === 65) k.left = 0;
+  if (kc === 39 || code === "ArrowRight" || code === "KeyD" || kc === 68) k.right = 0;
+});
+
+/* pointer steering fallback */
+tbSessionListen("mousedown", function (e) {
+  if (e.clientY < TOPCELL) return;
+  if (state.phase === "title" || state.phase === "finished") { reset(); return; }
+  if (e.clientX < 400) state.keys.left = 1;
+  else state.keys.right = 1;
+});
+tbSessionListen("mouseup", function () {
+  state.keys.left = 0;
+  state.keys.right = 0;
+});
+
+/* ---------- frame loop ---------- */
+
+function scene() {
+  var p = state.player;
+  road(p.pos, p.x, 137 * segCurve(p.pos / SEGLEN + 12));
+  for (var i = 0; i < state.boosters.length; i++) {
+    var b = state.boosters[i];
+    var d = wrapPos(b.pos - p.pos);
+    if (!b.taken && d < 11500) {
+      var t = 1700 / (1700 + d);
+      var w = Math.round(95 * t);
+      var x = laneX(b.lane, t) - (w >> 1);
+      var y = Math.round(278 + 238 * t);
+      ctx.fillStyle = "#38f6ff";
+      ctx.fillRect(x, y, w, Math.round(24 * t));
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x, y + Math.round(8 * t), w, Math.round(6 * t));
+    }
+  }
+  for (i = state.rivals.length - 1; i >= 0; i--) {
+    var r = state.rivals[i];
+    var distance = wrapPos(r.pos - p.pos);
+    if (distance < 17000) traffic(r.lane, 1700 / (1700 + distance), r.col);
+  }
+  driver(p.x, p.steer, state.boostTimer > 0);
+  dash(p.speed * 2, "LAP " + state.lap + " / 3   SCORE " + state.score, p.speed / 164);
+  if (state.messageTimer > 0) {
+    box(180, 42, 440, 42);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(state.message, 196, 70);
+    state.messageTimer--;
+  }
+}
+var painted = "";
+var digit = 0;
+function frame() {
+  if (state.phase === "title") {
+    if (painted !== "title") {
+      scene();
+      banner("RIDGE RACER", "ENTER  /  3 LAPS  /  ARROWS OR WASD");
+      painted = "title";
+    }
+  } else if (state.phase === "countdown") {
+    if (painted !== "grid") {
+      scene();
+      painted = "grid";
+      digit = 0;
+    }
+    var n = Math.ceil(state.countdown / 24);
+    if (digit !== n) {
+      digit = n;
+      banner("READY   " + n, "HOLD UP TO ACCELERATE");
+      sound(0, 440, 8, 6, 0);
+    }
+    state.countdown--;
+    if (state.countdown <= 0) {
+      state.phase = "race";
+      sound(0, 880, 10, 10, 0);
+    }
+  } else if (state.phase === "race") {
+    updateRace();
+    scene();
+    if (state.phase === "finished") banner("FINISH", "ENTER TO RACE AGAIN");
+  }
+  tbSessionFrame(frame);
+}
+reset();
+state.phase = "title";
+tbSessionProgram("RIDGERAC.HTM");
+tbSessionFrame(frame);
+</script>
+</body></html>

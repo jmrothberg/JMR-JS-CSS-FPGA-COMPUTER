@@ -96,4 +96,6 @@ VM_STATE_NAMES = (
     'S_V64_KEYS',
     'S_V64_BYTESTRING',
     'S_V64_CALLREF',
+    'S_V64_MATH',
+    'S_V64_HHEAP',
 )

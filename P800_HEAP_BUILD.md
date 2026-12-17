@@ -1,15 +1,30 @@
-# KU5P ordinary heap
+# KU5P game memory
 
-The RTL and software VM support 1,024 elements per ordinary array and 64 named properties per ordinary object. Short arrays promote after 32 elements and keep their identity. The pool has 128 long rows. Object lookup and garbage collection walk occupied fields. See the [release manifest](build/capabilities.json) for the matched bitstream and disk.
+The Rev C bitstream `0365efa5…` uses on-chip memory for small JavaScript values and HyperRAM for larger allocations. The following budgets apply to ordinary scripts compiled on the host. See the [language guide](P800.md#javascript-by-script-block) for the separate managed collections in versioned logic.
 
-## Separate limit found in saved games
+| Data | On-chip storage | HyperRAM allocation |
+|---|---|---|
+| Objects | 960 objects with 64 named slots each | Wider objects can use an overflow record. There are 4,096 overflow object descriptors with up to 1,024 properties per overflow record. |
+| Arrays | 1,536 short rows of 32 elements and 128 long rows of 1,024 | `new Array(n)` with `n > 1024` allocates externally. Up to 4,096 overflow arrays can hold up to 65,535 elements each, subject to available memory. |
+| Typed arrays | 512 descriptors shared by arrays and views | All eight element types. A `subarray` shares storage and uses a descriptor. A copy needs new storage. |
 
-The board and software model also share a pool of 960 live objects. Roguelike Dungeon and an earlier Dig Dug build both stopped on allocation 961. That number identifies the first failed allocation. That Dig Dug opening tried to keep 1,100 soil speckles alone. Its Chrome preview also stopped while setting up the drawing context. Dig Dug’s third repair opened in P800 Chrome and passed the KU5P software model with the same 960-object pool.
+The 24 MiB hardware heap region includes descriptors and data for all three rows. The release specifies a 16 MiB typed-array budget. These maxima cannot all be allocated at once. The other 8 MiB of JavaScript memory serves the Toolbox and versioned runtime. The 16 MiB art bank is separate.
 
-The live-object pool holds 960 objects. To support these allocations in hardware, measure peak live objects through opening, play and restart first. The current object tables have 1,024 physical rows and use 10-bit indices. Supporting more than 1,024 requires widening the indices and sizing the object, function and garbage-collection tables together. Verify memory fit and timing with the 64-property change included. No larger pool has been verified on the board.
+## Choosing storage
 
-## Boundary checks
+- For a 128 × 128 map, allocate `new Uint8Array(128 * 128)` once and index it with `y * 128 + x`. Use `fill(0)` to reset it. For one distance per display column, use `new Float32Array(800)`.
+- For mixed values or references, preallocate `new Array(2048)` and track how many entries are active. Growing a small array with repeated pushes follows a different path. The compiler can page eligible queues automatically.
+- Keep related fields together. A 65th field or a 961st live object can use external storage. Large numbers of distinct names can exhaust the separate symbol budget.
+- Reuse external allocations across rounds. The hardware allocator resets at program launch. Dropping a reference or restarting a round inside the game does not reclaim its external reservation.
 
-Run `make sim` and `.venv/bin/python tests/check_p800_heap_target.py` from the FPGA checkout. This compares model and RTL boundary values. Fill two separate arrays across indices 254, 255 and 1,023. Shrink one, grow it again and check both through existing references. Fill two separate objects through properties 32, 33 and 64. Read and enumerate the fields, copy them and force garbage collection. Verify that element 1,025 and property 65 report a limit without changing a neighbor.
+## Verification
 
-Replay the saved Pac-Man build that stopped at 256 and the OutRun build that stopped on helpOverlayText. Check startup, an original control and restart on the physical board. Publish the matching bitstream, disk and capabilities manifest after implementation and timing checks. Keep the 2,048 native names and the existing Float32 behavior.
+From the project root with the simulator built, run the following checks.
+
+```sh
+.venv/bin/python tests/check_p800_heap_target.py
+.venv/bin/python tests/check_native_js_cpu.py
+.venv/bin/python tests/check_spill_calls.py
+```
+
+The first test checks on-chip indexing, resizing, aliases and neighboring values. The second compares the software model with Verilated RTL using a 120-field object, a 2,048-element array, 1,100 live objects, 1,800 live arrays and a 100,000-element typed buffer. The last checks local variables beyond 16 slots and captured bindings. These are functional cases. Physical board acceptance is tracked separately in [the release notes](NEXT_BITSTREAM.md).

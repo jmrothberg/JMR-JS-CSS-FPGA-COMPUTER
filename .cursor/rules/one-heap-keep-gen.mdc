@@ -1,19 +1,11 @@
 ---
-description: JS objects live in one T200 memory. Do not clone the heap so sim games look fine while the chip cannot.
+description: Keep the KU5P on-chip and HyperRAM storage consistent. Do not clone the heap so sim games look fine while the chip cannot.
 alwaysApply: true
 ---
 
-# One JS heap on the T200
+# KU5P heap identity
 
-Words: [README.md — Words used](../../README.md#words-used-in-this-project).
-This is **copy 1** of the one-heap / generation law (copy 2:
-[docs/potential bugs.md](../../docs/potential%20bugs.md) Recurring class 1).
-
-Goal: a **standalone Nexys Video T200** (Artix-7 200T FPGA board) that
-`LOAD`/`RUN`s HTML games. After the two 640×480 screens, the chip has ~1 MB
-for code + JS objects. That is **one** heap. PACMAN’s ghosts and INVADERS’
-aliens must live in the same cells the **GC** (Garbage Collector) uses —
-otherwise F9 can look playable while a real `.bin` cannot hold the machine.
+The model, simulator and board share one allocation contract. Small records and arrays use on-chip storage. The external hardware heap handles larger allocations and native typed buffers. See [heap limits](../../P800_HEAP_BUILD.md). Keep each allocation in one authoritative location so the VM and collector see the same values.
 
 A JS object handle is `(generation, index)`: which slot, and which lifetime.
 If generation does not match, that object was recycled. Report it. Do not

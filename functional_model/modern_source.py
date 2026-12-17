@@ -11,11 +11,14 @@ from pathlib import Path
 DIRECTIVE = re.compile(r"""^\s*(?:"use ku5p 1"|'use ku5p 1')(?:\s*;|(?=[^\S\r\n]*(?:\r|\n|$)))""")
 PREFIX = "_ku_"
 
-
-GAME_MATH = {"sin": "_ku_mathSin", "cos": "_ku_mathCos", "atan2": "_ku_mathAtan2",
-             "tan": "_ku_mathTan", "atan": "_ku_mathAtan",
-             "asin": "_ku_mathAsin", "acos": "_ku_mathAcos",
-             "pow": "_ku_mathPow", "hypot": "_ku_mathHypot"}
+# Element width and signedness shared by ordinary and versioned scripts.
+# A floating-point element has no integer signedness.
+PACKED = {
+    "Uint8Array": (1, "false"),
+    "Int16Array": (2, "true"), "Uint16Array": (2, "false"),
+    "Int32Array": (4, "true"), "Uint32Array": (4, "false"),
+    "Float32Array": (4, "null"),
+}
 
 
 def helper_declarations(library):
@@ -36,8 +39,9 @@ def reachable_helpers(application, declarations):
 
 
 class Lowerer:
-    def __init__(self, *, chrome_float32=False):
+    def __init__(self, *, chrome_float32=False, trace_unbound_reads=False):
         self.chrome_float32 = chrome_float32
+        self.trace_unbound_reads = trace_unbound_reads
         self.serial = 0
         self.scopes = [{}]
         self.locals = set()
@@ -231,6 +235,10 @@ class Lowerer:
         if t == "Identifier":
             name, kind = self.binding(n.name)
             if kind == "unknown":
+                if self.trace_unbound_reads:
+                    # Attach the source location to the same error object in the preview only.
+                    return (f'_ku_noteUnbound(_ku_fail("ReferenceError"),_ku_error,'
+                            f'{json.dumps(n.name)},{n.loc.start.line})')
                 return '_ku_fail("ReferenceError")'
             return f"_ku_read({name})" if kind in ("let", "const") else name
         if (
@@ -446,12 +454,11 @@ class Lowerer:
         if (
             t == "NewExpression"
             and n.callee.type == "Identifier"
-            and n.callee.name in ("Uint8Array", "Int16Array", "Uint16Array", "Float32Array")
+            and n.callee.name in PACKED
             and len(n.arguments) <= 1
         ):
             length = self.capture(n.arguments[0], out) if n.arguments else "0"
-            width = 4 if n.callee.name == "Float32Array" else 1 if n.callee.name == "Uint8Array" else 2
-            signed = "true" if n.callee.name == "Int16Array" else "false"
+            width, signed = PACKED[n.callee.name]
             return f"_ku_packed({length},{width},{signed})"
         if (t == "NewExpression" and n.callee.type == "Identifier" and n.callee.name == "Audio"
                 and self.binding("Audio")[1] == "unknown"):
@@ -487,12 +494,6 @@ class Lowerer:
                         if owner == "Array":
                             return "_ku_from(" + ",".join((args + ["undefined"] * 3)[:3]) + ")"
                         return f"_ku_keys({args[0] if args else 'undefined'},{str(meth == 'entries').lower()})"
-                    if owner == "Math" and meth in GAME_MATH:
-                        args = [self.capture(a, out) for a in n.arguments]
-                        argv = ",".join(args)
-                        if meth == "hypot":
-                            argv = "[" + argv + "]"
-                        return GAME_MATH[meth] + "(" + argv + ")"
                     if owner in ("Date", "performance") and meth == "now":
                         for arg in n.arguments:
                             self.capture(arg, out)
@@ -566,6 +567,8 @@ class Lowerer:
         self.fail(n, "Unsupported KU5P language construct: " + t)
 
     def call_member(self, receiver, key, arguments, out):
+        if key == '"toString"' and not arguments:
+            return f"_ku_toString({receiver})"
         # Resolve the callable before evaluating arguments, including nested calls.
         target, saved, result = self.temp(), self.temp(), self.temp()
         out.append(f"if(!_ku_pending){target}=_ku_get({receiver},{key});")
@@ -834,9 +837,6 @@ class Lowerer:
         library = Path(__file__).with_name("modern_runtime.js").read_text()
         # Emit reachable helpers only. Each declaration begins at column zero.
         shared, declarations = helper_declarations(library)
-        if any(name in application for name in GAME_MATH.values()):
-            _, math_helpers = helper_declarations(Path(__file__).with_name("game_math.js").read_text())
-            declarations.update(math_helpers)
         if "_ku_audio(" in application:
             audio_globals, audio = helper_declarations(Path(__file__).with_name("clip_runtime.js").read_text())
             shared += audio_globals
@@ -865,7 +865,7 @@ class Lowerer:
         )
 
 
-def lower_source(source, *, chrome_float32=False):
+def lower_source(source, *, chrome_float32=False, trace_unbound_reads=False):
     directive = DIRECTIVE.match(source)
     if not directive:
         from .game_source import lower_game_source
@@ -885,7 +885,7 @@ def lower_source(source, *, chrome_float32=False):
     # has the requested semantics. Preserve its exact instruction stream.
     if numeric_script(tree.toDict()["body"][1:]):
         return source[directive.end() :]
-    return Lowerer(chrome_float32=chrome_float32).lower(tree)
+    return Lowerer(chrome_float32=chrome_float32, trace_unbound_reads=trace_unbound_reads).lower(tree)
 
 
 def numeric_script(statements):

@@ -1,0 +1,12 @@
+pytest>=7.0
+pyserial>=3.5
+dukpy>=0.3.0
+Pillow>=10.0
+CairoSVG>=2.7
+# cocotb: add when sim/ cocotb tests land
+# tkinter is a system package on Linux (python3-tk), not a PyPI wheel.
+
+esprima==4.0.1
+pyftdi>=0.57,<0.58
+# Portable P800 preview checks use an installed Chrome browser.
+playwright>=1.40

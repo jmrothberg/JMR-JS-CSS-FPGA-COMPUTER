@@ -96,7 +96,11 @@ def finish():
 
 
 def pack_archive(report, catalog):
-    additions = {"storage/submitted.json", "tools/import_game.py"}
+    additions = {"storage/submitted.json", "tools/import_game.py",
+                 "tests/check_compact_host.py", "tests/check_holochess.py"}
+    # Include titles already shipped on the card before the submission catalog.
+    additions.update("storage/" + p.name for p in STORAGE_DIR.iterdir()
+                     if p.suffix.upper() in {".HTML", ".ARTX", ".JSH"})
     additions.update("storage/" + n for n in audio_names(catalog))
     for name in catalog:
         additions.update("storage/" + p.name for p in STORAGE_DIR.glob(Path(name).stem + ".*"))

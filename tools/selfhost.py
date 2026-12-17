@@ -109,7 +109,8 @@ def self_compile(title: str, src: str | None = None):
     # COMPILER writes TITLE.JSH itself, so run it on a scratch copy of the
     # files it reads rather than on storage/.
     card = Path(tempfile.mkdtemp(prefix="selfhost_"))
-    for name in ("COMPILE.LNK", "TOOLBOX.LNK", "TOOLBOX.ROM", "JSONRT.JS", "STRRT.JS", "BOTHRT.JS", "LSRT.JS", "STROPS.JS"):
+    for name in ("COMPILE.LNK", "TOOLBOX.LNK", "TOOLBOX.ROM", "JSONRT.JS", "STRRT.JS", "BOTHRT.JS",
+                 "LSRT.JS", "STROPS.JS", "KUBUF.JS", "KUPAINT.JS", "KUMATH.JS"):
         if (STORAGE / name).is_file():
             shutil.copy(STORAGE / name, card / name)
     # The stage files COMPILER checks against COMPILE.LNK are the ones a card
@@ -135,7 +136,10 @@ def self_compile(title: str, src: str | None = None):
     for _ in range(len(COMPILE_CHAIN) * 4):
         name = COMPILE_CHAIN[sel]
         if name not in images:
-            images[name] = mint(name)
+            # Execute the very bytes verified by COMPILE.LNK, not a second
+            # compilation with different image flags and debug metadata.
+            raw = (card / name).read_bytes() if name in ("COMPILER.JSH", "COMPIL2.JSH") else card_image(name)
+            images[name] = ProgramImage(raw)
         m._cmp_reset()
         hw.load_image(images[name])
         if hw.error:
